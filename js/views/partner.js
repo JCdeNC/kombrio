@@ -2,7 +2,7 @@
 // Sans passage en attente, le même QR ouvre son espace (historique, offre, QR à imprimer).
 // Pas de compte : tout passe par le code secret du QR Partenaire, vérifié par la base.
 import { t, tRaw, getLang } from '../i18n.js';
-import { todayIn, esc, money, cents, parseCents, fmtMoment, fmtDay, qrSvg, appLink, readFileAsDataUrl, notify, pixPayload, pixKeyOf, photoToJpeg, confirmTwice, fmtTaxId, locale, phoneField, phoneValue, validTaxId, onlyDigits, weekdayShort } from '../util.js';
+import { undoToast, todayIn, esc, money, cents, parseCents, fmtMoment, fmtDay, qrSvg, appLink, readFileAsDataUrl, notify, pixPayload, pixKeyOf, photoToJpeg, confirmTwice, fmtTaxId, locale, phoneField, phoneValue, validTaxId, onlyDigits, weekdayShort } from '../util.js';
 import * as store from '../store.js';
 import { readReceiptImage } from '../receipt.js';
 import { inssBadge, inssTimeline, inssLinesTable, inssCsv, downloadText, openDataUrl } from './admin-inss.js';
@@ -112,7 +112,6 @@ export async function activateView([code = ''], ctx) {
         <div class="field"><label for="a-email">${t('auth.email')}</label><input id="a-email" name="email" type="email" required autocomplete="email"></div>
         <div class="grid2">
           <div class="field"><label for="a-pass">${t('auth.password.new')}</label><input id="a-pass" name="password" type="password" required minlength="8" autocomplete="new-password"></div>
-          <div class="field"><label for="a-pass2">${t('auth.password.confirm')}</label><input id="a-pass2" name="password2" type="password" required minlength="8" autocomplete="new-password"></div>
         </div>
         <label style="font-weight:400;display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px">
           <input type="checkbox" name="terms" required style="width:auto;margin-top:4px">
@@ -124,7 +123,6 @@ export async function activateView([code = ''], ctx) {
       root.querySelector('#activate').onsubmit = async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
-        if (f.password !== f.password2) { notify(tRaw('auth.err.mismatch')); return; }
         const phone = phoneValue(e.target, 'a-phone');
         if (!phone) { notify(tRaw('phone.err')); return; }
         const button = e.target.querySelector('button');
@@ -175,7 +173,6 @@ export async function signupView(params, ctx) {
         <div class="field"><label for="s-email">${t('auth.email')}</label><input id="s-email" name="email" type="email" required autocomplete="email"></div>
         <div class="grid2">
           <div class="field"><label for="s-pass">${t('auth.password.new')}</label><input id="s-pass" name="password" type="password" required minlength="8" autocomplete="new-password"></div>
-          <div class="field"><label for="s-pass2">${t('auth.password.confirm')}</label><input id="s-pass2" name="password2" type="password" required minlength="8" autocomplete="new-password"></div>
         </div>
         ${refb.html}
         <label style="font-weight:400;display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px">
@@ -188,7 +185,6 @@ export async function signupView(params, ctx) {
       root.querySelector('#psignup').onsubmit = async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
-        if (f.password !== f.password2) { notify(tRaw('auth.err.mismatch')); return; }
         const tax = onlyDigits(f.taxId);
         if (tax && !validTaxId(tax)) { notify(tRaw('ps.err.taxid')); return; }
         const phone = phoneValue(e.target, 's-phone');
@@ -329,8 +325,10 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
         ${visit.invoiceCents != null ? `<p>${staff ? t('staff.bill.done', { bill: c(visit.invoiceCents) }) : t('rs.bill.done', { bill: c(visit.invoiceCents), com: c(visit.declaredCents || 0) })}</p>` : ''}
         ${staff && visit.canFix ? `<a class="btn secondary small" href="${back}/corrigir/${esc(visit.id)}">${t('staff.fix')}</a>` : ''}
         ${mealsOf(visit) ? `<p><b>${t('meal.due', { n: mealsOf(visit) })}</b></p>` : ''}
-        ${visit.guideMeal ? `<p class="hint">${t('rs.meal.done')}</p>` : ''}</div>
+        ${visit.guideMeal ? `<p class="hint">${t('rs.meal.done')}</p>` : ''}
+        ${role === 'manager' ? `<p style="margin:10px 0 0">${problemLink(visit.id)}</p>` : ''}</div>
         `,
+      mount(root) { if (role === 'manager') mountHelp(root, { kind: 'partner', send: (topic, msg, vId, urgent) => store.partnerCreateAlert(key, topic, msg, vId, urgent), label: () => `${visit.client || ''} · ${store.visitRef(visit)}` }); },
     };
   }
   // Autres groupes en attente (16 dernières heures) : même addition partagée.
@@ -346,9 +344,9 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
         ${mealsOf(visit) ? `<div class="notice ok"><b>${t('meal.due', { n: mealsOf(visit) })}</b></div>` : ''}
         ${ask ? `<div class="notice warn" id="rs-ask"><div id="rs-ask-card" class="bill-card"></div><b>${t('bill.ask')}</b>
           <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn ghost small" data-ask="yes">${t('bill.ask.yes')}</button>
-            <button type="button" class="btn ghost small" data-ask="no">${t('bill.ask.no')}</button></div>
+            <button type="button" class="btn small" data-ask="no">${t('bill.ask.no')}</button></div>
           <div id="rs-gp" hidden style="margin-top:10px"><label for="rs-g">${t('bill.guide')}</label>
-            <div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn secondary" id="rs-gscan">📷</button>
+            <div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn secondary" id="rs-gscan" aria-label="${esc(tRaw('scan.big'))}">${ic('camera')}</button>
               <input id="rs-g" autocomplete="off" placeholder="${esc(tRaw('bill.guide.code.ph'))}" autocapitalize="characters"></div>
             <p class="hint" style="margin:4px 0 0">${t('bill.ask.yes.hint')}</p></div></div>` : ''}
         <div class="field"><label for="rs-b1">${t('rs.bill')}</label>
@@ -358,9 +356,6 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
           <input id="rs-ex" name="ex" inputmode="decimal" placeholder="${esc(cents(0, city.currency, getLang()))}" value="${fixing && visit.excludedCents ? (visit.excludedCents / 100).toFixed(2).replace('.', ',') : ''}">
           <p class="hint" style="margin:4px 0 0">${t('rs.excluded.hint')}</p></div>` : ''}
         ${staff ? `<div class="field">${photoField}</div>` : ''}
-        <div class="field"${staff ? ' hidden' : ''}><label for="rs-c">${t('rs.com', { rate: rateText(partner, visit, c) })}</label>
-          <input id="rs-c" name="com" inputmode="decimal" placeholder="—">
-          <p class="hint" style="margin:4px 0 0" id="rs-c-hint">${t('rs.com.hint')}</p></div>
         <div class="field" id="rs-note-f" hidden><label for="rs-note">${t('rs.note')}</label><input id="rs-note" name="note" maxlength="200"></div>
         <div class="grid2 rs-keep2">
           <div class="field"><label for="rs-n">${t('rs.people')}</label>
@@ -370,6 +365,9 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
             <input id="rs-t" name="table" maxlength="20" value="${esc(visit.tableLabel)}" placeholder="${t('rs.table.ph')}"></div>
         </div>
         <details class="rs-more"><summary>${t('rs.more')}</summary>
+          <div class="field" style="margin-top:10px"${staff ? ' hidden' : ''}><label for="rs-c">${t('rs.com', { rate: rateText(partner, visit, c) })}</label>
+          <input id="rs-c" name="com" inputmode="decimal" placeholder="—">
+          <p class="hint" style="margin:4px 0 0" id="rs-c-hint">${t('rs.com.hint')}</p></div>
           <label style="font-weight:400;display:flex;gap:10px;align-items:center;margin:10px 0">
             <input type="checkbox" name="meal" style="width:auto"${mealsOf(visit) ? ' checked' : ''}> ${t('rs.meal')}</label>
           ${visit.mealEvery > 0 ? `<p class="hint" style="margin:-4px 0 8px">${t('meal.rule', { n: visit.mealEvery })}</p>` : ''}
@@ -385,16 +383,19 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
         <div class="ios-links">
           <button type="button" class="btn link" id="rs-later"${fixing ? ' hidden' : ''}>${t('rs.later')}</button>
           <button type="button" class="btn link danger" id="rs-zero">${t('rs.zero')}</button>
+          ${role === 'manager' ? problemLink(visit.id) : ''}
         </div>
       </form>
       `,
     mount(root, ctx) {
       const f = root.querySelector('#rs');
       mountSteppers(root);
+      if (role === 'manager') mountHelp(root, { kind: 'partner', send: (topic, msg, vId, urgent) => store.partnerCreateAlert(key, topic, msg, vId, urgent), label: () => `${visit.client || ''} · ${store.visitRef(visit)}` });
       const b1 = root.querySelector('#rs-b1'); if (b1 && !visit.tableLabel) b1.focus();
       f.photo.onchange = () => { root.querySelector('#rs-ph-name').textContent = f.photo.files[0] ? tRaw('rs.photo.ok') : staff ? tRaw(photoNeeded ? 'staff.photo.hint' : 'staff.photo.opt') : tRaw('rs.photo.hint'); };
       // v67 : réponse à « O guia está com o grupo ? » (obligatoire avant d'enregistrer).
-      let answer = ask ? null : 'no';
+      // v149 : « Não » est la réponse par défaut (« Sim » demande de toute façon le crachá du guide).
+      let answer = 'no';
       if (ask) {
         store.visitGuideCard(key, visit.id).then((g) => { const el = root.querySelector('#rs-ask-card'); if (el && g) el.innerHTML = guideCardHtml(g); }).catch(() => {});
         root.querySelectorAll('[data-ask]').forEach((b) => { b.onclick = () => {
@@ -498,11 +499,13 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
           ctx.go(`p/${key}`, tRaw('rs.later.saved'));
         } catch { busy(false); notify(tRaw('err.generic')); }
       };
-      root.querySelector('#rs-zero').onclick = async () => {
-        if (!confirm(tRaw('rs.zero.confirm'))) return;
+      // v149 : plus de fenêtre de confirmation ; « Desfazer » pendant 5 s, puis c'est enregistré.
+      root.querySelector('#rs-zero').onclick = () => {
         busy(true);
-        try { await store.visitNoConsumption(key, visit.id); ctx.go(`p/${key}`, tRaw('rs.zero.saved')); }
-        catch { busy(false); notify(tRaw('err.generic')); }
+        undoToast(tRaw('rs.zero.saved'), tRaw('common.undo'), async () => {
+          try { await store.visitNoConsumption(key, visit.id); ctx.go(`p/${key}`, tRaw('rs.zero.saved')); }
+          catch { busy(false); notify(tRaw('err.generic')); }
+        }, () => busy(false));
       };
     },
   };
@@ -586,6 +589,8 @@ export function confirmGuidePhoto(g) {
   return new Promise((resolve) => {
     const shown = (g && (g.badge_name || g.name)) || '?';
     const has = g && g.photo && String(g.photo).startsWith('data:image/');
+    // v149 : sans photo validée, plus d'écran à valider : la carte du guide le signale (guideCardHtml).
+    if (!has) { resolve('nophoto'); return; }
     const box = document.createElement('div'); box.className = 'qr-scan ph-ask';
     box.innerHTML = has
       ? `<img src="${esc(g.photo)}" alt="" style="width:min(70vw,320px);height:min(70vw,320px);object-fit:cover;border-radius:24px;border:4px solid #fff">
@@ -611,7 +616,8 @@ function guideCardHtml(g) {
   const shown = g.badge_name || g.name || '?';
   const ini = String(shown).split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   const ph = g.photo && String(g.photo).startsWith('data:image/') ? `<img src="${esc(g.photo)}" alt="">` : `<span class="bill-ini">${esc(ini)}</span>`;
-  return `<div class="bill-guide">${ph}<span><b>${esc(shown)}</b><br><span class="hint">${t('bill.guide.of', { code: g.code || '—' })}</span></span></div>`;
+  const noPh = 'photo' in g && !(g.photo && String(g.photo).startsWith('data:image/'));
+  return `<div class="bill-guide">${ph}<span><b>${esc(shown)}</b><br><span class="hint">${t('bill.guide.of', { code: g.code || '—' })}</span>${noPh ? `<br><span class="badge warn">${t('ph.card.nophoto')}</span>` : ''}</span></div>`;
 }
 
 // v67 : la fiche du serveur. Deux cas : « Guia presente » (mode 2) ou « Só clientes » (mode 1). Scan ou code, puis le montant.
@@ -694,7 +700,8 @@ export function billView({ partner, city, key, role }, preset = '') {
         $('#b-guide').hidden = st.mode === 'clients';
         $('#b-client').hidden = guideCase && !!st.group;
         $('#b-c-opt').hidden = !guideCase;
-        $('#b-ask').hidden = !(st.mode === 'clients' && st.client && !st.answer);
+        $('#b-ask').hidden = !(st.mode === 'clients' && st.client);   // v149 : « Não » coché d'avance, « Sim » reste possible
+        $('#b-ask').querySelectorAll('[data-ask]').forEach((x) => x.classList.toggle('ghost', x.dataset.ask !== (st.answer || 'no')));
         const ready = guideCase ? !!st.guide : (!!st.client && st.answer === 'no');
         $('#b-rest').hidden = !ready;
         $('#b-arrive').hidden = !(ready && (st.client || st.group));
@@ -724,6 +731,7 @@ export function billView({ partner, city, key, role }, preset = '') {
         if (!r.client.valid) { notify(tRaw('bill.err.expired')); return; }
         if (st.mode === 'guide' && st.group) { notify(tRaw('bill.err.mismatch')); return; }
         st.client = ref; if (!st.mode) st.mode = 'clients';
+        if (st.mode === 'clients' && !st.answer) st.answer = 'no';
         $('#b-c').value = r.client.code || '';
         f.n.value = r.client.people;
         card('#b-c-card', `<p class="bill-client">✓ ${t('bill.group', { client: r.client.client, n: r.client.people })}</p>${st.mode === 'clients' ? guideCardHtml(r.guide) : ''}`);
@@ -833,10 +841,11 @@ function pendingCard({ city, visits, key }) {
         <button type="button" class="btn ghost small" data-zero="${esc(v.id)}">${t('rs.zero')}</button></span></div></li>`).join('')}</ul></div>`;
 }
 function mountPending(root, ctx, key) {
-  root.querySelectorAll('[data-zero]').forEach((b) => { b.onclick = async () => {
-    if (!confirm(tRaw('rs.zero.confirm'))) return;
-    b.disabled = true;
-    try { await store.visitNoConsumption(key, b.dataset.zero); ctx.refresh(tRaw('rs.zero.saved')); } catch { b.disabled = false; notify(tRaw('err.generic')); }
+  root.querySelectorAll('[data-zero]').forEach((b) => { b.onclick = () => {
+    const li = b.closest('li'); if (li) li.hidden = true;
+    undoToast(tRaw('rs.zero.saved'), tRaw('common.undo'), async () => {
+      try { await store.visitNoConsumption(key, b.dataset.zero); ctx.refresh(tRaw('rs.zero.saved')); } catch { if (li) li.hidden = false; notify(tRaw('err.generic')); }
+    }, () => { if (li) li.hidden = false; });
   }; });
   // Mise à jour automatique toutes les 30 s (sauf pendant une saisie).
   clearInterval(window.kbPendTimer);
@@ -921,6 +930,14 @@ export function spaceView(space, tab = 'painel') {
       <span class="pd-num pd-com" data-com="${esc(v.id)}">${v.declaredCents == null ? '—' : c(v.declaredCents)}</span>
     </label>`;
   };
+  // v149 : sur téléphone, une ligne épurée par visite (nom, jour court, guide, statut, montant) ; toucher = le détail,
+  // où l'on saisit la conta et signale un problème. Le tableau avec cases à cocher reste sur ordinateur.
+  const dShort = (iso) => new Intl.DateTimeFormat(locale(lang), { day: '2-digit', month: '2-digit', timeZone: city.timezone }).format(new Date(iso));
+  const mrow = (v) => `<a class="pd-mrow${v.parentVisitId ? ' pd-child' : ''}" href="${base}/lancar/${esc(v.id)}" data-v="${v.status}">
+      <span class="pd-mw"><b>${esc(v.client || '?')}</b><small>${dShort(v.at)} · ${roleTag(v)}${esc(v.guideName || '?')}${v.parentVisitId ? '' : ` · ${t('scan.people', { n: v.peopleServed })}`}</small>
+        <span class="pd-mb">${statusBadge(v, 'partner')}${alertOf(v.id) ? `<span class="badge">${t('alert.short', { num: alertOf(v.id).num, status: alertStatus(alertOf(v.id).status) })}</span>` : ''}</span></span>
+      <span class="pd-mv">${v.status === 'visited' ? `<span class="pd-mfill">${t('pd.m.fill')}</span>` : `${v.invoiceCents == null ? '—' : c(v.invoiceCents)}${v.declaredCents != null ? `<small>${c(v.declaredCents)}</small>` : ''}`}</span>
+      <span class="ios-chev" aria-hidden="true">›</span></a>`;
   const rowTags = (v) => {
     const tags = [];
     if (v.direct) tags.push(t('vd.tag'));
@@ -941,7 +958,7 @@ export function spaceView(space, tab = 'painel') {
         ${filters ? `<select id="pd-filter" style="width:auto">${['all', 'visited', 'declared', 'verifying', 'paid'].map((f) => `<option value="${f}">${t(`pd.f.${f}`)}</option>`).join('')}</select>` : ''}</div>
       ${list.some((v) => v.status === 'visited') ? `<div style="padding:0 14px 6px">${infoTip(t('bill.rule'), t('ui.billrule'))}</div>` : ''}
       ${list.length ? `<div class="pd-rows"><div class="pd-row pd-head"><span></span><span>${t('pd.col.date')}</span><span>${t('pd.col.who')}</span><span>${t('pd.col.status')}</span><span class="pd-r">${t('pd.col.bill')}</span><span class="pd-r">${t('pd.col.com', { rate: rateLbl })}</span></div>
-        ${list.map(row).join('')}</div>
+        ${list.map(row).join('')}</div><div class="pd-mlist">${list.map(mrow).join('')}</div>
         <div class="pd-bar"><span id="pd-sel">${t('pd.sel.none')}</span>
           <span class="row" style="gap:6px"><button class="btn secondary small" id="pd-declare" disabled>${t('pd.declare')}</button><button class="btn small" id="pd-pay" disabled>${t('pd.pay')}</button></span></div>`
       : `<p class="hint" style="padding:0 14px 14px">${t('pd.empty')}</p>`}
@@ -1135,6 +1152,8 @@ export function spaceView(space, tab = 'painel') {
         ${ajRow(`href="${base}/comissao/tc"`, t('aj.c.tc'), esc(roleVal))}
         ${ajRow(`href="${base}/comissao/bonus"`, t('aj.c.bonus'))}
         ${ajRow(`href="${base}/comissao/regras"`, t('cm.sub.rules'))}
+        ${ajRow(`href="${base}/comissao/turbo"`, t('cm.sub.turbo'))}
+        ${ajRow(`href="${base}/comissao/fiel"`, t('cm.sub.loyal'), t(partner.loyalDays > 0 ? 'aj.on' : 'aj.off'))}
         ${ajRow(`href="${base}/comissao/dias"`, t('aj.days'), nBo ? String(nBo) : '')}
         ${ajRow(`href="${base}/campanhas"`, t('camp.row'))}</ul>
       <h2 class="ios-sec">${t('aj.sec.decide')}</h2><ul class="ios-list">
@@ -1154,7 +1173,7 @@ export function spaceView(space, tab = 'painel') {
   const partnerBento = bento({
     main: { href: `${base}/visitas`, icon: 'list', soft: true,
       label: todayV.length ? (todayV.length === 1 ? t('bt.today.one') : t('bt.today', { n: todayV.length })) : t('bt.today.none'),
-      sub: lastV ? t('bt.today.last', { at: hhmm, guide: esc(lastV.guideName || '?') }) : t('bt.today.none.hint') },
+      sub: lastV ? t('bt.today.last', { at: hhmm, guide: lastV.guideName || '?' }) : t('bt.today.none.hint') },
     tiles: [{ href: `${base}/comissao`, icon: 'wallet', label: t('pd.tab.comissao') },
       { href: `${base}/config/relatorios`, icon: 'chart', label: t('aj.report') },
       { href: `${base}/equipe`, icon: 'users', label: t('aj.equipe') },
@@ -1172,7 +1191,10 @@ export function spaceView(space, tab = 'painel') {
     comissao: (() => {   // v126 → v128 : espace « Comissão » en liste, une page par réglage
       if (tab !== 'comissao') return '';
       if (csub === 'sim') return (space.simView = simulatorView(space, null, { embedded: true })).html;
-      if (csub === 'regras') return `<div class="pd-cols"><div class="pd-side">${rulesCard(partner, c)}${loyalCard(partner, c)}</div><div class="pd-side">${boostCard(space, c)}</div></div>`;
+      // v149 : une page par sujet (règles, turbo, cliente fiel) au lieu d'une page de 3,4 écrans.
+      if (csub === 'regras') return rulesCard(partner, c);
+      if (csub === 'turbo') return boostCard(space, c);
+      if (csub === 'fiel') return loyalCard(partner, c);
       if (csub === 'taxa') return setRate;
       if (csub === 'tc') return setRoles;
       if (csub === 'bonus') return setExtras;
@@ -1181,7 +1203,7 @@ export function spaceView(space, tab = 'painel') {
     })(),
   }[tab];
   // Titre et retour des sous-pages : « ‹ Ajustes » (ou « ‹ Comissão ») et leur propre grand titre.
-  const SUBT = { oferta: 'aj.offer', d1: 'aj.d1', qr: 'aj.qr', relatorios: 'aj.report', sim: 'cm.sub.sim', regras: 'cm.sub.rules', taxa: 'aj.c.taxa', tc: 'aj.c.tc', bonus: 'aj.c.bonus', dias: 'aj.days' };
+  const SUBT = { oferta: 'aj.offer', d1: 'aj.d1', qr: 'aj.qr', relatorios: 'aj.report', sim: 'cm.sub.sim', regras: 'cm.sub.rules', turbo: 'cm.sub.turbo', fiel: 'cm.sub.loyal', taxa: 'aj.c.taxa', tc: 'aj.c.tc', bonus: 'aj.c.bonus', dias: 'aj.days' };
   const subHead = tab === 'equipe' ? [`${base}/config`, 'ios.back.settings', 'aj.equipe']
     : tab === 'comissao' ? (SUBT[csub] ? [`${base}/comissao`, 'aj.comissao', SUBT[csub]] : [`${base}/config`, 'ios.back.settings', 'aj.comissao'])
     : tab === 'config' && SUBT[gsub] ? [`${base}/config`, 'ios.back.settings', SUBT[gsub]] : null;
@@ -1197,8 +1219,9 @@ export function spaceView(space, tab = 'painel') {
 
   return {
     html: `<div class="dash-wide">
-      ${subHead ? `${iosBack(subHead[0], subHead[1])}<div class="ios-head"><h1 class="ios-title">${t(subHead[2])}</h1></div>` : `<div class="spread ios-top"><div class="ios-head">${titleSwitch(space)}
-        <p class="hint" style="margin:0">${t(`ptype.${partner.type}`)}${partner.area ? ` · ${esc(partner.area)}` : ''} · ${t('pd.k.rate', { rate: rateLbl })}${partner.managerName ? ` · ${t('pm.hello', { name: partner.managerName })}` : ''}</p></div>
+      ${subHead ? `${iosBack(subHead[0], subHead[1])}<div class="ios-head"><h1 class="ios-title">${t(subHead[2])}</h1></div>` : `<div class="spread ios-top"><div class="ios-head">${tab === 'painel' ? `${titleSwitch(space)}
+        <p class="hint" style="margin:0">${t(`ptype.${partner.type}`)}${partner.area ? ` · ${esc(partner.area)}` : ''} · ${t('pd.k.rate', { rate: rateLbl })}${partner.managerName ? ` · ${t('pm.hello', { name: partner.managerName })}` : ''}</p>`
+        : `<h1 class="ios-title">${t(`pd.tab.${onTab}`)}</h1><p class="hint" style="margin:0">${esc(partner.name)}</p>`}</div>
         <div class="row">${helpButton()}</div></div>`}
       ${tabsNav}<!--bc-->${banner}${tab === 'painel' && !startHtml ? installCard('partner') : ''}${SUBT[csub] || SUBT[gsub] ? `<div class="ios-sub">${body}</div>` : body}</div>`,
     mount(root, ctx) {
@@ -1237,7 +1260,7 @@ export function spaceView(space, tab = 'painel') {
       root.querySelectorAll('[data-todo]').forEach((b) => { b.onchange = () => { b.checked ? done.add(b.dataset.todo) : done.delete(b.dataset.todo); saveDone(dk, done); b.parentElement.classList.toggle('pd-done', b.checked); }; });
       const filter = root.querySelector('#pd-filter');
       const PAIDS = ['received', 'payout_pending', 'paid'];
-      if (filter) filter.onchange = () => root.querySelectorAll('.pd-row[data-v]').forEach((r) => {
+      if (filter) filter.onchange = () => root.querySelectorAll('.pd-row[data-v], .pd-mrow[data-v]').forEach((r) => {
         r.hidden = filter.value !== 'all' && r.dataset.v !== filter.value && !(filter.value === 'paid' && PAIDS.includes(r.dataset.v));
       });
       // Sélection : total de la commission, déclaration groupée, paiement des visites cochées.
@@ -1485,14 +1508,15 @@ function payView({ partner, city, visits, key, group }) {
         <div class="ios-head"><h1 class="ios-title" id="pay-title">${grp ? t('grp.pay.title', { name: grp.group.name }) : t('pay.title', { amount: c(0) })}</h1>
           <p class="hint">${grp ? t('grp.pay.hint') : t('pay.hint')}</p></div>
         <div class="card ios-card">
+          <div class="stat" style="margin:0 0 8px"><span>${t('partner.pay.total')}</span><b id="total">${c(0)}</b></div>
+          <details class="rs-more pay-list"><summary>${t('pay.list.sum', { n: todo.length })}</summary>
           <ul class="list ios-checks">${todo.map((v) => `<li>
           <label class="spread" style="font-weight:400;align-items:center">
             <span><input type="checkbox" name="sel" value="${esc(v.id)}"${!pre || pre.includes(v.id) ? ' checked' : ''} style="width:auto;margin-right:8px"><b>${esc(v.client || '?')}</b>
               <span class="hint">${v.partnerName ? ` · <b>${esc(v.partnerName)}</b>` : ''}${v.guideName ? ` · ${roleTag(v)}${esc(v.guideName)}` : ''} · ${esc(store.visitRef(v))} · ${fmtDay(v.at.slice(0, 10), lang)}</span></span>
             <b>${c(v.dueCents)}${v.feeCents ? `<br><small class="hint">${t('mode2.pay.line', { com: c(v.declaredCents), fee: c(v.feeCents) })}</small>` : ''}</b>
           </label></li>`).join('')}</ul>
-          <div class="stat" style="margin:12px 0 8px"><span>${t('partner.pay.total')}</span><b id="total">${c(0)}</b></div>
-          <p class="hint" style="margin:0">${t('pay.contest')}</p>
+          <p class="hint" style="margin:8px 0 0">${t('pay.contest')}</p></details>
         </div>
         <div class="card ios-card">
           <h2>${t('pay.s1')}</h2>

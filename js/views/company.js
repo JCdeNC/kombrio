@@ -85,7 +85,7 @@ export async function companyView(space, code, ctx) {
   }
 
   return {
-    html: `<div class="dash-wide co">${back}<h1>${t('co.title')}</h1>${g ? `<p class="hint">${t('co.sub', { name: g.name })}</p>` : `<p class="hint">${t('co.intro')}</p>`}
+    html: `<div class="dash-wide co">${back}<div class="ios-head"><h1 class="ios-title">${t('co.title')}</h1></div>${g ? `<p class="hint">${t('co.sub', { name: g.name })}</p>` : `<p class="hint">${t('co.intro')}</p>`}
       ${inviteCard}${body}</div>`,
     mount(root) {
       const $ = (s) => root.querySelector(s);

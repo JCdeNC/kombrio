@@ -4,7 +4,7 @@
 //   - Guide (#/campanhas) : campagnes en cours de sa ville, sa progression « 12 / 20 », le top 5.
 // La prime gagnée arrive d'elle-même dans les commissions à payer (Pix unique) ; le guide touche 100 %.
 import { t, tRaw, getLang } from '../i18n.js';
-import { esc, cents, fmtDay, notify, todayIn, addDays, parseCents } from '../util.js';
+import { fmtDayShort, esc, cents, fmtDay, notify, todayIn, addDays, parseCents } from '../util.js';
 import * as store from '../store.js';
 import { ic } from '../icons.js';
 
@@ -12,7 +12,7 @@ const bar = (n, target) => {
   const p = Math.max(0, Math.min(100, Math.round((n / Math.max(1, target)) * 100)));
   return `<div style="height:10px;border-radius:6px;background:var(--line, #E3E8EA);overflow:hidden;margin:6px 0"><div style="height:100%;width:${p}%;background:#1E7F4F"></div></div>`;
 };
-const boardHtml = (board) => (board && board.length ? `<ol class="list" style="padding-left:18px">${board.map((b) => `<li class="spread"><span>${b.me ? `<b>${esc(b.name)}</b>` : esc(b.name)}${b.won ? ' 🏆' : ''}</span><span>${b.clients}</span></li>`).join('')}</ol>` : '');
+const boardHtml = (board) => (board && board.length ? `<ol class="list" style="padding-left:18px">${board.map((b) => `<li class="spread"><span>${b.me ? `<b>${esc(b.name)}</b>` : esc(b.name)}${b.won ? ` ${ic('trophy', 'ic-s')}` : ''}</span><span>${b.clients}</span></li>`).join('')}</ol>` : '');
 
 export async function partnerCampaignsView(space, ctx) {
   const { city, key } = space;
@@ -34,7 +34,7 @@ export async function partnerCampaignsView(space, ctx) {
       <button class="btn block">${t('camp.create')}</button></form>
     ${list.length ? list.map((x) => `<div class="card"><div class="spread"><h2 style="margin:0">${esc(x.title)}</h2>
         <span class="badge ${x.status === 'cancelled' ? '' : x.end < today ? '' : 'ok'}">${t(x.status === 'cancelled' ? 'camp.st.cancelled' : x.end < today ? 'camp.st.done' : 'camp.st.active')}</span></div>
-        <p class="hint">${t('camp.line', { start: fmtDay(x.start, lang), end: fmtDay(x.end, lang), n: x.target, bonus: c(x.bonus_cents) })} · ${t('camp.awards', { n: x.awards })}</p>
+        <p class="hint">${t('camp.line', { start: fmtDayShort(x.start, lang), end: fmtDayShort(x.end, lang), n: x.target, bonus: c(x.bonus_cents) })} · ${t('camp.awards', { n: x.awards })}</p>
         ${boardHtml(x.board)}
         ${x.status === 'active' && !x.awards ? `<button type="button" class="btn ghost small" data-cancel="${esc(x.id)}">${t('camp.cancel')}</button>` : ''}</div>`).join('') : ''}`;
   return {
@@ -74,9 +74,9 @@ export async function guideCampaignsView(city) {
   return {
     html: `<a class="ios-back no-print" href="#/"><span aria-hidden="true">‹</span> ${t('g.tab.inicio')}</a>
       <div class="ios-head"><h1 class="ios-title">${t('gcamp.title')}</h1><p class="hint">${t('gcamp.intro')}</p></div>
-      ${list.length ? list.map((x) => `<div class="card"><div class="spread"><h2 style="margin:0">${esc(x.partner)}</h2>${x.won ? `<span class="badge ok">🏆 ${t('gcamp.won')}</span>` : ''}</div>
+      ${list.length ? list.map((x) => `<div class="card"><div class="spread"><h2 style="margin:0">${esc(x.partner)}</h2>${x.won ? `<span class="badge ok">${ic('trophy', 'ic-s')} ${t('gcamp.won')}</span>` : ''}</div>
         <p style="margin:4px 0"><b>${esc(x.title)}</b> · ${t('gcamp.line', { n: x.target, bonus: c(x.bonus_cents) })}</p>
-        <p class="hint" style="margin:0">${t('gcamp.dates', { start: fmtDay(x.start, lang), end: fmtDay(x.end, lang) })}${x.area ? ` · ${esc(x.area)}` : ''}</p>
+        <p class="hint" style="margin:0">${t('gcamp.dates', { start: fmtDayShort(x.start, lang), end: fmtDayShort(x.end, lang) })}${x.area ? ` · ${esc(x.area)}` : ''}</p>
         ${bar(x.mine, x.target)}<p style="margin:0"><b>${t('gcamp.mine', { n: x.mine, target: x.target })}</b></p>
         ${x.board && x.board.length ? `<p class="hint" style="margin:10px 0 0">${t('gcamp.top')}</p>${boardHtml(x.board)}` : ''}</div>`).join('')
         : `<p class="hint card">${t('gcamp.none')}</p>`}`,

@@ -1,6 +1,6 @@
 // Espace du guide : connexion, séjours, QR, suivi des passages et de ses gains.
 import { t, tRaw, getLang } from '../i18n.js';
-import { esc, money, cents, locale, fmtDay, fmtMoment, todayIn, addDays, stayIsValid, qrSvg, appLink, notify, validCpf, validCnpj, onlyDigits, maskCadastur, validCadastur, validPixKey, phoneField, phoneValue } from '../util.js';
+import { dayRange, fmtDayShort, esc, money, cents, locale, fmtDay, fmtMoment, todayIn, addDays, stayIsValid, qrSvg, appLink, notify, validCpf, validCnpj, onlyDigits, maskCadastur, validCadastur, validPixKey, phoneField, phoneValue } from '../util.js';
 import * as store from '../store.js';
 import { validity, statusBadge, guideAmounts, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, monthKeyOf, delta, barChart, appTabs, iosBack, infoTip } from './shared.js';
 import { maskTaxId, fmtTaxId, qrCardBlob, shareOrDownload, photoToJpeg, weekdayList } from '../util.js';
@@ -141,18 +141,17 @@ function signupForm(kind, cities) {
           <div class="field"><label for="g-cnpj">${t('guide.signup.cnpj')}</label><input id="g-cnpj" name="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00"></div>
         </details>
         <p class="hint">${t('su.tax.note')}</p>`}
-        <h3 class="su-step">3. ${t('su.s.pix')}</h3>
-        <div class="grid2">
+        <details class="rs-more su-pix"><summary>3. ${t('su.s.pix')} · ${t('su.pix.later')}</summary>
+        <div class="grid2" style="margin-top:10px">
           <div class="field"><label for="${x}-ptype">${t('pix.type')}</label><select id="${x}-ptype" name="pixType">${PIX_TYPES.map((k) => `<option value="${k}"${k === pixDefault ? ' selected' : ''}>${t(`pix.type.${k}`)}</option>`).join('')}</select></div>
-          <div class="field"><label for="${x}-pix">${t('guide.signup.pix')}</label><input id="${x}-pix" name="pixKey" required autocomplete="off"></div>
+          <div class="field"><label for="${x}-pix">${t('guide.signup.pix')}</label><input id="${x}-pix" name="pixKey" autocomplete="off"></div>
         </div>
-        <div class="field"><label for="${x}-holder">${t('su.pix.holder')}</label><input id="${x}-holder" name="pixHolder" required minlength="3" maxlength="120" autocomplete="off"></div>
-        <p class="hint" style="margin-top:-6px">${t('su.pix.holder.hint')}</p>
+        <div class="field"><label for="${x}-holder">${t('su.pix.holder')}</label><input id="${x}-holder" name="pixHolder" maxlength="120" autocomplete="off"></div>
+        <p class="hint" style="margin-top:-6px">${t('su.pix.holder.hint')}</p></details>
         <h3 class="su-step">4. ${t('su.s.access')}</h3>
         <div class="field"><label for="${x}-email">${t('auth.email')}</label><input id="${x}-email" name="email" type="email" required autocomplete="email"></div>
         <div class="grid2">
           <div class="field"><label for="${x}-pass">${t('auth.password.new')}</label><input id="${x}-pass" name="password" type="password" required minlength="8" autocomplete="new-password"></div>
-          <div class="field"><label for="${x}-pass2">${t('auth.password.confirm')}</label><input id="${x}-pass2" name="password2" type="password" required minlength="8" autocomplete="new-password"></div>
         </div>
         ${refFromUrl() ? `<p class="notice">${t('su.ref.from', { code: refFromUrl() })}</p><input type="hidden" name="refCode" value="${esc(refFromUrl())}">` : ''}
         <p class="hint">${t('guide.signup.hint')}</p>
@@ -178,7 +177,6 @@ function mountSignup(form, kind, ctx) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form));
-    if (f.password !== f.password2) { notify(tRaw('auth.err.mismatch')); return; }
     const phone = phoneValue(form, `${x}-phone`);
     if (!phone) { notify(tRaw('phone.err')); return; }
     if (co && (f.contactName || '').trim().length < 3) { notify(tRaw('su.co.err.contact')); return; }
@@ -188,12 +186,14 @@ function mountSignup(form, kind, ctx) {
     if (cnpj && !validCnpj(cnpj)) { notify(tRaw('guide.signup.err.cnpj')); return; }
     const lic = onlyDigits(f.license);
     if (!((lic.length === 11 && lic !== onlyDigits(f.cpf)) || (lic.length === 14 && validCnpj(lic)))) { notify(tRaw('guide.signup.err.license')); return; }
-    if (!validPixKey(f.pixType, f.pixKey)) { notify(tRaw('pix.err.key')); return; }
-    if ((f.pixHolder || '').trim().length < 3) { notify(tRaw('su.pix.holder.err')); return; }
+    // v149 (lot 3) : la clé Pix peut être donnée plus tard (Minha conta) ; si elle est tapée, elle est contrôlée.
+    const pixGiven = (f.pixKey || '').trim() !== '';
+    if (pixGiven && !validPixKey(f.pixType, f.pixKey)) { notify(tRaw('pix.err.key')); return; }
+    if (pixGiven && (f.pixHolder || '').trim().length < 3) { notify(tRaw('su.pix.holder.err')); return; }
     try {
       const ready = await store.signUpGuide({
         email: f.email.trim(), password: f.password, name: f.name.trim(), phone,
-        license: f.license.trim(), cityId: f.cityId, cpf: onlyDigits(f.cpf), cnpj: cnpj || null, pixKey: f.pixKey.trim(), pixType: f.pixType, pixHolder: f.pixHolder.trim().replace(/\s+/g, ' '),
+        license: f.license.trim(), cityId: f.cityId, cpf: onlyDigits(f.cpf), cnpj: cnpj || null, pixKey: pixGiven ? f.pixKey.trim() : null, pixType: pixGiven ? f.pixType : null, pixHolder: pixGiven ? f.pixHolder.trim().replace(/\s+/g, ' ') : null,
         actorKind: co ? (f.actorKind === 'agency' ? 'agency' : 'tc') : 'guide', contactName: co ? f.contactName.trim().replace(/\s+/g, ' ') : null, refCode: (f.refCode || '').trim(),
       });
       ctx.refresh(tRaw(ready ? 'guide.signup.done' : 'auth.confirm'));
@@ -302,11 +302,12 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   if (openCheck) banners += `<div class="notice warn"><b>${t('pix.sent.msg')}</b>
       <div class="row" style="margin-top:10px"><button class="btn small" data-pix-ok="${esc(openCheck.id)}">${t('pix.confirm')}</button>
       <button class="btn small ghost" data-pix-no="${esc(openCheck.id)}">${t('pix.notreceived')}</button></div></div>`;
-  toConfirm.forEach((p) => { banners += `<div class="notice warn">${t('pix.payout.msg', { amount: cur(p.cents), ref: esc(p.reference || '') })}
+  toConfirm.forEach((p) => { banners += `<div class="notice warn">${t('pix.payout.msg', { amount: cur(p.cents), ref: p.reference || '' })} <small class="hint" style="display:block">${t('po.auto.hint')}</small>
       ${answerButtons(p)}</div>`; });
   payouts.filter((p) => p.status === 'paid' && ['not_received', 'wrong_amount'].includes(p.receivedStatus)).forEach((p) => {
     banners += `<div class="notice bad">${t(`po.ans.${p.receivedStatus}.banner`, { num: p.num })} <a href="#/repasse/${esc(p.id)}">${t('po.detail')}</a></div>`; });
-  if (!pixOk && !openCheck) banners += `<div class="notice bad">${t('pix.suspended')}</div>`;
+  if (me.pixStatus !== undefined && !me.pixKey) banners += `<div class="notice warn">${t('pix.nokey')} <a href="#/conta">${t('g.tab.conta')} →</a></div>`;
+  else if (!pixOk && !openCheck) banners += `<div class="notice bad">${t('pix.suspended')}</div>`;
   if (me.verifiedAt === null) banners += `<div class="notice">${t('g.verify.pending')}</div>`;   // v103 : actif, virements après validation
   if (!me.cpf) banners += `<div class="notice bad">${t('id.cpf.missing')} <a href="#/conta">${t('g.tab.conta')} →</a></div>`;
   if (cad && cad < today) banners += `<div class="notice bad">${t('g.cad.expired', { date: fmtDay(cad, lang) })}</div>`;
@@ -321,7 +322,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
     const sh = shareOf(v); const a = alertOf(v.id);
     return `<details class="g-tx" data-p="${esc(v.partnerId)}" data-s="${esc(v.status)}">
       <summary class="spread"><span><b>${esc(pname(v.partnerId))}</b> · ${esc(stayOf(v.stayId)?.client || '')}${v.parentVisitId && stayOf(v.stayId)?.owner ? ` <span class="hint">(${t('g.line.via', { name: esc(stayOf(v.stayId).owner) })})</span>` : ''}<br>
-        <span class="hint">${fmtDay(v.at.slice(0, 10), lang)} · ${esc(store.visitRef(v))} · ${t('stay.people', { n: v.peopleServed })}${v.direct ? ` · ${t('vd.tag')}` : ''}${v.guidePresent ? ` · ${t('rs.present')}` : ''}${v.guideMeal ? ` · ${t('rs.meal.tag')}` : ''}${v.noCommission ? ` · <b class="bo-tag">${t('bo.tag')}</b>${v.noCommissionNote ? ` (${esc(v.noCommissionNote)})` : ''}` : ''}${v.computedCents != null && v.declaredCents != null && v.declaredCents < v.computedCents ? ` · ${t('g.reduced')}` : ''}</span><span class="g-pill">${statusBadge(v)}</span></span>
+        <span class="hint">${fmtDayShort(v.at.slice(0, 10), lang)} · ${esc(store.visitRef(v))} · ${t('stay.people', { n: v.peopleServed })}${v.direct ? ` · ${t('vd.tag')}` : ''}${v.guidePresent ? ` · ${t('rs.present')}` : ''}${v.guideMeal ? ` · ${t('rs.meal.tag')}` : ''}${v.noCommission ? ` · <b class="bo-tag">${t('bo.tag')}</b>${v.noCommissionNote ? ` (${esc(v.noCommissionNote)})` : ''}` : ''}${v.computedCents != null && v.declaredCents != null && v.declaredCents < v.computedCents ? ` · ${t('g.reduced')}` : ''}</span><span class="g-pill">${statusBadge(v)}</span></span>
         <span class="g-amt">${sh == null ? `<span class="hint">${t('g.amt.none')}</span>` : CASHED.includes(v.status) ? `<b>${cur(sh)}</b>` : `<b>≈ ${cur(sh)}</b><br><span class="hint">${t('g.amt.est')}</span>`}</span></summary>
       ${tracker(v)}
       <div class="g-tx-f">${a ? `<span class="badge">${t('alert.short', { num: a.num, status: alertStatus(a.status) })}</span>` : problemLink(v.id)}</div>
@@ -344,7 +345,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
       </div>
       <div class="sw-content"><a href="#/sejour/${encodeURIComponent(s.id)}"><div class="spread"><b>${esc(s.client)}</b>
         <span class="badge ${k === 'active' ? 'ok' : k === 'soon' ? '' : 'warn'}">${t(`g.stay.${k}`)}</span></div>
-        <div class="hint">${t('stay.people', { n: s.people })} · ${fmtDay(s.start, lang)} → ${fmtDay(s.end, lang)} · ${t('stay.visits', { n })}</div></a>
+        <div class="hint">${t('stay.people', { n: s.people })} · ${dayRange(s.start, s.end, lang)} · ${t('stay.visits', { n })}</div></a>
         <button type="button" class="sw-more" data-more aria-label="${esc(tRaw('g.stay.actions'))}">⋯</button></div>
     </li>`;
   };
@@ -447,7 +448,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   // v100 : groupes d'une agence ou d'un TC auxquels ce compte est rattaché.
   const linkedCard = linked.length ? `<div class="card"><h2 style="margin:0 0 6px">${t('grp.mine.title')}</h2><ul class="list">${linked.map((x) => `<li>
       <div class="spread"><b>${esc(x.client)}</b><span class="badge">${t(`role.${x.role}`)}</span></div>
-      <div class="hint">${t('grp.mine.owner', { owner: esc(x.owner), kind: t(`role.${x.owner_kind}`) })} · ${t('stay.people', { n: x.people })} · ${fmtDay(x.start, lang)} → ${fmtDay(x.end, lang)}${x.code ? ` · ${esc(x.code)}` : ''}</div>
+      <div class="hint">${t('grp.mine.owner', { owner: esc(x.owner), kind: t(`role.${x.owner_kind}`) })} · ${t('stay.people', { n: x.people })} · ${dayRange(x.start, x.end, lang)}${x.code ? ` · ${esc(x.code)}` : ''}</div>
       <a class="btn ghost small" target="_blank" rel="noopener" href="${esc(appLink('client', `c/${x.token}`))}">${t('guide.stay.preview')}</a></li>`).join('')}</ul></div>` : '';
   const newStayForm = `<form class="card" id="new-stay">
         <h2>${t(company ? 'stay.group.new' : 'guide.stay.new')}</h2>
@@ -504,32 +505,37 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
       <b class="pay-hero-n">${cur(Math.max(0, sum.available))}</b>
       ${sum.expected ? `<span class="pay-hero-l">${t('gh.wait', { amount: cur(sum.expected) })}</span>` : ''}
       <span class="pay-hero-more">${t('bt.details')}${ic('chev')}</span></a>`;
-  // v146 (refonte Bento) : les gestes du guide en tuiles — nouveau client en grand, puis gains, crachá, lieux, extrait.
+  // v149 : sur la page Ganhos, la même carte sans lien (elle renvoyait vers elle-même).
+  const heroStatic = heroG.replace(/^<a ([^>]*) href="#\/ganhos">/, '<div $1>').replace(/<span class="pay-hero-more">[\s\S]*?<\/span><\/a>$/, '</div>');
+  // v149 (lot 3) : la grande tuile montre la journée (clients en séjour, visites du jour) et ouvre la page du bouton QR
+  // (QR des clients en séjour + « Novo cliente ») ; le bouton central reste le geste « nouveau client ».
+  const nowStays = stays.filter((s) => !s.direct && !s.archivedAt && stayState(s) === 'active').sort((a, b) => (a.end < b.end ? -1 : 1));
+  const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: city.timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const todayVisits = visits.filter((v) => v.status !== 'cancelled' && dayFmt.format(new Date(v.at)) === today).sort((a, b) => (a.at < b.at ? 1 : -1));
+  const lastTv = todayVisits[0];
+  const tvAt = lastTv ? new Intl.DateTimeFormat(locale(lang), { hour: '2-digit', minute: '2-digit', timeZone: city.timezone }).format(new Date(lastTv.at)) : '';
   const guideBento = bento({
-    main: { href: '#/clientes/novo', icon: 'qr', label: t(company ? 'stay.group.new' : 'g.qr.new'), sub: t('g.qr.new.hint') },
+    main: { href: '#/qr', icon: 'users', soft: true,
+      label: nowStays.length ? t(`${company ? 'gh.today.groups' : 'gh.today.stays'}${nowStays.length === 1 ? '.one' : ''}`, { n: nowStays.length }) : t(company ? 'gh.today.nogroup' : 'gh.today.nostay'),
+      sub: lastTv ? t(`gh.today.visits${todayVisits.length === 1 ? '.one' : ''}`, { n: todayVisits.length, at: tvAt, place: pname(lastTv.partnerId) }) : t('gh.today.novisit') },
     tiles: [{ href: '#/ganhos', icon: 'chart', label: t('g.tab.ganhos'), n: toConfirm.length || 0 },
       { href: '#/cracha', icon: 'badge', label: t('bdg.card.title') },
-      { href: '#/lugares', icon: 'pin', label: t('pick.card.title') },
-      { href: '#/releve', icon: 'file', label: t('guide.statement.title') }],
+      { href: '#/lugares', icon: 'pin', label: t('bt.places') },
+      { href: '#/releve', icon: 'file', label: t('bt.statement') }],
   });
-  const nowStays = stays.filter((s) => !s.direct && !s.archivedAt && stayState(s) === 'active').sort((a, b) => (a.end < b.end ? -1 : 1));
-  const staysNow = `<h2 class="ios-sec">${t('g.qr.active')}</h2><ul class="ios-list">${nowStays.length ? nowStays.map((s) => `<li><a href="#/sejour/${encodeURIComponent(s.id)}">
-      <span class="ios-lbl"><b>${esc(s.client)}</b><small class="ios-sub-l">${t('stay.people', { n: s.people })} · ${t('g.qr.until')} ${fmtDay(s.end, lang)}</small></span>
-      <span class="ios-qr" aria-hidden="true">QR</span><span class="ios-chev" aria-hidden="true">›</span></a></li>`).join('')
-    : `<li><a href="#/clientes/novo"><span class="ios-lbl">＋ ${t(company ? 'stay.group.new' : 'g.qr.new')}<small class="ios-sub-l">${t('gh.nostay')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li>`}</ul>`;
   const newsList = visits.length ? `<h2 class="ios-sec">${t('gh.news')}</h2><ul class="ios-list">${visits.slice(0, 3).map((v) => { const sh = shareOf(v);
-    return `<li><a href="#/ganhos"><span class="ios-lbl">${esc(pname(v.partnerId))} · ${esc(stayOf(v.stayId)?.client || '')}<small class="ios-sub-l">${fmtDay(v.at.slice(0, 10), lang)} · ${statusBadge(v)}</small></span>
+    return `<li><a href="#/ganhos"><span class="ios-lbl">${esc(pname(v.partnerId))} · ${esc(stayOf(v.stayId)?.client || '')}<small class="ios-sub-l">${fmtDayShort(v.at.slice(0, 10), lang)} · ${statusBadge(v)}</small></span>
       <span class="ios-val">${sh == null ? '' : `${CASHED.includes(v.status) ? '' : '≈ '}${cur(sh)}`}</span><span class="ios-chev" aria-hidden="true">›</span></a></li>`; }).join('')}</ul>` : '';
   const refRow = me.referralEnabled ? `<ul class="ios-list" style="margin-top:14px"><li><a href="#/indicacao"><span class="ios-lbl">${t('ref.card.title')}<small class="ios-sub-l">${t('ref.card.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li></ul>` : '';
   const recent = visits.slice(0, 5);
   const body = {
-    inicio: `${photoNag(me)}${heroG}${guideBento}${campHtml}${staysNow}${newsList}${left ? todoCard : ''}${refRow}${startHtml || installCard('guide')}`,
-    clientes: focus === 'novo' ? `<div class="ios-sub">${newStayForm}</div>` : `<a class="qr-new" href="#/clientes/novo"><span class="qr-new-plus">+</span><span><b>${t(company ? 'stay.group.new' : 'g.qr.new')}</b><small>${t('g.qr.new.hint')}</small></span></a>
-      <div class="pd-cols"><div class="pd-side">${staysCard(stays, true)}${linkedCard}</div><div class="pd-side">${blackCard}${incCard}${offersCard}</div></div>`,
-    ganhos: `${heroG}<div class="pd-cols"><div class="pd-side"><div class="card g-card"><div class="spread"><h2 style="margin:0">${t('g.all')}</h2>
+    inicio: `${photoNag(me)}${heroG}${guideBento}${campHtml}${newsList}${left ? todoCard : ''}${refRow}${startHtml || installCard('guide')}`,
+    clientes: focus === 'novo' ? `<div class="ios-sub">${newStayForm}</div>` : `<div class="pd-cols"><div class="pd-side">${staysCard(stays, true)}${linkedCard}</div><div class="pd-side">${blackCard}${incCard}${offersCard}</div></div>`,
+    ganhos: `${heroStatic}<div class="pd-cols"><div class="pd-side"><div class="card g-card"><div class="spread"><h2 style="margin:0">${t('g.all')}</h2>
         ${infoTip(t('guide.sum.note', { pct }))}</div>${filters}<div id="g-list">${visits.length ? visits.map(txRow).join('') : `<p class="hint">${t('g.tx.none')}</p>`}</div>
         ${visits.length ? `<p class="hint" style="margin:8px 0 0">${t('gh.tap')}</p>` : ''}</div></div>
-      <div class="pd-side">${nextCard}${adjCard}${payoutsCard}<a class="card" href="#/releve" style="display:block;text-decoration:none;color:inherit"><b>${t('guide.statement.title')}</b><span class="hint" style="display:block">${t('g.statement.hint')}</span></a>${chartCard}${partnersCard}</div></div>`,
+      <div class="pd-side">${nextCard}${adjCard}${payoutsCard}<a class="card" href="#/releve" style="display:block;text-decoration:none;color:inherit"><b>${t('guide.statement.title')}</b><span class="hint" style="display:block">${t('g.statement.hint')}</span></a>
+        <details class="g-charts"><summary class="card">${t('gh.charts')}</summary>${chartCard}${partnersCard}</details></div></div>`,
     conta: `<div class="pd-cols"><div class="pd-side">${contaBody}</div><div class="pd-side"><ul class="ios-list no-print" style="margin-bottom:12px"><li class="ios-lang"><label class="ios-lbl" for="lang-set">${t('common.language')}</label><select id="lang-set" data-lang-set></select></li></ul><div class="card no-print"><h2>${t('g.session')}</h2>${logoutButton()}</div></div></div>`,
   }[tab];
 
@@ -542,7 +548,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
       ${tab === 'clientes' && focus === 'novo' ? `${iosBack('#/clientes', company ? 'g.tab.grupos' : 'g.tab.clientes')}<div class="ios-head"><h1 class="ios-title">${t(company ? 'stay.group.new' : 'guide.stay.new')}</h1></div>`
         : `<div class="spread ios-top"><div class="ios-head"><h1 class="ios-title">${tab === 'inicio' ? t('guide.hello', { name: me.name }) : t(company && tab === 'clientes' ? 'g.tab.grupos' : `g.tab.${tab}`)}</h1>
         ${tab === 'inicio' || tab === 'conta' ? `<p class="hint" style="margin:0">${me.actorKind && me.actorKind !== 'guide' ? `<span class="badge">${t(`role.${me.actorKind}`)}</span> ` : ''}${esc(city.name || '')}${me.code ? ` · ${esc(me.code)}` : ''}</p>` : ''}</div>
-        <div class="row">${helpButton()}</div></div>`}
+        <div class="row">${tab === 'clientes' ? `<a class="ios-plus no-print" href="#/clientes/novo" aria-label="${esc(tRaw(company ? 'stay.group.new' : 'g.qr.new'))}">${ic('plus')}</a>` : ''}${helpButton()}</div></div>`}
       ${nav}${tab === 'inicio' ? me.bcHtml || '' : ''}${banners}${body}</div>`,
     mount(root, ctx) {
       mountInstallCard(root);
@@ -610,7 +616,7 @@ function pixCard(me, checks, payouts, cur, lang) {
         <span class="badge ${me.pixStatus === 'verified' ? 'ok' : me.pixStatus === 'failed' ? 'bad' : 'warn'}">${t(`pix.st.${me.pixStatus}`)}</span></div>
       ${me.pixStatus === 'verified' && me.pixVerifiedAt ? `<p class="hint">${t('pix.verified.on', { date: fmtDay(me.pixVerifiedAt.slice(0, 10), lang) })}</p>` : ''}
       ${open ? `<p class="hint">${t('g.pix.seebanner')}</p>` : ''}
-      <details style="margin-top:8px"><summary class="hint">${t('pix.change')}</summary>
+      <details style="margin-top:8px"${me.pixKey ? '' : ' open'}><summary class="hint">${t(me.pixKey ? 'pix.change' : 'pix.add')}</summary>
         <form id="pix-form" style="margin-top:8px">
           <div class="grid2">
             <div class="field"><label for="pix-type">${t('pix.type')}</label><select id="pix-type" name="type">${PIX_TYPES.map((k) => `<option value="${k}"${k === me.pixKeyType ? ' selected' : ''}>${t(`pix.type.${k}`)}</option>`).join('')}</select></div>
@@ -797,7 +803,7 @@ async function referralView(me, city) {
       <div class="hint">${t(`ref.w.${w.status}`)}${w.paid_at ? ` · ${day(w.paid_at)}` : ''}${w.pix_ref ? ` · Pix ${esc(w.pix_ref)}` : ''} · ${t('ref.w.base', { k: cur(w.k_cents), n: w.tx })}</div></li>`;
   return {
     html: `${back}
-      <h1>${t('ref.title')}</h1>
+      <div class="ios-head"><h1 class="ios-title">${t('ref.title')}</h1></div>
       <div class="card">
         <p class="hint">${t('ref.code')}</p>
         <p style="font-size:1.6rem;font-weight:800;margin:0 0 12px">${esc(r.code)}</p>
@@ -871,9 +877,9 @@ async function stayView(me, city, stayId) {
     html: `
       ${iosBack('#/clientes', canLink ? 'g.tab.grupos' : 'guide.back')}
       ${stayBlackoutCard(partners, stay.start, stay.end, true)}
+      <div class="ios-head"><h1 class="ios-title">${esc(stay.client)}</h1>${validity(stay, valid, lang)}</div>
       <div class="card">
-        <div class="spread"><h1>${esc(stay.client)}</h1>${validity(stay, valid, lang)}</div>
-        <p class="hint">${t('stay.people', { n: stay.people })} · ${fmtDay(stay.start, lang)} → ${fmtDay(stay.end, lang)}</p>
+        <p class="hint">${t('stay.people', { n: stay.people })} · ${dayRange(stay.start, stay.end, lang)}</p>
         <div class="qr">${qrSvg(scanLink)}</div>
         <p class="hint" style="text-align:center">${t('guide.stay.qr.hint')}${stay.code ? `<br>${t('gg.client.code', { code: stay.code })}` : ''}</p>
         <button type="button" class="btn block" id="gsend">${t('gh.send')}</button>
@@ -899,7 +905,7 @@ async function stayView(me, city, stayId) {
       ${canLink ? `<div class="card" id="links"><h2>${t('grp.links.title')}</h2><p class="hint">${t(me.actorKind === 'agency' ? 'grp.links.hint.agency' : 'grp.links.hint.tc')}</p>
         ${actors.length ? `<ul class="list">${actors.map((a) => `<li><div class="spread"><span><b>${esc(a.name)}</b> <span class="badge">${t(`role.${a.role}`)}</span><br><span class="hint">${esc(a.code || '')}</span></span>
           <button type="button" class="btn ghost small" data-unlink="${esc(a.actor_id)}">${t('grp.links.remove')}</button></div></li>`).join('')}</ul>` : `<p class="hint">${t('grp.links.none')}</p>`}
-        <button type="button" class="btn block secondary" id="lk-scan" style="margin-top:8px">📷 ${t('grp.links.scan')}</button>
+        <button type="button" class="btn block secondary" id="lk-scan" style="margin-top:8px">${ic('camera')} ${t('grp.links.scan')}</button>
         <form class="row" id="link-form" style="align-items:flex-end;margin-top:8px">
           <div class="field" style="margin:0;flex:1"><label for="lk-code">${t('grp.links.code')}</label><input id="lk-code" name="code" required autocapitalize="characters" placeholder="RIO-KG-12345 / RIO-KT-12345" style="text-transform:uppercase"></div>
           <button class="btn small secondary" style="margin-left:8px">${t('grp.links.add')}</button></form></div>` : ''}
@@ -993,14 +999,14 @@ async function qrView(me, city) {
   const active = stays.filter((s) => !s.direct && !s.archivedAt && s.start <= today && stayIsValid(s, city)).sort((a, b) => (a.end < b.end ? -1 : 1));
   const soon = stays.filter((s) => !s.direct && !s.archivedAt && s.start > today).sort((a, b) => (a.start < b.start ? -1 : 1)).slice(0, 3);
   const item = (s, k) => `<a class="qr-pick" href="#/sejour/${encodeURIComponent(s.id)}"><span class="qr-pick-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2"/></svg></span>
-      <span class="qr-pick-txt"><b>${esc(s.client)}</b><small>${t('stay.people', { n: s.people })} · ${k === 'soon' ? fmtDay(s.start, lang) : `${t('g.qr.until')} ${fmtDay(s.end, lang)}`}</small></span><span class="qr-pick-go">›</span></a>`;
+      <span class="qr-pick-txt"><b>${esc(s.client)}</b><small>${t('stay.people', { n: s.people })} · ${k === 'soon' ? fmtDayShort(s.start, lang) : `${t('g.qr.until')} ${fmtDayShort(s.end, lang)}`}</small></span><span class="qr-pick-go">›</span></a>`;
   return {
     html: `<div class="qr-home">
-      <h1>${t('g.qr.title')}</h1>
-      <a class="qr-new" href="#/clientes/novo"><span class="qr-new-plus">+</span><span><b>${t(company ? 'stay.group.new' : 'g.qr.new')}</b><small>${t('g.qr.new.hint')}</small></span></a>
-      <h2 class="qr-sec">${t('g.qr.active')}</h2>
+      <div class="ios-head"><h1 class="ios-title">${t('g.qr.title')}</h1></div>
+      ${bento({ main: { href: '#/clientes/novo', icon: 'plus', label: t(company ? 'stay.group.new' : 'g.qr.new'), sub: t('g.qr.new.hint') } })}
+      <h2 class="ios-sec">${t('g.qr.active')}</h2>
       ${active.length ? `<div class="qr-list">${active.map((s) => item(s, 'active')).join('')}</div>` : `<p class="hint">${t('g.qr.none')}</p>`}
-      ${soon.length ? `<h2 class="qr-sec">${t('g.qr.soon')}</h2><div class="qr-list">${soon.map((s) => item(s, 'soon')).join('')}</div>` : ''}
+      ${soon.length ? `<h2 class="ios-sec">${t('g.qr.soon')}</h2><div class="qr-list">${soon.map((s) => item(s, 'soon')).join('')}</div>` : ''}
       <a class="qr-badge" href="#/cracha"><span class="qr-pick-ico badge-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M8.5 16.5c.6-1.8 1.9-2.8 3.5-2.8s2.9 1 3.5 2.8"/></svg></span>
         <span class="qr-pick-txt"><b>${t('bdg.card.title')}</b><small>${t('g.qr.badge.hint')}</small></span><span class="qr-pick-go">›</span></a>
       </div>${guideTabs(me, 'qr')}`,
@@ -1021,8 +1027,8 @@ async function statementView(me, city) {
   return {
     html: `
       <a class="ios-back no-print" href="#/"><span aria-hidden="true">‹</span> ${t('guide.back')}</a>
+      <div class="ios-head"><h1 class="ios-title">${t('guide.statement.title')}</h1></div>
       <div class="card">
-        <h1>${t('guide.statement.title')}</h1>
         <p class="hint">${t('guide.statement.hint', { pct: me.weeklyPayout ? 75 : 80 })}</p>
         ${visits.length ? `<div class="table-wrap"><table>
           <tr><th>ID</th><th>${t('report.col.date')}</th><th>${t('guide.col.partner')}</th><th>${t('report.col.people')}</th><th>${t('guide.col.declared')}</th><th>${t('guide.col.cashed')}</th><th>Kombrio</th><th>${t('guide.col.share')}</th><th>${t('report.col.status')}</th><th>${t('guide.col.payout')}</th></tr>
@@ -1092,7 +1098,7 @@ async function badgeView(me, city) {
     </div>`;
   return {
     html: `${back}
-      <div class="no-print"><h1>${t('bdg.title')}</h1><p class="hint">${t('bdg.intro')}</p></div>
+      <div class="ios-head no-print"><h1 class="ios-title">${t('bdg.title')}</h1><p class="hint">${t('bdg.intro')}</p></div>
       <form class="card no-print" id="bdg-name">
         <h2>1. ${t('bdg.name.title')}</h2>
         <p class="hint">${t('bdg.name.hint')}</p>

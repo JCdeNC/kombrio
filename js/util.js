@@ -34,6 +34,14 @@ export function fmtDay(day, lang) {
   return new Intl.DateTimeFormat(locale(lang), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${day}T12:00:00Z`));
 }
+// v149 : dates courtes pour les listes (« 27/11 → 1/12 ») ; l'année seulement si elle n'est pas l'année en cours.
+export function fmtDayShort(day, lang) {
+  if (!day) return '';
+  const opt = { day: 'numeric', month: 'numeric', timeZone: 'UTC' };
+  if (day.slice(0, 4) !== String(new Date().getUTCFullYear())) opt.year = '2-digit';
+  return new Intl.DateTimeFormat(locale(lang), opt).format(new Date(`${day}T12:00:00Z`));
+}
+export const dayRange = (a, b, lang) => `${fmtDayShort(a, lang)} → ${fmtDayShort(b, lang)}`;
 
 // Un instant (ISO) affiché à l'heure locale de la ville.
 export function fmtMoment(iso, lang, timeZone) {
@@ -184,6 +192,23 @@ export function notify(message) {
   box.textContent = message;
   main.prepend(box);
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// v149 : action annulable — un bandeau « … · Desfazer » 5 s, puis l'action part (ou tout de suite si on change de page).
+export function undoToast(message, undoLabel, commit, onUndo) {
+  document.querySelectorAll('.kb-undo').forEach((x) => x.dispatchEvent(new Event('flush')));
+  const box = document.createElement('div');
+  box.className = 'kb-undo'; box.setAttribute('role', 'status');
+  const txt = document.createElement('span'); txt.textContent = message;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = undoLabel;
+  box.append(txt, btn); document.body.appendChild(box);
+  let done = false;
+  const end = () => { done = true; clearTimeout(timer); box.remove(); window.removeEventListener('hashchange', go); };
+  const go = () => { if (done) return; end(); commit(); };
+  const timer = setTimeout(go, 5000);
+  window.addEventListener('hashchange', go);
+  box.addEventListener('flush', go);
+  btn.onclick = () => { if (done) return; end(); if (onUndo) onUndo(); };
 }
 
 // Confirmation en deux clics : le premier affiche la question sur le bouton, le second lance l'action.

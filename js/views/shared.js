@@ -3,6 +3,7 @@ import { blackoutLines } from './blackouts.js';
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, initials, fmtDay, money, cents, notify, mapsLink, locale, appLink, weekdayList } from '../util.js';
 import * as store from '../store.js';
+import { ic } from '../icons.js';
 
 
 export function guideCard(guide, city) {
@@ -109,14 +110,12 @@ export function resetView() {
       <form class="card" id="reset">
         <h2>${t('auth.reset.title')}</h2>
         <div class="field"><label for="r-pass">${t('auth.password.new')}</label><input id="r-pass" name="password" type="password" required minlength="8" autocomplete="new-password"></div>
-        <div class="field"><label for="r-pass2">${t('auth.password.confirm')}</label><input id="r-pass2" name="password2" type="password" required minlength="8" autocomplete="new-password"></div>
         <button class="btn block">${t('auth.reset.submit')}</button>
       </form>`,
     mount(root, ctx) {
       root.querySelector('#reset').onsubmit = async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
-        if (f.password !== f.password2) { notify(tRaw('auth.err.mismatch')); return; }
         try { await store.setNewPassword(f.password); ctx.go('', tRaw('auth.reset.done')); } catch { notify(tRaw('auth.reset.err')); }
       };
     },
@@ -139,7 +138,7 @@ export function partnerShowcase(partners, city, notes = null) {
       <div class="pphoto">${photo(p)}</div>
       <div class="pbody">
         <h3>${esc(p.name)}</h3>
-        ${notes && notes[p.id] ? `<div class="pick-note">💬 ${esc(notes[p.id])}</div>` : ''}
+        ${notes && notes[p.id] ? `<div class="pick-note">${ic('chat', 'ic-s')} ${esc(notes[p.id])}</div>` : ''}
         <div class="hint">${t(`ptype.${p.type}`)}${p.area ? ` · ${esc(p.area)}` : ''}</div>
         ${p.offerPromoCents ? `<div class="offer"><b>${t('client.price')}</b> ${esc(cents(p.offerPromoCents, city.currency, getLang()))} <s class="hint">${esc(cents(p.offerPriceCents, city.currency, getLang()))}</s></div>` : ''}
         ${p.offer ? `<div class="offer"><b>${t('client.offer')}</b> ${esc(p.offer)}</div>` : ''}

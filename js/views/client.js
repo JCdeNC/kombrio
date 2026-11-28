@@ -59,10 +59,7 @@ export async function clientView([token]) {
           <p><b>${t('client.show')}</b></p>
           ${stay.code ? `<p class="client-code">${t('client.code', { code: stay.code })}</p>` : ''}
           ${valid ? `<p class="hint">${t('client.people', { n: stay.people, end: fmtDay(stay.end, lang) })}</p>` : ''}
-          <button type="button" class="btn block" id="saveqr">${t('client.saveqr')}</button>
-          <p class="hint" style="margin-top:8px">${t('client.saveqr.hint')}</p>
-          ${showGoogleWallet() ? `<button type="button" class="btn block wallet-google" id="gwallet">${t('client.wallet.google')}</button>` : ''}
-          ${showIosHome() ? iosHomeHtml() : ''}`
+          ${keepQrHtml()}`
           : `<p>${t('client.expired')}</p>`}
       </div>
       ${valid ? stayBlackoutCard(partners, stay.start, stay.end) : ''}
@@ -111,6 +108,17 @@ export async function clientView([token]) {
       }
     },
   };
+}
+
+// v149 : un seul bouton pour garder le QR, adapté au téléphone (Android : Google Wallet ; sinon : dans les photos) ;
+// les autres façons sont dans « Outras opções ».
+function keepQrHtml() {
+  const save = (cls) => `<button type="button" class="btn block${cls}" id="saveqr">${t('client.saveqr')}</button>`;
+  const wallet = showGoogleWallet() ? `<button type="button" class="btn block wallet-google" id="gwallet">${t('client.wallet.google')}</button>` : '';
+  const more = [wallet ? save(' secondary') : '', showIosHome() ? iosHomeHtml() : ''].filter(Boolean).join('');
+  return `${wallet || save('')}
+    <p class="hint" style="margin-top:8px">${t('client.saveqr.hint')}</p>
+    ${more ? `<details class="rs-more keep-more"><summary>${t('client.more')}</summary>${more}</details>` : ''}`;
 }
 
 // iPhone/iPad dans Safari (pas déjà ouvert depuis l'icône) : Apple ne permet pas d'ajouter

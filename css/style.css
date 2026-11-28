@@ -1279,3 +1279,34 @@ input[type=checkbox], input[type=radio] { min-height: 0; }
 .ios-list li.ios-lang select { width: auto; min-height: 0; padding: 6px 10px; font: inherit; color: var(--muted); background: transparent; border: 0; text-align: right; }
 .ios-list li.ios-lang > * { background: none; }
 .ios-list li + li.ios-lang { background: linear-gradient(#E8EDEF, #E8EDEF) 16px 0 / calc(100% - 16px) 1px no-repeat; }
+
+/* v149 · bandeau « Desfazer » (actions annulables 5 s) */
+.kb-undo { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 32px); padding: 12px 12px 12px 18px; border-radius: 14px; background: #1F2D33; color: #fff; font-size: .95rem; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.kb-undo button { flex: none; min-height: 0; padding: 8px 12px; border: 0; border-radius: 10px; background: rgba(255,255,255,.14); color: #9FE3C6; font: inherit; font-weight: 700; cursor: pointer; }
+.pay-list summary { font-weight: 600; }
+/* v149 · bouton « + » à côté du grand titre (Clientes du guide) */
+.ios-plus { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-right: 8px; border-radius: 50%; background: var(--brand); color: #fff; }
+.ios-plus .ic { width: 22px; height: 22px; }
+/* v149 · Visitas sur téléphone : lignes épurées (le tableau à cases reste sur ordinateur) */
+.pd-mlist { display: none; }
+@media (max-width: 700px) {
+  .pd-card .pd-rows, .pd-card .pd-bar { display: none; }
+  .pd-mlist { display: block; border-top: 1px solid var(--line); }
+  .pd-mrow { display: flex; align-items: center; gap: 10px; padding: 12px 14px; color: var(--ink); text-decoration: none; border-bottom: 1px solid #EEF2F3; }
+  .pd-mrow:last-child { border-bottom: 0; }
+  .pd-mrow.pd-child { padding-left: 30px; }
+  .pd-mrow[hidden] { display: none; }
+  .pd-mw { flex: 1; min-width: 0; }
+  .pd-mw b { display: block; font-weight: 600; }
+  .pd-mw small { display: block; color: var(--muted); font-size: .86rem; margin-top: 1px; }
+  .pd-mb { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .pd-mv { flex: none; text-align: right; font-weight: 600; }
+  .pd-mv small { display: block; color: var(--muted); font-weight: 400; font-size: .82rem; }
+  .pd-mfill { color: var(--brand); font-size: .9rem; }
+}
+.ic-s { width: 16px; height: 16px; vertical-align: -3px; }
+.g-charts > summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 600; list-style: none; }
+.g-charts > summary::-webkit-details-marker { display: none; }
+.g-charts > summary::after { content: '›'; color: var(--muted); font-size: 1.3rem; transition: transform .2s; }
+.g-charts[open] > summary::after { transform: rotate(90deg); }
+.kb-undo { width: min(440px, calc(100% - 32px)); box-sizing: border-box; } .kb-undo span { flex: 1; min-width: 0; }

@@ -139,7 +139,7 @@ export async function importView(space, ctx) {
       <span><b>${esc(monthName(String(i.month).slice(0, 7)))}</b> · ${esc(i.file || '')}<br><span class="hint">${t('imp.history.line', { ok: i.ok, total: i.total, com: c(i.commission_cents || 0) })}${i.status === 'cancelled' ? ` · ${t('imp.cancelled')}` : ''}</span></span>
       ${i.can_undo ? `<button type="button" class="btn ghost small" data-undo="${esc(i.id)}">${t('imp.undo')}</button>` : ''}</li>`).join('')}</ul></div>` : '';
 
-  const fileStep = () => `<div class="card"><h1>${t('imp.title')}</h1><p class="hint">${t('imp.intro')}</p>
+  const fileStep = () => `<div class="ios-head"><h1 class="ios-title">${t('imp.title')}</h1></div><div class="card"><p class="hint">${t('imp.intro')}</p>
       <label for="imp-m">${t('imp.month')}</label><select id="imp-m">${months.map((m) => `<option value="${m}"${m === st.month ? ' selected' : ''}>${esc(monthName(m))}</option>`).join('')}</select>
       <label class="btn block" for="imp-f" style="margin-top:14px">${t('imp.file.btn')}</label>
       <input id="imp-f" type="file" accept=".xlsx,.xls,.ods,.csv,.txt,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -152,7 +152,7 @@ export async function importView(space, ctx) {
     const sample = st.rows.slice(0, 3).map((r) => txt(r[i])).filter(Boolean).join(' · ');
     return `<option value="${i}"${sel === i ? ' selected' : ''}>${esc(h || `${t('imp.col')} ${i + 1}`)}${sample ? ` — ${esc(sample.slice(0, 40))}` : ''}</option>`;
   }).join('')}`;
-  const mapStep = () => `<div class="card"><h1>${t('imp.cols.title')}</h1><p class="hint">${t('imp.cols.intro', { n: st.rows.length, file: st.file })}</p>
+  const mapStep = () => `<div class="ios-head"><h1 class="ios-title">${t('imp.cols.title')}</h1></div><div class="card"><p class="hint">${t('imp.cols.intro', { n: st.rows.length, file: st.file })}</p>
       ${FIELDS.map(([f, need]) => `<label for="imp-c-${f}">${t(`imp.f.${f}`)}${need ? ' *' : ''}</label><select id="imp-c-${f}" data-f="${f}">${colOptions(st.map[f])}</select>`).join('')}
       <p class="hint">${t('imp.cols.guide')}</p>
       <div class="row" style="gap:8px;margin-top:14px"><button type="button" class="btn ghost" data-back>${t('imp.back')}</button><button type="button" class="btn" data-next>${t('imp.next')}</button></div></div>`;
@@ -162,7 +162,7 @@ export async function importView(space, ctx) {
   const guideLabel = (g) => g ? `${esc(g.badge_name || g.name)} · ${esc(g.code)}` : '';
   const guidesStep = () => {
     const done = st.guides.filter((g) => g.code && (g.via !== 'name' || g.confirmed)).length;
-    return `<div class="card"><h1>${t('imp.guides.title')}</h1><p class="hint">${t('imp.guides.intro', { ok: done, n: st.guides.length })}</p>
+    return `<div class="ios-head"><h1 class="ios-title">${t('imp.guides.title')}</h1></div><div class="card"><p class="hint">${t('imp.guides.intro', { ok: done, n: st.guides.length })}</p>
       <ul class="list">${st.guides.map((g, i) => `<li>
         <div class="spread"><span><b>${esc(g.ref.code || g.ref.name)}</b>${g.ref.code && g.ref.name ? ` <span class="hint">${esc(g.ref.name)}</span>` : ''}<br><span class="hint">${t('imp.guides.lines', { n: g.lines })}</span></span>
         <span>${g.code ? `<span class="badge ${g.via === 'name' && !g.confirmed ? 'warn' : 'ok'}">${g.via === 'name' && !g.confirmed ? '?' : '✓'}</span>` : '<span class="badge bad">✗</span>'}</span></div>
@@ -203,7 +203,7 @@ export async function importView(space, ctx) {
     const all = prepared(); const ok = all.filter((x) => !x.why); const ko = all.filter((x) => x.why);
     const sumInv = ok.reduce((s, x) => s + x.inv, 0);
     const est = ok.reduce((s, x) => s + (x.com != null ? x.com : Math.round(x.inv * (partner.commissionRate || 0))), 0);
-    return `<div class="card"><h1>${t('imp.check.title')}</h1>
+    return `<div class="ios-head"><h1 class="ios-title">${t('imp.check.title')}</h1></div><div class="card">
       <div class="pd-kpis ios-kpis"><div class="pd-kpi"><span>${t('imp.check.ok')}</span><b>${ok.length}</b><em>${t('imp.check.of', { n: all.length })}</em></div>
         <div class="pd-kpi"><span>${t('imp.check.sales')}</span><b>${c(sumInv)}</b><em>${esc(monthName(st.month))}</em></div>
         <div class="pd-kpi"><span>${t('imp.check.com')}</span><b>${c(est)}</b><em>${t('imp.check.est')}</em></div></div>
@@ -212,7 +212,7 @@ export async function importView(space, ctx) {
       <div class="row" style="gap:8px;margin-top:14px"><button type="button" class="btn ghost" data-back>${t('imp.back')}</button>
       ${ok.length ? `<button type="button" class="btn" data-go>${t('imp.check.go', { n: ok.length })}</button>` : ''}</div></div>`;
   };
-  const doneStep = (res) => `<div class="card"><h1>${t('imp.done.title')}</h1>
+  const doneStep = (res) => `<div class="ios-head"><h1 class="ios-title">${t('imp.done.title')}</h1></div><div class="card">
       <p><b>${t('imp.done.line', { n: res.imported, total: res.total })}</b></p>
       <p>${t('imp.done.com', { com: c(res.commission_cents || 0), sales: c(res.invoice_cents || 0) })}</p>
       ${(res.rejected || []).length ? `<h2>${t('imp.check.ko', { n: res.rejected.length })}</h2><ul class="list">${res.rejected.slice(0, 60).map((x) => `<li class="spread"><span>${t('imp.line', { n: x.line })}</span><span class="hint">${t(`imp.why.${x.reason}`)}</span></li>`).join('')}</ul>` : ''}
