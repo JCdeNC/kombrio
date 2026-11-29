@@ -1,6 +1,6 @@
 // Espace du guide : connexion, séjours, QR, suivi des passages et de ses gains.
 import { t, tRaw, getLang } from '../i18n.js';
-import { dayRange, fmtDayShort, esc, money, cents, locale, fmtDay, fmtMoment, todayIn, addDays, stayIsValid, qrSvg, appLink, notify, validCpf, validCnpj, onlyDigits, maskCadastur, validCadastur, validPixKey, phoneField, phoneValue } from '../util.js';
+import { dayRange, fmtDayShort, esc, money, cents, locale, fmtDay, fmtMoment, todayIn, addDays, stayIsValid, qrSvg, appLink, notify, validCpf, validCnpj, onlyDigits, maskCadastur, validCadastur, validPixKey, phoneField, phoneValue, maskPixTyped } from '../util.js';
 import * as store from '../store.js';
 import { validity, statusBadge, guideAmounts, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, monthKeyOf, delta, barChart, appTabs, iosBack, infoTip } from './shared.js';
 import { maskTaxId, fmtTaxId, qrCardBlob, shareOrDownload, photoToJpeg, weekdayList } from '../util.js';
@@ -288,8 +288,11 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   };
   const live = visits.filter((v) => v.status !== 'cancelled');
   const openCheck = pixChecks.find((c) => c.status === 'sent' && !c.verifiedAt && c.confirmation === 'waiting' && c.keyVersion === me.pixKeyVersion);
-  const toConfirm = payouts.filter((p) => p.status === 'paid' && p.receivedStatus === 'waiting');
+  // v152 : plus de confirmation de réception exigée après le virement (le comprovante arrive par WhatsApp) ;
+  // à la place, le guide confirme sa clé Pix AVANT le virement (keyChecks).
+  const toConfirm = [];
   const pixOk = me.pixStatus === undefined || me.pixStatus === 'verified';
+  const keyChecks = payouts.filter((p) => p.status === 'in_progress' && p.keyCheck && !(p.keyCheck === 'confirmed' && p.keyCheckVersion === me.pixKeyVersion));
   const blocked = !pixOk || toConfirm.length > 0;
   const stayState = (s) => (s.start > today ? 'soon' : stayIsValid(s, city) ? 'active' : 'done');
   const soonStays = stays.filter((s) => stayState(s) === 'soon' && !s.archivedAt && !s.direct);
@@ -297,8 +300,17 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const cad = me.cadasturValidUntil;
   const alertOf = (vId) => alerts.find((a) => a.visitId === vId && a.status !== 'resolved');
 
-  // Bandeaux : Pix à confirmer, virement à confirmer, Pix suspendu, Cadastur, alertes en cours.
+  // Bandeaux : clé à confirmer avant un virement, Pix à confirmer, Pix suspendu, Cadastur, alertes en cours.
   let banners = '';
+  keyChecks.forEach((p) => {
+    banners += pixOk
+      ? `<div class="notice warn" id="keycheck-${esc(p.id)}"><b>${t('kc.title', { amount: cur(p.cents) })}</b>
+          <div style="margin:8px 0">${t('kc.key')} <b>${esc(maskPixTyped(me.pixKey, me.pixKeyType))}</b>${me.pixKeyType ? ` · ${t(`pix.type.${me.pixKeyType}`)}` : ''}${me.pixHolder ? `<br>${t('su.pix.holder')} : <b>${esc(me.pixHolder)}</b>` : ''}</div>
+          <p class="hint" style="margin:0 0 8px">${t('kc.hint')}</p>
+          <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn small" data-key-ok="${esc(p.id)}">${t('kc.yes')}</button>
+          <button class="btn small ghost" data-key-no="${esc(p.id)}">${t('kc.no')}</button></div></div>`
+      : `<div class="notice warn">${t('kc.newkey', { amount: cur(p.cents) })} <a href="#/conta">${t('g.tab.conta')} →</a></div>`;
+  });
   if (openCheck) banners += `<div class="notice warn"><b>${t('pix.sent.msg')}</b>
       <div class="row" style="margin-top:10px"><button class="btn small" data-pix-ok="${esc(openCheck.id)}">${t('pix.confirm')}</button>
       <button class="btn small ghost" data-pix-no="${esc(openCheck.id)}">${t('pix.notreceived')}</button></div></div>`;
@@ -374,6 +386,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const todo = [];
   if (!pixOk) todo.push([`pix-${me.pixKeyVersion}`, t(openCheck ? 'g.todo.pixconfirm' : 'g.todo.pix')]);
   toConfirm.forEach((p) => todo.push([`po-${p.id}`, t('g.todo.payout', { amount: cur(p.cents) })]));
+  keyChecks.forEach((p) => todo.push([`kc-${p.id}-${me.pixKeyVersion}`, t('kc.todo', { amount: cur(p.cents) })]));
   // v96 : guide payé en CNPJ : envoyer les NFS-e du virement en préparation.
   if (me.taxKind === 'cnpj') payouts.filter((p) => p.status === 'in_progress').forEach((p) => todo.push([`nf-${p.id}`, `<a href="#/repasse/${esc(p.id)}">${t('g.todo.nf', { num: p.num })}</a>`]));
   if (!startHtml && !stays.some((s) => !s.direct)) todo.push(['firstqr', t('g.todo.firstqr')]);
@@ -539,7 +552,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
     conta: `<div class="pd-cols"><div class="pd-side">${contaBody}</div><div class="pd-side"><ul class="ios-list no-print" style="margin-bottom:12px"><li class="ios-lang"><label class="ios-lbl" for="lang-set">${t('common.language')}</label><select id="lang-set" data-lang-set></select></li></ul><div class="card no-print"><h2>${t('g.session')}</h2>${logoutButton()}</div></div></div>`,
   }[tab];
 
-  const counts = { inicio: todo.filter(([k]) => !done.has(k)).length, clientes: soonStays.length, ganhos: toConfirm.length, conta: !pixOk ? 1 : 0 };
+  const counts = { inicio: todo.filter(([k]) => !done.has(k)).length, clientes: soonStays.length, ganhos: toConfirm.length + keyChecks.length, conta: !pixOk ? 1 : 0 };
   const tabs = me.referralEnabled ? ['inicio', 'clientes', 'ganhos', 'indicacao', 'conta'] : G_TABS;
   const nav = guideTabs(me, tab, counts);
 
@@ -616,7 +629,7 @@ function pixCard(me, checks, payouts, cur, lang) {
         <span class="badge ${me.pixStatus === 'verified' ? 'ok' : me.pixStatus === 'failed' ? 'bad' : 'warn'}">${t(`pix.st.${me.pixStatus}`)}</span></div>
       ${me.pixStatus === 'verified' && me.pixVerifiedAt ? `<p class="hint">${t('pix.verified.on', { date: fmtDay(me.pixVerifiedAt.slice(0, 10), lang) })}</p>` : ''}
       ${open ? `<p class="hint">${t('g.pix.seebanner')}</p>` : ''}
-      <details style="margin-top:8px"${me.pixKey ? '' : ' open'}><summary class="hint">${t(me.pixKey ? 'pix.change' : 'pix.add')}</summary>
+      <details style="margin-top:8px"${me.pixKey && me.pixStatus !== 'review' ? '' : ' open'}><summary class="hint">${t(me.pixKey ? 'pix.change' : 'pix.add')}</summary>
         <form id="pix-form" style="margin-top:8px">
           <div class="grid2">
             <div class="field"><label for="pix-type">${t('pix.type')}</label><select id="pix-type" name="type">${PIX_TYPES.map((k) => `<option value="${k}"${k === me.pixKeyType ? ' selected' : ''}>${t(`pix.type.${k}`)}</option>`).join('')}</select></div>
@@ -635,6 +648,17 @@ function mountPix(root, ctx) {
   card.querySelectorAll('[data-pix-ok]').forEach((b) => { b.onclick = () => act(() => store.confirmPixVerification(b.dataset.pixOk, true), 'pix.done.ok'); });
   card.querySelectorAll('[data-pix-no]').forEach((b) => { b.onclick = () => act(() => store.confirmPixVerification(b.dataset.pixNo, false), 'pix.done.no'); });
   mountAnswers(card, ctx);
+  // v152 : « É a sua chave? » avant un virement. « Não » → la clé est suspendue et le guide en enregistre une nouvelle.
+  card.querySelectorAll('[data-key-ok]').forEach((b) => { b.onclick = async () => {
+    b.disabled = true;
+    try { const r = await store.guideKeyCheck(b.dataset.keyOk, true); if (r && r.ok) ctx.refresh(tRaw('kc.done.ok')); else { notify(tRaw('err.generic')); b.disabled = false; } }
+    catch { notify(tRaw('err.generic')); b.disabled = false; }
+  }; });
+  card.querySelectorAll('[data-key-no]').forEach((b) => { b.onclick = async () => {
+    if (!window.confirm(tRaw('kc.no.q'))) return;
+    try { const r = await store.guideKeyCheck(b.dataset.keyNo, false); if (r && r.ok) ctx.go('conta', tRaw('kc.done.no')); else notify(tRaw('err.generic')); }
+    catch { notify(tRaw('err.generic')); }
+  }; });
   const f = card.querySelector('#pix-form');
   if (f) f.onsubmit = async (e) => {
     e.preventDefault();
@@ -714,6 +738,7 @@ async function payoutView(me, city, payoutId) {
         ${(P.irrf_pf_cents || 0) + (P.irrf_pj_cents || 0) ? `<tr><td>${t('po.irrf')}</td><td style="text-align:right">− ${c((P.irrf_pf_cents || 0) + (P.irrf_pj_cents || 0))}</td></tr>` : ''}
         <tr><td><b>${t('po.net')}</b></td><td style="text-align:right"><b>${c(P.net_cents)}</b></td></tr>
         <tr><td>${t('po.answer')}</td><td style="text-align:right">${P.received_status ? `${t(`po.st.${P.received_status}`)}${P.received_at ? ` · ${esc(fmtMoment(P.received_at, lang, tz))}` : ''}${P.received_note ? `<div class="hint">${esc(P.received_note)}</div>` : ''}` : '—'}</td></tr>
+        ${P.status === 'paid' ? `<tr class="no-print"><td>${t('kc.receipt')}</td><td style="text-align:right"><button type="button" class="btn small secondary" id="po-rcpt">${t('kc.receipt.see')}</button></td></tr>` : ''}
       </table></div>
       ${canAnswer ? `<div class="no-print">${answerButtons({ id: P.id })}</div>` : ''}
       <h2 style="margin-top:16px">${t('po.visits')}</h2>
@@ -740,13 +765,25 @@ async function payoutView(me, city, payoutId) {
         <tr><td><b>Valor líquido</b></td><td style="text-align:right"><b>${c(l.net_cents)}</b></td></tr>
       </table></div>
       <p class="hint">Pagamento efetuado pela Kombrio por conta e ordem do tomador, por Pix (ref. ${esc(P.reference || '—')}${P.paid_at ? `, ${esc(fmtMoment(P.paid_at, lang, tz))}` : ''}).
-        ${P.received_status === 'confirmed' ? `Recebimento confirmado pelo prestador no aplicativo em ${esc(fmtMoment(P.received_at, lang, tz))}.` : 'Recebimento ainda não confirmado pelo prestador.'}</p>
+        ${P.key_check === 'confirmed' && P.key_check_at ? `Chave Pix ${esc(P.key_masked || '')} confirmada pelo prestador no aplicativo em ${esc(fmtMoment(P.key_check_at, lang, tz))}, antes do pagamento.`
+          : P.received_status === 'confirmed' ? `Recebimento confirmado pelo prestador no aplicativo em ${esc(fmtMoment(P.received_at, lang, tz))}.` : ''}</p>
     </div>`).join('')}`;
   return {
     html,
     mount(root, ctx) {
       root.querySelector('#po-print').onclick = () => window.print();
       mountAnswers(root, ctx);
+      // v152 : comprovante du virement (envoyé aussi par WhatsApp).
+      const rc = root.querySelector('#po-rcpt');
+      if (rc) rc.onclick = async () => {
+        const r = await store.guidePayoutReceipt(payoutId);
+        if (!r || !r.data) { notify(tRaw('kc.receipt.none')); return; }
+        const w = window.open(); if (!w) return;
+        w.document.title = 'Comprovante';
+        const el = w.document.createElement(/^data:application\/pdf/.test(r.data) ? 'iframe' : 'img');
+        el.src = r.data; el.style.cssText = /^data:application\/pdf/.test(r.data) ? 'border:0;width:100%;height:100vh' : 'max-width:100%';
+        w.document.body.style.margin = '0'; w.document.body.appendChild(el);
+      };
       root.querySelectorAll('.nf-form').forEach((f) => { f.onsubmit = async (e) => {
         e.preventDefault();
         const number = f.number.value.trim(); const file = f.file.files[0];

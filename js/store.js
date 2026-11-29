@@ -124,6 +124,9 @@ const toPayout = (r) => r && ({
   // v65 : envoi par Pix Inter.
   interStatus: r.inter_status || '', interCodigo: r.inter_codigo || '', interE2e: r.inter_e2e || '', interRecebedor: r.inter_recebedor_nome || '',
   interHolderOk: r.inter_holder_ok ?? null, interError: r.inter_error || '', interSentAt: r.inter_sent_at || '',
+  // v152 : clé Pix confirmée par le guide avant le virement (null = virement d'avant la v152).
+  keyCheck: r.key_check || null, keyCheckAt: r.key_check_at || '', keyCheckVersion: r.key_check_version ?? null, keyMasked: r.key_masked || '',
+  keyRemindedAt: r.key_reminded_at || '',
 });
 // Vérification Pix de 1 R$ (dépense Kombrio, jamais une commission).
 const toPixVerif = (r) => r && ({
@@ -1219,4 +1222,13 @@ export async function campaignCancel(managerToken, id) {
 export async function guideCampaigns() {
   const { data, error } = await sb.rpc('guide_campaigns');
   return error ? [] : (data || []);
+}
+
+/* ---------- v152 · Clé Pix confirmée par le guide avant chaque virement (script 087) ---------- */
+export async function guideKeyCheck(payoutId, ok) {
+  return check(await sb.rpc('guide_key_check', { p_payout: payoutId, p_ok: !!ok }));
+}
+export async function guidePayoutReceipt(payoutId) {
+  const { data, error } = await sb.rpc('guide_payout_receipt', { p_payout: payoutId });
+  return error ? null : data;
 }

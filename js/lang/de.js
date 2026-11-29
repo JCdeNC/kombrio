@@ -876,4 +876,18 @@ export default {
   "bt.today.none.hint": "Sie erscheinen hier, sobald ein Kunde mit dem QR kommt",
   "bt.invite": "Guides einladen",
   "bt.invite.wa": "Hallo! {name} arbeitet mit Kombrio: Guides, die Kunden bringen, erhalten eine Provision, erfasst und in der App verfolgt. Hier anmelden: {link}",
+  // v152 : clé Pix confirmée avant chaque virement
+  "kc.title": "Ihre Auszahlung von {amount} ist bereit. Ist das Ihr Pix-Schlüssel?",
+  "kc.key": "Pix-Schlüssel:",
+  "kc.hint": "Zu Ihrer Sicherheit wird der Pix erst nach Ihrer Bestätigung gesendet. Wenn es nicht Ihr Schlüssel ist, tippen Sie auf „Não“ und hinterlegen Sie den richtigen.",
+  "kc.yes": "Ja, das ist mein Schlüssel",
+  "kc.no": "Nein, anderer Schlüssel",
+  "kc.no.q": "Dieser Schlüssel wird gesperrt und Sie hinterlegen den richtigen. Vor der Zahlung machen wir einen Test über 1 R$. Weiter?",
+  "kc.done.ok": "Danke! Der Pix wird gesendet und Sie erhalten den Beleg.",
+  "kc.done.no": "Schlüssel gesperrt. Hinterlegen Sie unten Ihren richtigen Pix-Schlüssel.",
+  "kc.newkey": "Eine Auszahlung von {amount} wartet auf die Prüfung Ihres neuen Pix-Schlüssels.",
+  "kc.todo": "Pix-Schlüssel bestätigen, um {amount} zu erhalten",
+  "kc.receipt": "Beleg",
+  "kc.receipt.see": "Beleg ansehen",
+  "kc.receipt.none": "Beleg noch nicht angehängt.",
 };

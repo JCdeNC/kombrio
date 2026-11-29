@@ -900,4 +900,18 @@ export default {
   "bt.today.none.hint": "Aparecen aquí en cuanto llega un cliente con el QR",
   "bt.invite": "Invitar guías",
   "bt.invite.wa": "¡Hola! {name} trabaja con Kombrio: los guías que traen clientes ganan una comisión, registrada y seguida en la app. Regístrate aquí: {link}",
+  // v152 : clé Pix confirmée avant chaque virement
+  "kc.title": "Su pago de {amount} está listo. ¿Es su clave Pix?",
+  "kc.key": "Clave Pix:",
+  "kc.hint": "Por su seguridad, el Pix solo se envía después de su confirmación. Si no es su clave, toque «Não» y registre la correcta.",
+  "kc.yes": "Sí, es mi clave",
+  "kc.no": "No, es otra clave",
+  "kc.no.q": "Esta clave será suspendida y registrará la correcta. Haremos una prueba de R$ 1 antes del pago. ¿Continuar?",
+  "kc.done.ok": "¡Gracias! El Pix será enviado y recibirá el comprobante.",
+  "kc.done.no": "Clave suspendida. Registre abajo su clave Pix correcta.",
+  "kc.newkey": "Un pago de {amount} espera la validación de su nueva clave Pix.",
+  "kc.todo": "Confirmar la clave Pix para recibir {amount}",
+  "kc.receipt": "Comprobante",
+  "kc.receipt.see": "Ver el comprobante",
+  "kc.receipt.none": "Comprobante aún no adjunto.",
 };

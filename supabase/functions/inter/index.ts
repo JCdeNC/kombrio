@@ -109,13 +109,15 @@ function holderMatches(doc: string, expected: string): boolean | null {
 }
 
 async function payoutSend(id: string, adminJwt: string) {
-  const p = await one(`/rest/v1/payouts?id=eq.${id}&select=id,num,guide_id,amount_cents,status,inter_codigo,inter_idem`);
+  const p = await one(`/rest/v1/payouts?id=eq.${id}&select=id,num,guide_id,amount_cents,status,inter_codigo,inter_idem,key_check,key_check_version`);
   if (!p) return { ok: false, reason: 'payout' };
   if (p.status !== 'in_progress') return { ok: false, reason: 'status' };
   if (p.inter_codigo) return payoutCheck(id, adminJwt);   // déjà envoyé : on suit, on ne renvoie jamais
-  const g = await one(`/rest/v1/guides?id=eq.${p.guide_id}&select=name,pix_key,pix_key_type,pix_status`);
+  const g = await one(`/rest/v1/guides?id=eq.${p.guide_id}&select=name,pix_key,pix_key_type,pix_status,pix_key_version`);
   if (!g || !g.pix_key) return { ok: false, reason: 'pix_key' };
   if (g.pix_status !== 'verified') return { ok: false, reason: 'pix' };
+  // v152 : le guide doit avoir confirmé, dans son app, que la clé (cette version) est bien la sienne (anti-arnaque).
+  if (p.key_check && !(p.key_check === 'confirmed' && Number(p.key_check_version) === Number(g.pix_key_version))) return { ok: false, reason: 'key_check' };
   const cents = Number(p.amount_cents || 0);
   if (!(cents > 0)) return { ok: false, reason: 'amount' };
   await patchPayout(id, { inter_status: 'ENVIANDO', inter_sent_at: new Date().toISOString(), inter_error: null });

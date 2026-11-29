@@ -5,7 +5,7 @@ import { esc, money, cents, parseCents, fmtMoment, fmtDay, qrSvg, appLink, notif
 import * as store from '../store.js';
 import { receiptZone, mountReceipts } from '../receipt.js';
 import { forgotLink, mountForgot, resetView, statusBadge, lastMonths, shortMonth, monthKeyOf, barChart } from './shared.js';
-import { maskTaxId, photoToJpeg, fmtCadastur, maskCadastur, cadasturLink, waLink } from '../util.js';
+import { maskTaxId, photoToJpeg, fmtCadastur, maskCadastur, cadasturLink, waLink, waText, maskPixTyped } from '../util.js';
 import { topicLabel, alertStatus } from './help.js';
 import { GUIDE_TERMS_VERSION } from './guide.js';
 import { TERMS_VERSION } from './partner.js';
@@ -670,9 +670,24 @@ const blockReason = (g, payoutList) => {
   if (g.pixStatus === undefined) return null;
   if (!g.cpf) return 'cpf';
   if (g.pixStatus !== 'verified') return 'pix';
-  if (payoutList.some((p) => p.guideId === g.id && p.status === 'paid' && ['waiting', 'not_received'].includes(p.receivedStatus))) return 'receipt';
+  // v152 : plus de blocage « réception à confirmer » (le guide confirme sa clé AVANT le virement).
   return null;
 };
+// v152 : messages WhatsApp au guide, dans sa langue (pt par défaut).
+const WA = {
+  ask: { pt: 'Olá {name}! A Kombrio preparou o seu repasse nº {num} ({amount}). Antes do envio, confirme no app que a sua chave Pix é a correta: {link}',
+    fr: 'Bonjour {name} ! Kombrio a préparé votre virement n° {num} ({amount}). Avant l’envoi, confirmez dans l’app que votre clé Pix est la bonne : {link}',
+    en: 'Hello {name}! Kombrio has prepared your payment no. {num} ({amount}). Before it is sent, please confirm in the app that your Pix key is correct: {link}',
+    es: '¡Hola {name}! Kombrio preparó su pago n.º {num} ({amount}). Antes del envío, confirme en la app que su clave Pix es la correcta: {link}',
+    de: 'Hallo {name}! Kombrio hat Ihre Auszahlung Nr. {num} ({amount}) vorbereitet. Bitte bestätigen Sie vor dem Versand in der App, dass Ihr Pix-Schlüssel stimmt: {link}' },
+  paid: { pt: 'Olá {name}! A Kombrio enviou {amount} para a sua chave Pix {key} em {date} (repasse nº {num}, ref. {ref}). Comprovante e detalhes no app: {link}',
+    fr: 'Bonjour {name} ! Kombrio a envoyé {amount} sur votre clé Pix {key} le {date} (virement n° {num}, réf. {ref}). Comprovante et détail dans l’app : {link}',
+    en: 'Hello {name}! Kombrio sent {amount} to your Pix key {key} on {date} (payment no. {num}, ref. {ref}). Receipt and details in the app: {link}',
+    es: '¡Hola {name}! Kombrio envió {amount} a su clave Pix {key} el {date} (pago n.º {num}, ref. {ref}). Comprobante y detalles en la app: {link}',
+    de: 'Hallo {name}! Kombrio hat am {date} {amount} an Ihren Pix-Schlüssel {key} gesendet (Auszahlung Nr. {num}, Ref. {ref}). Beleg und Details in der App: {link}' },
+};
+const waMsg = (kind, g, vars) => (WA[kind][(g && g.lang) || 'pt'] || WA[kind].pt).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
+const keyOk = (p, g) => !p.keyCheck || (p.keyCheck === 'confirmed' && p.keyCheckVersion === (g && g.pixKeyVersion) && g.pixStatus === 'verified');
 async function payouts({ guides, visits, payoutList, adjustments, cur, guide, partner }) {
   const lang = getLang();
   // v65 : envoi par Pix Banco Inter. « Payé » seulement quand la banque confirme (E2E) ; la saisie manuelle reste possible.
@@ -698,6 +713,17 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
   const nfAll = await store.payoutNfLines(running.map((p) => p.id));
   const nfOf = (id) => nfAll.filter((l) => l.payout_id === id && l.tax_kind === 'cnpj' && Number(l.gross_cents) > 0);
   const nfMissing = (id) => nfOf(id).filter((l) => !l.nf_at).length;
+  // v152 : le guide confirme sa clé Pix dans son app avant le virement ; bouton WhatsApp pour le lui demander.
+  const keyBlock = (p) => {
+    if (!p.keyCheck) return '';
+    const g = guide(p.guideId) || {};
+    if (keyOk(p, g)) return `<div class="notice ok" style="margin:8px 0 0">${t('kc.adm.ok', { key: esc(p.keyMasked || maskPixTyped(g.pixKey, g.pixKeyType)), at: p.keyCheckAt ? esc(fmtMoment(p.keyCheckAt, lang)) : '' })}</div>`;
+    const wa = waText(g.phone, waMsg('ask', g, { name: String(g.name || '').split(' ')[0], num: p.num, amount: cents(p.cents, 'BRL', g.lang || 'pt'), link: 'https://app.kombrio.com.br/guide/#/ganhos' }));
+    return `<div class="notice warn" style="margin:8px 0 0"><b>${t(p.keyCheck === 'refused' ? 'kc.adm.refused' : 'kc.adm.waiting')}</b>
+      <div class="hint">${t('kc.adm.hint')}${p.keyRemindedAt ? ` · ${t('kc.adm.reminded', { at: esc(fmtMoment(p.keyRemindedAt, lang)) })}` : ''}</div>
+      ${p.keyCheck === 'waiting' && wa ? `<a class="btn small secondary" style="margin-top:8px" href="${esc(wa)}" target="_blank" rel="noopener">${t('kc.adm.wa')}</a>` : ''}
+      ${p.keyCheck === 'waiting' && !wa ? `<div class="hint">${t('kc.adm.nophone')}</div>` : ''}</div>`;
+  };
   const nfBlock = (p) => {
     const ls = nfOf(p.id); if (!ls.length) return '';
     const miss = nfMissing(p.id);
@@ -723,9 +749,10 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         ${p.inssCents ? `<div class="hint">${t('admin.out.breakdown', { gross: cur(p.grossCents, guide(p.guideId)?.cityId), inss: cur(p.inssCents, guide(p.guideId)?.cityId) })}</div>` : ''}
         ${p.irrfCents ? `<div class="hint">${t('admin.out.irrf', { amount: cur(p.irrfCents, guide(p.guideId)?.cityId) })}</div>` : ''}
         <div class="hint">${t('admin.out.sendnet', { amount: cur(p.cents, guide(p.guideId)?.cityId) })} · Pix : ${esc(guide(p.guideId)?.pixKey || tRaw('admin.missing'))}</div>
+        ${keyBlock(p)}
         ${nfBlock(p)}
-        ${nfMissing(p.id) ? '' : interBlock(p)}
-        ${nfMissing(p.id) ? '' : `<form class="confirm" data-id="${esc(p.id)}" data-cents="${p.cents}" style="margin-top:6px">
+        ${nfMissing(p.id) || !keyOk(p, guide(p.guideId)) ? '' : interBlock(p)}
+        ${nfMissing(p.id) || !keyOk(p, guide(p.guideId)) ? '' : `<form class="confirm" data-id="${esc(p.id)}" data-cents="${p.cents}" style="margin-top:6px">
           ${receiptZone()}
           <div class="row" style="align-items:flex-end;margin-top:6px">
           <div class="field" style="margin:0;flex:1"><label>${t('admin.out.ref')}</label><input name="ref" placeholder="E2E… / n° de virement"></div>
@@ -734,8 +761,10 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
     <div class="card">
       <h2>${t('admin.out.history')}</h2>
       ${paid.length ? `<div class="table-wrap"><table>
-        <tr><th>N°</th><th>${t('common.date')}</th><th>${t('common.guide')}</th><th>${t('admin.out.gross')}</th><th>INSS</th><th>${t('admin.out.net')}</th><th>${t('admin.out.ref')}</th></tr>
-        ${paid.map((p) => `<tr><td>${p.num}</td><td>${fmtMoment(p.paidAt || p.at, lang)}</td><td>${esc(guide(p.guideId)?.name)}</td><td>${cur(p.grossCents, guide(p.guideId)?.cityId)}</td><td>${p.inssCents ? cur(p.inssCents, guide(p.guideId)?.cityId) : '—'}${p.irrfCents ? `<div class="hint">IRRF ${cur(p.irrfCents, guide(p.guideId)?.cityId)}</div>` : ''}</td><td>${cur(p.cents, guide(p.guideId)?.cityId)}</td><td>${esc(p.reference || '')}${receiptIds.has(`payout:${p.id}`) ? ` <a href="#" data-rcpt-show="${esc(p.id)}" data-rcpt-kind="payout" title="${esc(tRaw('rc.view'))}">📎</a>` : ''}${p.receivedStatus ? `<div class="hint">${t(`admin.out.rcv.${p.receivedStatus}`)}</div>` : ''}</td></tr>`).join('')}
+        <tr><th>N°</th><th>${t('common.date')}</th><th>${t('common.guide')}</th><th>${t('admin.out.gross')}</th><th>INSS</th><th>${t('admin.out.net')}</th><th>${t('admin.out.ref')}</th><th>WhatsApp</th></tr>
+        ${paid.map((p) => `<tr><td>${p.num}</td><td>${fmtMoment(p.paidAt || p.at, lang)}</td><td>${esc(guide(p.guideId)?.name)}</td><td>${cur(p.grossCents, guide(p.guideId)?.cityId)}</td><td>${p.inssCents ? cur(p.inssCents, guide(p.guideId)?.cityId) : '—'}${p.irrfCents ? `<div class="hint">IRRF ${cur(p.irrfCents, guide(p.guideId)?.cityId)}</div>` : ''}</td><td>${cur(p.cents, guide(p.guideId)?.cityId)}</td><td>${esc(p.reference || '')}${receiptIds.has(`payout:${p.id}`) ? ` <a href="#" data-rcpt-show="${esc(p.id)}" data-rcpt-kind="payout" title="${esc(tRaw('rc.view'))}">📎</a>` : ''}${['not_received', 'wrong_amount'].includes(p.receivedStatus) ? `<div class="hint">${t(`admin.out.rcv.${p.receivedStatus}`)}</div>` : ''}</td>
+          <td>${(() => { const g = guide(p.guideId) || {}; const w = waText(g.phone, waMsg('paid', g, { name: String(g.name || '').split(' ')[0], amount: cents(p.cents, 'BRL', g.lang || 'pt'), key: p.keyMasked || maskPixTyped(g.pixKey, g.pixKeyType), date: fmtDay(String(p.paidAt || p.at).slice(0, 10), g.lang || 'pt'), num: p.num, ref: p.reference || '', link: `https://app.kombrio.com.br/guide/#/repasse/${p.id}` }));
+            return w ? `<a class="btn small secondary" href="${esc(w)}" target="_blank" rel="noopener" title="${esc(tRaw('kc.adm.receipt.hint'))}">${t('kc.adm.receipt')}</a>` : '<span class="hint">—</span>'; })()}</td></tr>`).join('')}
       </table></div>` : `<p class="hint">${t('admin.out.history.none')}</p>`}
     </div>
     <div class="card">
@@ -805,7 +834,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         if (!r) return tRaw('err.generic');
         if (r.paid) return tRaw('inter.paid', { e2e: r.e2e || '' });
         if (r.failed) return tRaw('inter.failed', { st: r.status || '' });
-        if (r.ok === false) return tRaw(`inter.err.${['status', 'pix', 'pix_key', 'amount', 'inter', 'not_sent'].includes(r.reason) ? r.reason : 'other'}`);
+        if (r.ok === false) return tRaw(`inter.err.${['status', 'pix', 'pix_key', 'amount', 'inter', 'not_sent', 'key_check'].includes(r.reason) ? r.reason : 'other'}`);
         return tRaw('inter.pending', { st: r.status || '' });
       };
       root.querySelectorAll('[data-inter-send]').forEach((b) => confirmTwice(b, tRaw('inter.send.confirm'), async () => {

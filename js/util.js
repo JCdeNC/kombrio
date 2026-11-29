@@ -338,3 +338,22 @@ export function phoneValue(form, id) {
 }
 // Lien WhatsApp direct vers un numéro enregistré.
 export const waLink = (phone) => { const d = onlyDigits(phone); return d.length >= 8 ? `https://wa.me/${d}` : ''; };
+
+// v152 : clé Pix partiellement masquée selon son type (même règle que mask_pix_typed dans la base).
+export function maskPixTyped(key, type) {
+  const k = String(key || ''); let d = k.replace(/\D/g, '');
+  if (!k) return '—';
+  if (type === 'cpf' && d.length === 11) return `•••.${d.slice(3, 6)}.${d.slice(6, 9)}-••`;
+  if (type === 'cnpj' && d.length === 14) return `••.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-••`;
+  if (type === 'phone' && d.length >= 10) { if (d.length >= 12 && d.startsWith('55')) d = d.slice(2); return `(${d.slice(0, 2)}) •••••-${d.slice(-4)}`; }
+  if (type === 'email' && k.indexOf('@') > 0) return `${k[0]}•••@${k.split('@')[1]}`;
+  if (type === 'random' && k.length >= 12) return `${k.slice(0, 4)}…${k.slice(-4)}`;
+  return k.length < 5 ? '•••' : `${k.slice(0, 2)}•••${k.slice(-3)}`;
+}
+// v152 : lien WhatsApp (wa.me) avec un message prêt ; un numéro brésilien sans indicatif reçoit « 55 ».
+export function waText(phone, text) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (!String(phone).trim().startsWith('+') && (d.length === 10 || d.length === 11)) d = `55${d}`;
+  return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
+}
