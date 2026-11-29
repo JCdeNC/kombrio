@@ -277,6 +277,41 @@ export async function adminAccountants() {
 export async function adminAccountantDecide(id, status) {
   return check(await sb.rpc('admin_accountant_decide', { p_id: id, p_status: status }));
 }
+// v150 (script 086) : comptable de la LTDA — lecture seule, jamais de clé Pix, de solde ni de bouton de paiement.
+export async function contadorInviteInfo(token) {
+  const { data, error } = await sb.rpc('contador_invite_info', { p_token: token });
+  return error ? null : data;
+}
+export async function signUpContador(email, password, invite) {
+  const { data, error } = await sb.auth.signUp({
+    email, password, options: { data: { role: 'contador', invite }, emailRedirectTo: location.href.split('#')[0] },
+  });
+  if (error) throw new Error(error.message.includes('registered') ? 'exists' : error.message.includes('contador_invite') ? 'invite' : 'auth');
+  return Boolean(data.session);
+}
+export async function contadorMe() {
+  const { data, error } = await sb.rpc('contador_me');
+  return error ? null : data;
+}
+export async function contadorDados(kind, from, to, isExport = false) {
+  return check(await sb.rpc('contador_dados', { p_kind: kind, p_from: from || null, p_to: to || null, p_export: isExport })) || [];
+}
+export async function contadorArquivo(kind, id, partner = null, month = null) {
+  return check(await sb.rpc('contador_arquivo', { p_kind: kind, p_id: id || null, p_partner: partner, p_month: month }));
+}
+export async function adminContadores() {
+  const { data, error } = await sb.rpc('admin_contadores');
+  return error ? null : data;   // null : script 086 pas encore lancé
+}
+export async function adminContadorInvite({ name, email, firm, crc, lang, until }) {
+  return check(await sb.rpc('admin_contador_invite', { p_name: name, p_email: email, p_firm: firm || '', p_crc: crc || '', p_lang: lang || 'pt', p_until: until || null }));
+}
+export async function adminContadorUntil(id, until) {
+  return check(await sb.rpc('admin_contador_until', { p_id: id, p_until: until || null }));
+}
+export async function adminContadorSet(id, status) {
+  return check(await sb.rpc('admin_contador_set', { p_id: id, p_status: status }));
+}
 // v89 : un établissement s'inscrit lui-même (établissement + accès du gérant), puis l'administrateur le valide.
 export async function signUpPartnerSelf({ email, password, partnerName, partnerType, city, area, address, taxId, name, phone, terms, lang, accountantRef = '', accountantShare = false }) {
   const { data, error } = await sb.auth.signUp({

@@ -1310,3 +1310,7 @@ input[type=checkbox], input[type=radio] { min-height: 0; }
 .g-charts > summary::after { content: '›'; color: var(--muted); font-size: 1.3rem; transition: transform .2s; }
 .g-charts[open] > summary::after { transform: rotate(90deg); }
 .kb-undo { width: min(440px, calc(100% - 32px)); box-sizing: border-box; } .kb-undo span { flex: 1; min-width: 0; }
+/* v150 : module Contabilidade (comptable de la LTDA) */
+.ct-table th, .ct-table td { white-space: nowrap; padding: 4px 8px; }
+.ct-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ct-table tfoot th { border-top: 2px solid var(--line, #ddd); }

@@ -117,7 +117,10 @@ function build(kind: string, p: Record<string, unknown>): { subject: string; htm
     const w = L[String(p.lang)] || L.pt;
     const legal = p.level === 'legal';
     const paras = String(p.body ?? '').trim().split(/\n{2,}/).map((x) => `<p style="margin:0 0 12px;line-height:1.5">${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
-    const link = p.app === 'partner' ? 'https://app.kombrio.com.br/partner/' : 'https://app.kombrio.com.br/guide/';
+    // v150 : lien précis (invitation du comptable de la LTDA), seulement vers app.kombrio.com.br.
+    const link = typeof p.link === 'string' && /^https:\/\/app\.kombrio\.com\.br\/[A-Za-z0-9/#._-]*$/.test(p.link) ? p.link
+      : p.app === 'admin' ? 'https://app.kombrio.com.br/admin/'
+      : p.app === 'partner' ? 'https://app.kombrio.com.br/partner/' : 'https://app.kombrio.com.br/guide/';
     return {
       subject: `Kombrio · ${legal ? w.lgl : w.imp}: ${String(p.title ?? '')}`,
       html: box(esc(String(p.title ?? '')),
