@@ -81,10 +81,30 @@ const word = (k, v, lang) => (VAL[k] && VAL[k][v] ? VAL[k][v][lang === 'fr' ? 1 
 // Colonnes techniques : jamais affichées ni exportées (servent seulement à ouvrir un fichier).
 const HIDDEN = new Set(['repasse_id', 'estabelecimento_id', 'id', 'titulo_fr', 'mes_iso']);
 const colLabel = (k, lang) => (COL[k] ? COL[k][lang === 'fr' ? 1 : 0] : k);
+// Ordre des colonnes par rubrique (la base renvoie les clés dans un ordre à elle).
+const ORDER = {
+  resumo: 'mes comissoes_n comissoes_recebidas_cents parte_guias_cents receita_kombrio_cents ajustes_kombrio_cents pix_recebidos_n pix_recebidos_cents repasses_n beneficiarios_n repasses_bruto_cents inss_retido_cents irrf_pf_cents irrf_pj_cents repasses_liquido_cents inss_declarado_cents inss_pago_cents darf_pago_cents despesas_cents',
+  repasses: 'num criado pago guia codigo tipo_ator situacao_fiscal cpf cnpj bruto_cents inss_cents irrf_pf_cents irrf_pj_cents liquido_cents expresso referencia recebimento_guia',
+  repasses_linhas: 'repasse pago guia codigo cpf cnpj estabelecimento estabelecimento_cnpj tipo bruto_cents inss_aliquota inss_cents liquido_cents nf_numero nf_arquivo',
+  inss: 'num competencia estabelecimento declarante declarante_cnpj quem_declara guias_n base_cents inss_cents situacao esocial_recibo esocial_em dctfweb_recibo dctfweb_em vencimento_dctfweb vencimento_darf darf_numero darf_total_cents darf_acrescimos_cents pago_em pago_como pago_ref darf_arquivo comprovante_arquivo sha256',
+  irrf: 'mes beneficiario codigo natureza cpf cnpj situacao_fiscal repasses_n rendimento_bruto_cents inss_cents irrf_cents',
+  informe: 'ano beneficiario codigo cpf cnpj situacao_fiscal bruto_pf_cents bruto_pj_cents inss_cents irrf_cents meses',
+  recebimentos: 'num enviado confirmado estabelecimento cnpj valor_cents recebido_cents meio situacao referencia',
+  comissoes: 'num codigo dia recebido_em estabelecimento estabelecimento_cnpj guia guia_codigo tipo papel pessoas conta_cents comissao_cents taxa parte_guia_cents parte_kombrio_cents situacao repasse',
+  guias: 'codigo nome tipo_ator tipo situacao_fiscal cpf cnpj cadastur cadastur_validade email telefone cidade situacao verificado_em cadastro teste',
+  estabelecimentos: 'nome tipo cnpj endereco bairro cidade situacao responsavel email telefone modelo_comissao taxa inss_quem_declara procuracao_ecac cadastro validado',
+  nfse: 'competencia estabelecimento cnpj numero valor_cents arquivo registrado',
+  despesas: 'num data categoria valor_cents referencia nota',
+  ajustes: 'num criado liquidado estabelecimento guia diferenca_cents parte_guia_cents parte_kombrio_cents motivo situacao repasse',
+  regras: 'cidade tipo aliquota teto_cents faixas parametros inicio fim fonte nota',
+  obrigacoes: 'codigo categoria titulo detalhe frequencia dia regime feitas',
+};
+let currentKind = '';
 
 function columns(rows) {
-  const keys = [];
-  rows.forEach((r) => Object.keys(r).forEach((k) => { if (!HIDDEN.has(k) && !keys.includes(k)) keys.push(k); }));
+  const want = (ORDER[currentKind] || '').split(' ').filter(Boolean);
+  const keys = want.filter((k) => rows.some((r) => k in r));
+  rows.forEach((r) => Object.keys(r).forEach((k) => { if (!HIDDEN.has(k) && k !== 'mes' + '_iso' && !keys.includes(k) && !(currentKind === 'nfse' && k === 'mes')) keys.push(k); }));
   // Informe : les 12 mois à la suite, en colonnes.
   const i = keys.indexOf('meses');
   if (i >= 0) keys.splice(i, 1, ...Array.from({ length: 12 }, (_, m) => `meses.${String(m + 1).padStart(2, '0')}`));
@@ -96,7 +116,8 @@ const isTax = (k) => k === 'cpf' || k === 'cnpj' || k.endsWith('_cnpj') || k ===
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 // Fichier pour l'escritório : séparateur « ; », UTF-8 avec BOM, montants « 1234,56 », dates jj/mm/aaaa (Excel en portugais).
-export function toCsv(rows) {
+export function toCsv(rows, kind = currentKind) {
+  currentKind = kind;
   const keys = columns(rows);
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const cell = (r, k) => {
@@ -140,6 +161,7 @@ function fileLinks(kind, r) {
 }
 
 function table(kind, rows, lang) {
+  currentKind = kind;
   if (!rows.length) return `<p class="hint">${t('cl.empty')}</p>`;
   const keys = columns(rows);
   const files = ['inss', 'repasses_linhas', 'nfse'].includes(kind);
@@ -155,11 +177,13 @@ function table(kind, rows, lang) {
 /* ---------- Page d'invitation (sans compte) ---------- */
 export async function contadorInviteView(token) {
   const inv = await store.contadorInviteInfo(token);
+  const other = inv ? await store.currentAdmin() : null;   // ex. l'admin ouvre le lien dans son propre navigateur
   if (!inv) return { html: `<h1>${t('cl.title')}</h1><div class="notice bad">${t('cl.inv.bad')}</div><a class="btn ghost" href="#/">${t('auth.login')}</a>` };
   return {
     html: `<h1>${t('cl.title')}</h1>
       <div class="card"><h2>${t('cl.inv.hello', { name: inv.name })}</h2><p>${t('cl.inv.intro')}</p>
         <ul style="margin:8px 0 0;padding-left:18px"><li>${t('cl.inv.b1')}</li><li>${t('cl.inv.b2')}</li><li>${t('cl.inv.b3')}</li></ul></div>
+      ${other ? `<div class="notice">${t('cl.inv.other', { email: other.email })}</div>` : ''}
       <form class="card" id="ct-inv">
         <div class="field"><label for="ci-e">${t('auth.email')}</label><input id="ci-e" type="email" value="${esc(inv.email)}" readonly></div>
         <div class="field"><label for="ci-p">${t('cl.inv.passlabel')}</label><input id="ci-p" name="password" type="password" required minlength="10" autocomplete="new-password">
@@ -171,6 +195,7 @@ export async function contadorInviteView(token) {
         e.preventDefault();
         const b = e.target.querySelector('button'); b.disabled = true;
         try {
+          if (other) await store.signOut();   // sinon on retomberait dans la session déjà ouverte (admin)
           const ready = await store.signUpContador(inv.email, e.target.password.value, token);
           ctx.go('', tRaw(ready ? 'cl.inv.done' : 'auth.confirm'));
         } catch (err) { b.disabled = false; notify(tRaw(err.message === 'exists' ? 'cl.inv.exists' : err.message === 'invite' ? 'cl.inv.bad' : 'auth.err.signup')); }
@@ -225,7 +250,7 @@ export async function contadorView([tab = 'resumo', from = '', to = ''], me, log
       root.querySelector('#ct-csv').onclick = async () => {
         try {
           const all = await store.contadorDados(kind, d1, d2, true);   // export noté au journal
-          downloadText(toCsv(all), `kombrio-${kind}-${mode === 'year' ? year : `${d1}_${d2}`}.csv`);
+          downloadText(toCsv(all, kind), `kombrio-${kind}-${mode === 'year' ? year : `${d1}_${d2}`}.csv`);
         } catch { notify(tRaw('err.generic')); }
       };
       root.querySelectorAll('.ct-file').forEach((a) => { a.onclick = async (e) => {
@@ -240,6 +265,10 @@ export async function contadorView([tab = 'resumo', from = '', to = ''], me, log
 }
 
 /* ---------- Admin : onglet « Comptable LTDA » ---------- */
+let lastLink = '';
+const linkBox = (link) => `<div class="notice ok" style="margin-top:10px">${t('cl.adm.sent')}<br><span style="word-break:break-all">${esc(link)}</span>
+  <br><button type="button" class="btn small secondary" id="cl-copy" style="margin-top:6px">${t('acc.sp.copy')}</button>
+  <br><span class="hint">${t('cl.adm.private')}</span></div>`;
 export async function contadoresAdmin() {
   const d = await store.adminContadores();
   if (!d) return { html: `<div class="card"><h2>${t('admin.tab.ltda')}</h2><div class="notice">${t('cl.adm.noscript')}</div></div>` };
@@ -257,7 +286,7 @@ export async function contadoresAdmin() {
           <div class="field"><label for="cl-u">${t('cl.adm.untilf')}</label><input id="cl-u" name="until" type="date" min="${today()}"><p class="hint">${t('cl.adm.untilh')}</p></div>
           <div class="field"><label for="cl-l">${t('cl.adm.lang')}</label><select id="cl-l" name="lang"><option value="pt">Português</option><option value="fr">Français</option></select></div>
         </div><button class="btn">${t('cl.adm.invite')}</button></form>
-        <div id="cl-link"></div></div>
+        <div id="cl-link">${lastLink ? linkBox(lastLink) : ''}</div></div>
       <div class="card"><h2>${t('cl.adm.list')}</h2>
         <p class="hint">${t('cl.adm.change')}</p>
         ${d.list.length ? `<ul class="list">${d.list.map((c) => `<li class="spread"><span><b>${esc(c.name)}</b> ${st(c.status)}<br>
@@ -275,12 +304,13 @@ export async function contadoresAdmin() {
           ${d.log.slice(0, 100).map((l) => `<tr><td>${esc(fmtMoment(l.at, lang))}</td><td>${esc(l.who || '—')}</td><td>${esc(evt(l.event))}${l.data && l.data.kind ? ` · ${esc(tRaw(`cl.s.${l.data.kind}`))}` : ''}${l.data && l.data.from ? ` <span class="hint">${esc(l.data.from)} → ${esc(l.data.to)}</span>` : ''}</td></tr>`).join('')}</table></div>`
           : `<p class="hint">${t('cl.adm.nolog')}</p>`}</div>`,
     mount(root, ctx) {
+      // v150 : après l'invitation, la liste se met à jour et le lien reste affiché (pour cette visite de l'onglet).
       const show = (r) => {
         if (!r || !r.ok) { notify(tRaw(`cl.adm.err.${(r && r.reason) || 'x'}`)); return; }
-        root.querySelector('#cl-link').innerHTML = `<div class="notice ok" style="margin-top:10px">${t('cl.adm.sent')}<br><span style="word-break:break-all">${esc(r.link)}</span>
-          <br><button type="button" class="btn small secondary" id="cl-copy" style="margin-top:6px">${t('acc.sp.copy')}</button></div>`;
-        root.querySelector('#cl-copy').onclick = () => navigator.clipboard && navigator.clipboard.writeText(r.link).then(() => notify(tRaw('cl.adm.copied')));
+        lastLink = r.link; ctx.refresh();
       };
+      const copy = root.querySelector('#cl-copy');
+      if (copy) copy.onclick = () => navigator.clipboard && navigator.clipboard.writeText(lastLink).then(() => notify(tRaw('cl.adm.copied')));
       root.querySelector('#cl-inv').onsubmit = async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));

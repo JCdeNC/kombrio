@@ -3190,6 +3190,8 @@ export default {
   "cl.ev.contador_revoked": "accès retiré (admin)",
   "cl.ev.contador_active": "accès rétabli (admin)",
   "cl.ev.contador_until": "date de fin changée (admin)",
+  "cl.inv.other": "Ce navigateur est connecté au compte {email}. En créant l’accès comptable, ce compte sera déconnecté ici. Conseil : ouvrez ce lien dans une fenêtre de navigation privée.",
+  "cl.adm.private": "Pour l’essayer vous-même, ouvrez le lien dans une fenêtre de navigation privée (sinon votre session admin sera fermée).",
   "cl.adm.lang": "Langue de l’e-mail",
   "cl.adm.invite": "Inviter",
   "cl.adm.list": "Accès",
