@@ -188,6 +188,43 @@ Deno.serve(async (req) => {
       const st = cod ? await inter(`/banking/v2/pix/${cod}`) : null;
       return json({ envio: r, consulta: st });
     }
+    // v152 (comptabilité) : relevé de compte (extrato completo) + solde → bank_import (rapprochement automatique dans la base).
+    // On ne garde que date, montant, type, libellés, E2E et nom/CPF-CNPJ de la contrepartie (jamais de clé Pix).
+    if (action === 'extrato_sync') {
+      const day = (d: Date) => d.toISOString().slice(0, 10);
+      const to = /^\d{4}-\d{2}-\d{2}$/.test(String(body.to || '')) ? String(body.to) : day(new Date());
+      const from = /^\d{4}-\d{2}-\d{2}$/.test(String(body.from || '')) ? String(body.from) : day(new Date(Date.now() - 35 * 864e5));
+      const lines: Record<string, unknown>[] = [];
+      for (let page = 0; page < 50; page++) {
+        const r = await inter(`/banking/v2/extrato/completo?dataInicio=${from}&dataFim=${to}&pagina=${page}&tamanhoPagina=1000`);
+        if (!r.ok) return json({ ok: false, step: 'extrato', status: r.status, error: JSON.stringify(r.data).slice(0, 300) });
+        // deno-lint-ignore no-explicit-any
+        const d = r.data as any;
+        for (const x of (d?.transacoes || [])) {
+          const det = x.detalhes || {};
+          const valor = Math.round(Number(String(x.valor ?? '0').replace(',', '.')) * 100);
+          const sinal = String(x.tipoOperacao || '').toUpperCase() === 'D' ? -1 : 1;
+          const dia = String(x.dataTransacao || x.dataEntrada || x.dataInclusao || '').slice(0, 10);
+          if (!valor || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) continue;
+          const nome = det.nomePagador || det.nomeRecebedor || det.nomeEmpresa || det.nomeFavorecido || '';
+          lines.push({
+            ext_id: String(x.idTransacao || `${dia}-${valor}-${x.titulo || ''}-${x.descricao || ''}-${det.endToEndId || ''}`).slice(0, 120),
+            day: dia, amount_cents: sinal * Math.abs(valor), kind: x.tipoTransacao || null, title: x.titulo || null,
+            description: x.descricao || null, e2e: det.endToEndId || null, counterpart: nome || null,
+            counterpart_doc: det.cpfCnpjPagador || det.cpfCnpjRecebedor || det.cpfCnpjFavorecido || null,
+          });
+        }
+        if (d?.ultimaPagina !== false || !(d?.transacoes || []).length) break;
+      }
+      const s = await inter('/banking/v2/saldo');
+      // deno-lint-ignore no-explicit-any
+      const saldo = s.ok ? Math.round(Number((s.data as any)?.disponivel ?? NaN) * 100) : NaN;
+      const imp = await fetch(`${URL_}/rest/v1/rpc/bank_import`, { method: 'POST',
+        headers: { apikey: ANON, Authorization: adminJwt, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_lines: lines, p_origin: 'api', p_balance_cents: Number.isFinite(saldo) ? saldo : null, p_balance_at: new Date().toISOString() }) });
+      const result = await imp.json().catch(() => null);
+      return json({ ok: imp.ok, from, to, lines: lines.length, result, error: imp.ok ? undefined : JSON.stringify(result).slice(0, 300) });
+    }
     if (action === 'ping') {
       // Étape par étape, pour savoir exactement où ça bloque.
       const out: Record<string, unknown> = { env: ENV, base: BASE };

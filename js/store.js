@@ -1232,3 +1232,48 @@ export async function guidePayoutReceipt(payoutId) {
   const { data, error } = await sb.rpc('guide_payout_receipt', { p_payout: payoutId });
   return error ? null : data;
 }
+/* ---------- v152 · Comptabilité intégrée (script 087) ---------- */
+// null si le script 087 n'est pas encore lancé.
+export async function accOverview() {
+  const { data, error } = await sb.rpc('acc_overview');
+  return error ? null : data;
+}
+export const accSync = () => rpcOk('acc_sync', {});
+export async function accReport(kind, from, to, account = null, isExport = false) {
+  return check(await sb.rpc('acc_report', { p_kind: kind, p_from: from || null, p_to: to || null, p_account: account || null, p_export: isExport })) || [];
+}
+export const accSettingsSave = (start, anexo) => rpcOk('acc_settings_save', { p_start: start || null, p_anexo: anexo });
+export const accProlaboreSet = (from, cents, note) => rpcOk('acc_prolabore_set', { p_from: from, p_cents: cents, p_note: note || null });
+export const accAccountSave = (code, namePt, nameFr, ext, active = true) => rpcOk('acc_account_save', { p_code: code, p_name_pt: namePt || '', p_name_fr: nameFr || '', p_ext: ext || '', p_active: active });
+export const accManual = (day, memo, doc, lines, file = null, source = 'manual') => rpcOk('acc_manual', { p_day: day, p_memo: memo, p_doc: doc || null, p_lines: lines, p_file: file, p_source: source });
+export const accReverse = (entry, reason) => rpcOk('acc_reverse', { p_entry: entry, p_reason: reason });
+export const accFile = (entry) => rpcOk('acc_file', { p_entry: entry });
+export const accCloseMonth = (month, force = false) => rpcOk('acc_close_month', { p_month: month, p_force: force });
+export const accReopenMonth = (month, reason) => rpcOk('acc_reopen_month', { p_month: month, p_reason: reason });
+export const accCloseYear = (year) => rpcOk('acc_close_year', { p_year: year });
+export async function accAccounts() {
+  const { data, error } = await sb.from('acc_accounts').select('*').order('code');
+  return error ? [] : data || [];
+}
+export async function bankRules() {
+  const { data, error } = await sb.from('bank_rules').select('*').order('pattern');
+  return error ? [] : data || [];
+}
+export const bankLines = (status = 'pending', from = null, to = null) => rpcOk('bank_lines_list', { p_status: status, p_from: from, p_to: to }).then((r) => r || []);
+export const bankImport = (lines, origin, balanceCents = null, balanceAt = null) => rpcOk('bank_import', { p_lines: lines, p_origin: origin, p_balance_cents: balanceCents, p_balance_at: balanceAt });
+export const bankClassify = (line, account, note, rule, file = null) => rpcOk('bank_classify', { p_line: line, p_account: account, p_note: note || null, p_rule: rule || null, p_file: file });
+export const bankSet = (line, status, note) => rpcOk('bank_set', { p_line: line, p_status: status, p_note: note || null });
+export const bankRuleDelete = (id) => rpcOk('bank_rule_delete', { p_id: id });
+// Relevé Inter par l'API (fonction Edge « inter », action extrato_sync).
+export async function bankSyncInter(from, to) {
+  const { data, error } = await sb.functions.invoke('inter', { body: { action: 'extrato_sync', from, to } });
+  if (error) throw new Error('inter');
+  return data;
+}
+// v153 : frais saisis simplement + espace de pilotage (script 088).
+export const accExpenseAdd = ({ day, supplier, cents, account, paidBy, note, file }) => rpcOk('acc_expense_add', { p_day: day, p_supplier: supplier, p_cents: cents, p_account: account, p_paid_by: paidBy, p_note: note || null, p_file: file || null });
+export const accExpenseCancel = (id, reason) => rpcOk('acc_expense_cancel', { p_id: id, p_reason: reason });
+export const accExpensesList = (from, to) => rpcOk('acc_expenses_list', { p_from: from, p_to: to }).then((r) => r || []);
+export const accExpenseFile = (id) => rpcOk('acc_expense_file', { p_id: id });
+export const accPilot = () => rpcOk('acc_pilot', {});
+export const accPilotSave = (sm, reserve) => rpcOk('acc_pilot_save', { p_salario_minimo_cents: sm, p_reserve_cents: reserve });

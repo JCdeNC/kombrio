@@ -15,6 +15,7 @@ import { trendsAdmin } from './admin-trends.js';
 import { accountantsAdmin } from './accountants.js';
 import { avisosAdmin } from './admin-avisos.js';
 import { contadorInviteView, contadorView, contadoresAdmin } from './contador.js';
+import { comptaAdmin } from './admin-compta.js';
 
 // v86 : ordre logique, le même sur ordinateur et sur mobile — piloter (tableau de bord, agenda), puis traiter l'argent dans
 // l'ordre où il circule (alertes, Pix reçus des partenaires, virements aux guides, INSS retenu, clés Pix), puis le réseau, puis les registres.
@@ -22,7 +23,7 @@ export const TAB_GROUPS = [
   ['overview', ['dashboard', 'agenda', 'avisos', 'trends']],
   ['todo', ['alertas', 'payments', 'payouts', 'inss', 'pix']],
   ['network', ['validations', 'partners', 'accountants', 'referral', 'cities']],
-  ['records', ['transactions', 'journal', 'ltda']],   // v150 : comptable de la LTDA
+  ['records', ['compta', 'transactions', 'journal', 'ltda']],   // v150 : comptable de la LTDA ; v152 : comptabilité
 ];
 const TABS = TAB_GROUPS.flatMap(([, ks]) => ks);
 
@@ -50,7 +51,8 @@ export async function adminView([tab = 'dashboard', ...rest]) {
     // v86 : sur mobile, un menu déroulant classé dans le même ordre (avec le nombre de tâches), au lieu d'une ligne de 13 boutons.
     + `<div class="tabs-select"><select id="tab-menu" aria-label="${esc(tRaw('admin.menu'))}">${TAB_GROUPS.map(([g, ks]) => `<optgroup label="${esc(tRaw(`admin.group.${g}`))}">${ks.map((k) => `<option value="${k}"${k === tab ? ' selected' : ''}>${esc(tRaw(`admin.tab.${k}`))}${todo[k] ? ` (${todo[k]})` : ''}</option>`).join('')}</optgroup>`).join('')}</select>${Object.values(todo).some(Boolean) ? `<span class="todo-n" title="${esc(tRaw('admin.todo.hint'))}">${Object.values(todo).reduce((a, b) => a + (b || 0), 0)}</span>` : ''}</div>`;
   data.todo = todo;
-  const view = await ({ dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, cities, journal, ltda: contadoresAdmin })[tab](data);
+  data.rest = rest;   // v152 : sous-pages (#/compta/banque…)
+  const view = await ({ dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, cities, journal, ltda: contadoresAdmin, compta: comptaAdmin })[tab](data);
   return {
     html: `<div class="spread"><h1>${t('admin.title')}</h1>
         <span class="hint">${esc(me.email)} <button class="btn ghost small" id="logout">${t('common.logout')}</button></span></div>

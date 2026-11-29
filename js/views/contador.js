@@ -18,6 +18,9 @@ export const SECTIONS = [
   ['resumo', 'period'], ['repasses', 'period'], ['repasses_linhas', 'period'], ['inss', 'period'], ['irrf', 'period'],
   ['informe', 'year'], ['recebimentos', 'period'], ['comissoes', 'period'], ['ajustes', 'period'], ['nfse', 'period'],
   ['despesas', 'period'], ['guias', 'none'], ['estabelecimentos', 'none'], ['regras', 'none'], ['obrigacoes', 'period'],
+  // v152 (script 087) : comptabilité de la LTDA en partidas dobradas.
+  ['acc_balancete', 'period'], ['acc_dre', 'year'], ['acc_balanco', 'date'], ['acc_diario', 'period'], ['acc_razao', 'period'],
+  ['acc_lancamentos', 'period'], ['acc_das', 'year'], ['acc_dividas', 'date'], ['acc_defis', 'year'], ['acc_plano', 'none'],
 ];
 
 // Libellés des colonnes (pt = en-têtes du fichier, toujours en portugais ; fr = à l'écran en français).
@@ -61,6 +64,19 @@ const COL = {
   aliquota: ['Alíquota', 'Taux'], teto_cents: ['Teto', 'Plafond'], faixas: ['Faixas', 'Tranches'], parametros: ['Parâmetros', 'Paramètres'],
   inicio: ['Início', 'Début'], fim: ['Fim', 'Fin'], fonte: ['Fonte legal', 'Source légale'], titulo: ['Obrigação', 'Obligation'],
   detalhe: ['Detalhe', 'Détail'], frequencia: ['Frequência', 'Fréquence'], regime: ['Regime', 'Régime'], feitas: ['Feitas no período', 'Faites sur la période'],
+  // v152 : comptabilité
+  conta: ['Conta', 'Compte'], conta_nome: ['Nome da conta', 'Nom du compte'], grupo: ['Grupo', 'Groupe'], natureza: ['Natureza', 'Nature'],
+  analitica: ['Analítica', 'De détail'], codigo_escritorio: ['Código do escritório', 'Code de l’escritório'], ativa: ['Ativa', 'Active'],
+  lancamento: ['Lançamento', 'Écriture'], historico: ['Histórico', 'Libellé'], documento: ['Documento', 'Pièce'], origem: ['Origem', 'Origine'],
+  debito_cents: ['Débito', 'Débit'], credito_cents: ['Crédito', 'Crédit'], estorno_de: ['Estorno de', 'Annule l’écriture'], annule: ['Estornado', 'Annulée'],
+  anexo: ['Anexo', 'Pièce jointe'], saldo_cents: ['Saldo', 'Solde'], saldo_anterior_cents: ['Saldo anterior', 'Solde initial'],
+  debitos_cents: ['Débitos', 'Débits'], creditos_cents: ['Créditos', 'Crédits'], saldo_atual_cents: ['Saldo atual', 'Solde final'],
+  linha: ['Linha', 'Ligne'], total_cents: ['Total', 'Total'], conta_debito: ['Conta débito', 'Compte débit'], conta_credito: ['Conta crédito', 'Compte crédit'],
+  lote: ['Lote', 'Lot'], receita_cents: ['Receita do mês', 'Recette du mois'], meses_atividade: ['Meses de atividade', 'Mois d’activité'],
+  rbt12_cents: ['RBT12', 'RBT12'], folha12_cents: ['Folha 12 meses', 'Masse salariale 12 mois'], fator_r: ['Fator R', 'Facteur R'],
+  faixa: ['Faixa', 'Tranche'], aliquota_nominal: ['Alíquota nominal', 'Taux nominal'], deducao_cents: ['Parcela a deduzir', 'Abattement'],
+  aliquota_efetiva: ['Alíquota efetiva', 'Taux effectif'], das_cents: ['DAS', 'DAS'], lancado_cents: ['Lançado', 'Comptabilisé'],
+  vencimento: ['Vencimento', 'Échéance'], vencido_cents: ['Vencido', 'En retard'], item: ['Item', 'Élément'],
 };
 // Valeurs codées → mots (pt pour le fichier, fr à l'écran en français).
 const VAL = {
@@ -76,10 +92,16 @@ const VAL = {
     dctfweb: ['DCTFWeb enviada', 'DCTFWeb envoyée'], darf: ['DARF emitido', 'DARF émis'], settled: ['Liquidado', 'Réglé'], refund_due: ['Reembolso devido', 'Remboursement dû'],
     extra_due: ['Complemento devido', 'Complément dû'] },
   recebimento_guia: { confirmed: ['Confirmado pelo guia', 'Confirmé par le guide'], disputed: ['Contestado', 'Contesté'] },
+  grupo: { ativo: ['Ativo', 'Actif'], passivo: ['Passivo', 'Passif'], pl: ['Patrimônio líquido', 'Capitaux propres'], receita: ['Receita', 'Recette'], despesa: ['Despesa', 'Dépense'] },
+  natureza: { D: ['Devedora', 'Débitrice'], C: ['Credora', 'Créditrice'] },
+  origem: { payment: ['Pix recebido', 'Pix reçu'], visit: ['Comissão recebida', 'Commission reçue'], visit_rev: ['Receita (competência)', 'Recette (competência)'], expense_simple: ['Despesa lançada', 'Frais saisi'], payout: ['Repasse', 'Reversement'], adj: ['Ajuste', 'Correction'],
+    adj_settle: ['Ajuste liquidado', 'Correction réglée'], expense: ['Despesa', 'Dépense'], reward: ['Prêmio', 'Prime'], reward_paid: ['Prêmio pago', 'Prime payée'],
+    inss_paid: ['INSS recolhido', 'INSS versé'], das: ['DAS', 'DAS'], prolabore: ['Pró-labore', 'Pró-labore'], bank: ['Extrato bancário', 'Relevé bancaire'],
+    manual: ['Manual', 'Manuelle'], capital: ['Capital', 'Capital'], year_close: ['Encerramento', 'Clôture annuelle'] },
 };
 const word = (k, v, lang) => (VAL[k] && VAL[k][v] ? VAL[k][v][lang === 'fr' ? 1 : 0] : v);
 // Colonnes techniques : jamais affichées ni exportées (servent seulement à ouvrir un fichier).
-const HIDDEN = new Set(['repasse_id', 'estabelecimento_id', 'id', 'titulo_fr', 'mes_iso']);
+const HIDDEN = new Set(['repasse_id', 'estabelecimento_id', 'id', 'titulo_fr', 'mes_iso', 'conta_fr', 'conta_nome_fr', 'linha_fr', 'item_fr', 'nivel', 'ano', 'regime']);
 const colLabel = (k, lang) => (COL[k] ? COL[k][lang === 'fr' ? 1 : 0] : k);
 // Ordre des colonnes par rubrique (la base renvoie les clés dans un ordre à elle).
 const ORDER = {
@@ -98,7 +120,21 @@ const ORDER = {
   ajustes: 'num criado liquidado estabelecimento guia diferenca_cents parte_guia_cents parte_kombrio_cents motivo situacao repasse',
   regras: 'cidade tipo aliquota teto_cents faixas parametros inicio fim fonte nota',
   obrigacoes: 'codigo categoria titulo detalhe frequencia dia regime feitas',
+  acc_plano: 'codigo conta grupo natureza analitica codigo_escritorio ativa',
+  acc_diario: 'lancamento data historico documento origem conta conta_nome codigo_escritorio debito_cents credito_cents estorno_de annule anexo',
+  acc_razao: 'conta conta_nome data lancamento historico documento debito_cents credito_cents saldo_cents',
+  acc_balancete: 'codigo conta codigo_escritorio analitica saldo_anterior_cents debitos_cents creditos_cents saldo_atual_cents',
+  acc_dre: 'linha meses total_cents',
+  acc_balanco: 'codigo conta saldo_cents',
+  acc_lancamentos: 'data conta_debito conta_credito valor_cents historico documento lote',
+  acc_das: 'mes receita_cents meses_atividade rbt12_cents folha12_cents fator_r anexo faixa aliquota_nominal deducao_cents aliquota_efetiva das_cents lancado_cents vencimento',
+  acc_dividas: 'conta conta_nome saldo_cents vencido_cents vencimento',
+  acc_defis: 'item valor_cents',
 };
+// Rubriques comptables sans ligne « Total » (soldes, groupes et lignes de DRE ne s'additionnent pas).
+const NOSUM = new Set(['acc_razao', 'acc_balancete', 'acc_dre', 'acc_balanco', 'acc_das', 'acc_defis', 'acc_plano', 'regras']);
+// Libellé en français quand il existe (« conta_fr », « linha_fr »…) ; le fichier reste en portugais.
+const frText = (r, k, lang) => (lang === 'fr' && typeof r[`${k}_fr`] === 'string' ? r[`${k}_fr`] : null);
 let currentKind = '';
 
 function columns(rows) {
@@ -131,7 +167,7 @@ export function toCsv(rows, kind = currentKind) {
     if (isDate(v)) return v.split('-').reverse().join('/');
     return word(k, v, 'pt');
   };
-  const head = keys.map((k) => (k.startsWith('meses.') ? `Bruto ${k.slice(6)}` : colLabel(k, 'pt') + (isMoney(k) ? ' (R$)' : '')));
+  const head = keys.map((k) => (k.startsWith('meses.') ? `${kind === 'informe' ? 'Bruto' : 'Mês'} ${k.slice(6)}` : colLabel(k, 'pt') + (isMoney(k) ? ' (R$)' : '')));
   return '﻿' + [head, ...rows.map((r) => keys.map((k) => cell(r, k)))].map((l) => l.map(q).join(';')).join('\r\n');
 }
 
@@ -140,6 +176,8 @@ function cellHtml(r, k, lang) {
   if (v === null || v === undefined || v === '') return '<span class="hint">—</span>';
   if (isMoney(k)) return brl(v);
   if (typeof v === 'boolean') return v ? '✓' : '—';
+  const fr = frText(r, k, lang); if (fr) return esc(fr);
+  if (k === 'aliquota_nominal' || k === 'aliquota_efetiva' || k === 'fator_r') return `${Math.round(Number(v) * 1000000) / 10000} %`;
   if (k === 'taxa' || k === 'inss_aliquota' || k === 'aliquota') return `${Math.round(Number(v) * 10000) / 100} %`;
   if (k === 'feitas') return Array.isArray(v) && v.length ? v.map((x) => esc(fmtDay(x.vencimento, lang))).join(', ') : '<span class="hint">—</span>';
   if (typeof v === 'object') return `<span class="hint">${esc(JSON.stringify(v)).slice(0, 80)}</span>`;
@@ -167,12 +205,15 @@ function table(kind, rows, lang) {
   const files = ['inss', 'repasses_linhas', 'nfse'].includes(kind);
   const shown = rows.slice(0, 300);
   const totals = keys.map((k) => (isMoney(k) || /_n$/.test(k) ? rows.reduce((s, r) => s + (Number(valueOf(r, k)) || 0), 0) : null));
-  const sums = kind !== 'regras' && totals.some((x) => x !== null);
+  const sums = !NOSUM.has(kind) && totals.some((x) => x !== null);
   return `<div class="table-wrap"><table class="small ct-table"><thead><tr>${keys.map((k) => `<th>${esc(k.startsWith('meses.') ? k.slice(6) : colLabel(k, lang))}</th>`).join('')}${files ? `<th>${t('cl.files')}</th>` : ''}</tr></thead>
-    <tbody>${shown.map((r) => `<tr>${keys.map((k) => `<td${isMoney(k) ? ' class="num"' : ''}>${cellHtml(r, k, lang)}</td>`).join('')}${files ? `<td>${fileLinks(kind, r) || '<span class="hint">—</span>'}</td>` : ''}</tr>`).join('')}</tbody>
+    <tbody>${shown.map((r) => `<tr${r.analitica === false || (kind === 'acc_dre' && r.nivel === 0) ? ' style="font-weight:600"' : ''}>${keys.map((k) => `<td${isMoney(k) ? ' class="num"' : ''}>${cellHtml(r, k, lang)}</td>`).join('')}${files ? `<td>${fileLinks(kind, r) || '<span class="hint">—</span>'}</td>` : ''}</tr>`).join('')}</tbody>
     ${sums ? `<tfoot><tr>${keys.map((k, i) => `<th${isMoney(k) ? ' class="num"' : ''}>${i === 0 ? t('cl.total', { n: rows.length }) : totals[i] === null ? '' : isMoney(k) ? brl(totals[i]) : totals[i]}</th>`).join('')}${files ? '<th></th>' : ''}</tr></tfoot>` : ''}
   </table></div>${rows.length > shown.length ? `<p class="hint">${t('cl.more', { n: shown.length, total: rows.length })}</p>` : ''}`;
 }
+
+// v152 : réutilisé par Admin › Comptabilité.
+export const accTable = (kind, rows, lang) => table(kind, rows, lang);
 
 /* ---------- Page d'invitation (sans compte) ---------- */
 export async function contadorInviteView(token) {
@@ -214,14 +255,16 @@ export async function contadorView([tab = 'resumo', from = '', to = ''], me, log
   const sec = SECTIONS.find(([k]) => k === tab) || SECTIONS[0];
   const [kind, mode] = sec;
   const year = /^\d{4}$/.test(from) ? from : String(new Date().getFullYear());
-  const d1 = mode === 'year' ? `${year}-01-01` : (/^\d{4}-\d{2}-\d{2}$/.test(from) ? from : yearStart());
-  const d2 = mode === 'year' ? `${year}-12-31` : (/^\d{4}-\d{2}-\d{2}$/.test(to) ? to : today());
+  const d1 = mode === 'year' ? `${year}-01-01` : mode === 'date' ? null : (/^\d{4}-\d{2}-\d{2}$/.test(from) ? from : yearStart());
+  const d2 = mode === 'year' ? `${year}-12-31` : mode === 'date' ? (/^\d{4}-\d{2}-\d{2}$/.test(from) ? from : today()) : (/^\d{4}-\d{2}-\d{2}$/.test(to) ? to : today());
+  const load = (exp) => (kind.startsWith('acc_') ? store.accReport(kind.slice(4), d1, d2, null, exp) : store.contadorDados(kind, d1, d2, exp));
   let rows = []; let err = false;
-  try { rows = await store.contadorDados(kind, d1, d2); } catch { err = true; }
+  try { rows = await load(false); } catch { err = true; }
   const co = info.company || {};
   const years = Array.from({ length: 4 }, (_, i) => String(new Date().getFullYear() - i));
   const period = mode === 'none' ? '' : mode === 'year'
     ? `<div class="field" style="margin:0"><label for="ct-y">${t('cl.year')}</label><select id="ct-y">${years.map((y) => `<option${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select></div>`
+    : mode === 'date' ? `<div class="field" style="margin:0"><label for="ct-at">${t('ac.at')}</label><input type="date" id="ct-at" value="${d2}"></div>`
     : `<div class="field" style="margin:0"><label for="ct-from">${t('cl.from')}</label><input type="date" id="ct-from" value="${d1}"></div>
        <div class="field" style="margin:0"><label for="ct-to">${t('cl.to')}</label><input type="date" id="ct-to" value="${d2}"></div>`;
   return {
@@ -243,14 +286,15 @@ export async function contadorView([tab = 'resumo', from = '', to = ''], me, log
       if (logout) logout(root, ctx);
       const go = (k, a = '', b = '') => ctx.go([k, a, b].filter(Boolean).join('/'));
       const sel = root.querySelector('#ct-sec');
-      sel.onchange = () => go(sel.value, mode === 'none' || SECTIONS.find(([k]) => k === sel.value)[1] !== mode ? '' : (mode === 'year' ? year : d1), mode === 'period' ? d2 : '');
+      sel.onchange = () => go(sel.value, mode === 'none' || SECTIONS.find(([k]) => k === sel.value)[1] !== mode ? '' : (mode === 'year' ? year : mode === 'date' ? d2 : d1), mode === 'period' ? d2 : '');
+      const at = root.querySelector('#ct-at'); if (at) at.onchange = () => { if (at.value) go(kind, at.value); };
       const y = root.querySelector('#ct-y'); if (y) y.onchange = () => go(kind, y.value);
       const f = root.querySelector('#ct-from'); const tt = root.querySelector('#ct-to');
       if (f && tt) [f, tt].forEach((i) => { i.onchange = () => { if (f.value && tt.value && f.value <= tt.value) go(kind, f.value, tt.value); }; });
       root.querySelector('#ct-csv').onclick = async () => {
         try {
-          const all = await store.contadorDados(kind, d1, d2, true);   // export noté au journal
-          downloadText(toCsv(all, kind), `kombrio-${kind}-${mode === 'year' ? year : `${d1}_${d2}`}.csv`);
+          const all = await load(true);   // export noté au journal
+          downloadText(toCsv(all, kind), `kombrio-${kind}-${mode === 'year' ? year : mode === 'date' ? d2 : mode === 'none' ? today() : `${d1}_${d2}`}.csv`);
         } catch { notify(tRaw('err.generic')); }
       };
       root.querySelectorAll('.ct-file').forEach((a) => { a.onclick = async (e) => {
