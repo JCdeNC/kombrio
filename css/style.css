@@ -1,23 +1,23 @@
 :root {
   /* Charte Kombrio (V1 logo + V2 typographies, contraste corrigé) */
-  --bg: #F4F7F8;
+  --bg: #F5F8F7;
   --surface: #ffffff;
-  --ink: #102C38;          /* bleu pétrole */
-  --muted: #5B6F78;
+  --ink: #102C39;          /* bleu pétrole */
+  --muted: #627580;
   --line: #D9E6E9;
-  --brand: #007F65;        /* vert foncé : boutons et textes (contraste AA) */
-  --brand-light: #00A887;  /* vert connecté : aplats, icône */
+  --brand: #107E67;        /* vert foncé : boutons et textes (contraste AA) */
+  --brand-light: #107E67;  /* vert émeraude (charte Fresh) */
   --brand-ink: #ffffff;
-  --accent: #F6B73C;       /* jaune solaire : accents, jamais en texte */
+  --accent: #FFBC36;       /* jaune solaire : accents, jamais en texte */
   --link: #2761BA;         /* bleu support : liens et informations */
-  --deep: #102C38;
-  --ok: #0F6E56;
-  --ok-bg: #DDF3EC;
+  --deep: #102C39;
+  --ok: #0A5A49;
+  --ok-bg: #A8E6CF;
   --warn: #8a5a00;
-  --warn-bg: #FDF1DB;
+  --warn-bg: #FFE08C;
   --bad: #a3242a;
   --bad-bg: #fbebeb;
-  --info-bg: #E6EEFA;
+  --info-bg: #BBD7FA;
   --radius: 16px;
   --radius-btn: 12px;
   --font-title: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -609,7 +609,7 @@ main { overflow-wrap: break-word; }
    DESIGN V2 (proposition du 18/11/2026, branche design-v2) : plus aéré, plus frais.
    Tout est ici, en une couche : la retirer remet l'ancien style.
    ================================================================================================ */
-:root { --bg: #F3F7F8; --line: #E2EBEE; --radius: 20px; --shadow: 0 1px 2px rgba(16,44,56,.04), 0 6px 20px rgba(16,44,56,.06); }
+:root { --bg: #F5F8F7; --line: #E2EBEE; --radius: 20px; --shadow: 0 1px 2px rgba(16,44,56,.04), 0 6px 20px rgba(16,44,56,.06); }
 main { padding: 18px 16px 24px; }
 h1 { font-size: 1.55rem; letter-spacing: -.02em; }
 /* Bandeau clair : le logo sur blanc, plus de bloc sombre en haut de chaque écran. */
@@ -1181,10 +1181,11 @@ body.ios .ad-inbox .btn.small { background: #E8F3EF; color: var(--brand); border
    Compatibilité iOS 13.4 / Chrome 80 : pas de :has(), pas de inset, pas de gap flex indispensable.
    ================================================================================================ */
 :root {
-  --bg: #F4F6F5; --line: #E6ECEA; --radius: 20px; --radius-btn: 14px; --shadow: 0 1px 2px rgba(16,44,56,.04);
+  --bg: #F5F8F7; --line: #E6ECEA; --radius: 20px; --radius-btn: 14px; --shadow: 0 1px 2px rgba(16,44,56,.04);
   --font-title: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --amber-bg: #F8EBD3; --amber-ink: #7A4E05;
+  --amber-bg: #FFE08C; --amber-ink: #6B4500;
+  --mint: #A8E6CF; --sky: #BBD7FA; --sun: #FFE08C; --lavender: #DDD0FA; --peach: #FFCFB8;
 }
 body, body.ios { font-family: var(--font-body); background: var(--bg); -webkit-font-smoothing: antialiased; }
 body.ios h1, body.ios h2, body.ios h3, body.ios .btn, h1, h2, h3 { font-family: var(--font-title); }
@@ -1201,7 +1202,7 @@ body.ios .card { border-radius: var(--radius); padding: 18px; }
 .btn, body.ios .btn { border-radius: var(--radius-btn); font-weight: 600; min-height: 48px; padding: 12px 18px; letter-spacing: -.005em; transition: transform .12s ease, background-color .12s ease; }
 .btn:active { transform: scale(.98); }
 .btn.small, body.ios .btn.small { min-height: 36px; padding: 7px 14px; border-radius: 12px; }
-.btn.secondary, body.ios .btn.secondary { background: #E7F3EF; border-color: #E7F3EF; color: var(--brand); }
+.btn.secondary, body.ios .btn.secondary { background: #A8E6CF; border-color: #A8E6CF; color: var(--ink); }
 .btn.ghost, body.ios .btn.ghost { background: #EDF1F0; border-color: #EDF1F0; color: var(--ink); }
 input, select, textarea { border-radius: 14px; min-height: 48px; }
 textarea { min-height: 0; }
@@ -1242,7 +1243,13 @@ input[type=checkbox], input[type=radio] { min-height: 0; }
 .bt-tiles { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 10px; margin-bottom: 10px; }
 .bt-tiles.odd > .bt-tile:last-child { grid-column: 1 / -1; }
 .bt-tile { position: relative; display: block; min-height: 96px; padding: 16px; border-radius: 18px; background: var(--surface); color: var(--ink); text-decoration: none; box-shadow: var(--shadow); }
-.bt-tile .ic { display: block; width: 26px; height: 26px; color: var(--brand); margin-bottom: 14px; }
+/* Charte Fresh (v154) : tuiles pastel, texte bleu pétrole. */
+.bt-tiles > .bt-tile:nth-child(5n+1) { background: var(--mint); }
+.bt-tiles > .bt-tile:nth-child(5n+2) { background: var(--sky); }
+.bt-tiles > .bt-tile:nth-child(5n+3) { background: var(--sun); }
+.bt-tiles > .bt-tile:nth-child(5n+4) { background: var(--lavender); }
+.bt-tiles > .bt-tile:nth-child(5n+5) { background: var(--peach); }
+.bt-tile .ic { display: block; width: 26px; height: 26px; color: var(--ink); margin-bottom: 14px; }
 .bt-tile b { display: block; font-weight: 600; font-size: 1rem; line-height: 1.25; }
 .bt-n { position: absolute; top: 12px; right: 12px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 99px; background: #d93025; color: #fff; font-size: .8rem; font-weight: 700; line-height: 24px; text-align: center; }
 .bt-row { display: flex; align-items: center; min-height: 60px; padding: 14px 16px; border-radius: 18px; background: var(--amber-bg); color: var(--ink); text-decoration: none; }
@@ -1258,7 +1265,7 @@ input[type=checkbox], input[type=radio] { min-height: 0; }
 .bt-tile .ic { flex: none; width: 22px; height: 22px; margin: 0 10px 0 0; }
 .bt-tile b { flex: 1; min-width: 0; }
 .bt-n { position: static; flex: none; margin-left: 6px; }
-.bt-main.soft { min-height: 0; align-items: center; padding: 16px; background: #E7F3EF; color: var(--ink); }
+.bt-main.soft { min-height: 0; align-items: center; padding: 16px; background: var(--mint); color: var(--ink); }
 .bt-main.soft > .ic:first-child { position: static; flex: none; width: 26px; height: 26px; margin-right: 12px; color: var(--brand); }
 .bt-main.soft .bt-main-l b { font-size: 1.15rem; }
 .bt-main.soft .bt-main-l small { color: var(--muted, #5b6b70); }
