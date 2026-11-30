@@ -1,6 +1,7 @@
 // English: client page and Guide app (v79). Partner and admin screens fall back to Portuguese.
 export default {
   'common.language': 'Language',
+  'common.theme': 'Theme',
   'common.home': 'Home',
   'common.guide': 'Guide',
   'common.verified': 'Guide verified by Kombrio',

@@ -1,5 +1,6 @@
 export default {
   'common.language': 'Langue',
+  'common.theme': 'Thème',
   'common.home': 'Accueil',
   'common.logout': 'Se déconnecter',
   'common.save': 'Enregistrer',

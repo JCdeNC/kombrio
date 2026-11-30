@@ -549,7 +549,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
         ${visits.length ? `<p class="hint" style="margin:8px 0 0">${t('gh.tap')}</p>` : ''}</div></div>
       <div class="pd-side">${nextCard}${adjCard}${payoutsCard}<a class="card" href="#/releve" style="display:block;text-decoration:none;color:inherit"><b>${t('guide.statement.title')}</b><span class="hint" style="display:block">${t('g.statement.hint')}</span></a>
         <details class="g-charts"><summary class="card">${t('gh.charts')}</summary>${chartCard}${partnersCard}</details></div></div>`,
-    conta: `<div class="pd-cols"><div class="pd-side">${contaBody}</div><div class="pd-side"><ul class="ios-list no-print" style="margin-bottom:12px"><li class="ios-lang"><label class="ios-lbl" for="lang-set">${t('common.language')}</label><select id="lang-set" data-lang-set></select></li></ul><div class="card no-print"><h2>${t('g.session')}</h2>${logoutButton()}</div></div></div>`,
+    conta: `<div class="pd-cols"><div class="pd-side">${contaBody}</div><div class="pd-side"><ul class="ios-list no-print" style="margin-bottom:12px"><li class="ios-lang"><label class="ios-lbl" for="lang-set">${t('common.language')}</label><select id="lang-set" data-lang-set></select></li><li class="ios-lang"><label class="ios-lbl" for="theme-set">${t('common.theme')}</label><select id="theme-set" data-theme-set></select></li></ul><div class="card no-print"><h2>${t('g.session')}</h2>${logoutButton()}</div></div></div>`,
   }[tab];
 
   const counts = { inicio: todo.filter(([k]) => !done.has(k)).length, clientes: soonStays.length, ganhos: toConfirm.length + keyChecks.length, conta: !pixOk ? 1 : 0 };

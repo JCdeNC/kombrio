@@ -72,6 +72,7 @@ export default {
   'common.guide': 'Guide',
   'common.home': 'Start',
   'common.language': 'Sprache',
+  'common.theme': 'Design',
   'common.logout': 'Abmelden',
   'common.save': 'Speichern',
   'common.saved': 'Gespeichert.',

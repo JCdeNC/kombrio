@@ -32,6 +32,13 @@ const APPS = {
 };
 const conf = APPS[APP] || APPS.hub;
 setLangScope(APP);
+// v155 : thèmes au choix (Réglages). Fresh par défaut pour tous ; le choix est gardé sur cet appareil.
+const THEMES = [['fresh', 'Fresh'], ['solar', 'Solar'], ['pulse', 'Pulse'], ['electric', 'Electric Pop'], ['neon', 'Neon Wave'], ['voltage', 'Voltage']];
+function themeActuel() { try { return localStorage.getItem('kombrio-theme') || 'fresh'; } catch (e) { return 'fresh'; } }
+function appliquerTheme(th) {
+  if (th && th !== 'fresh') document.documentElement.setAttribute('data-theme', th); else document.documentElement.removeAttribute('data-theme');
+}
+appliquerTheme(themeActuel());
 
 let flash = null;
 
@@ -97,6 +104,7 @@ async function render() {
     <footer class="demo">
       <span>Kombrio ${VERSION} · ${VERSION_DATE}${store.DEMO ? ` · ${t('demo.banner')}` : ''}</span>
       ${APP === 'client' ? '' : `<select class="foot-lang no-print" data-lang-set aria-label="${t('common.language')}"></select>`}
+      ${APP === 'admin' ? `<select class="foot-lang no-print" data-theme-set aria-label="${t('common.theme')}"></select>` : ''}
       ${store.DEMO ? `<button class="btn ghost small" id="demo-reset">${t('demo.reset')}</button>` : ''}
     </footer>`;
 
@@ -111,6 +119,11 @@ async function render() {
   root.querySelectorAll('select[data-lang-set]').forEach((sel) => {
     sel.innerHTML = langs.map(([code, label]) => `<option value="${code}" ${code === getLang() ? 'selected' : ''}>${label}</option>`).join('');
     sel.onchange = () => { chooseLang(sel.value); render(); };
+  });
+  root.querySelectorAll('select[data-theme-set]').forEach((sel) => {
+    const cur = themeActuel();
+    sel.innerHTML = THEMES.map(([code, label]) => `<option value="${code}" ${code === cur ? 'selected' : ''}>${label}</option>`).join('');
+    sel.onchange = () => { try { localStorage.setItem('kombrio-theme', sel.value); } catch (e) {} appliquerTheme(sel.value); };
   });
   const reset = document.getElementById('demo-reset');
   if (reset) {

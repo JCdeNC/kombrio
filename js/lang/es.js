@@ -1,6 +1,7 @@
 // Español: páginas para el cliente. Las pantallas de guía, socio y administración usan el portugués.
 export default {
   'common.language': 'Idioma',
+  'common.theme': 'Tema',
   'common.home': 'Inicio',
   'common.guide': 'Guía',
   'common.verified': 'Guía verificado por Kombrio',
