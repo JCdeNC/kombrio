@@ -923,4 +923,14 @@ export default {
   "bill.err.no_photo": "Este guía aún no tiene foto validada: no se puede registrar como presente. Los clientes pueden usar su propio QR.",
   "bill.scan.hint": "Apunte la cámara al QR.",
   "scan.manual": "Escribir el código",
+  // v158 : départ du guide
+  "guide.closed": "Su cuenta Kombrio se cerró el {date}. Su foto fue borrada. Las comisiones ya debidas se siguen pagando en su clave Pix y su extracto sigue disponible aquí.",
+  "guide.closed.releve": "Ver mi extracto",
+  "acc.close.title": "Cerrar mi cuenta",
+  "acc.close.hint": "Su foto se borra y ya no puede registrar clientes. El historial de dinero se guarda 5 años (obligación legal) y las comisiones ya debidas se siguen pagando.",
+  "acc.close.btn": "Cerrar mi cuenta",
+  "acc.close.confirm": "¿Cerrar su cuenta Kombrio? Su foto será borrada y sus QR y su credencial dejarán de funcionar.",
+  "acc.close.confirm2": "Última confirmación: no se puede deshacer. ¿Cerrar ahora?",
+  "acc.close.done": "Cuenta cerrada.",
+  "acc.close.err.payout": "Hay un pago en curso para usted: espere a recibirlo antes de cerrar la cuenta.",
 };

@@ -410,7 +410,7 @@ async function validations({ guides, city, cadChecks, dups = [] }) {
     ${expiring.length ? `<div class="card"><h2>${t('admin.cad.expiring')}</h2><ul class="list">${expiring.map((g) => `<li>
       <div class="spread"><b>${esc(g.name)}</b><span class="badge ${g.cadasturValidUntil && g.cadasturValidUntil >= today ? 'warn' : 'bad'}">${g.cadasturValidUntil ? t('admin.cad.until.short', { date: fmtDay(g.cadasturValidUntil, lang) }) : t('admin.cad.never')}</span></div>
       <div class="hint">${esc(city(g.cityId)?.licenseLabel || '')} ${esc(g.license || '')}</div>${cadBlock(g)}</li>`).join('')}</ul></div>` : ''}
-    ${activeCard(guides.filter((g) => ['validated', 'suspended'].includes(g.status)), 'guide')}`,
+    ${activeCard(guides.filter((g) => ['validated', 'suspended'].includes(g.status)), 'guide')}${closedCard(guides.filter((g) => g.status === 'closed'))}`,
     mount(root, ctx) {
       root.querySelectorAll('[data-dup-ok]').forEach((b) => { b.onclick = async () => {
         const [kind, key] = b.dataset.dupOk.split('|'); const note = (root.querySelector(`[data-dup-note="${b.dataset.dupOk}"]`) || {}).value || '';
@@ -1168,9 +1168,27 @@ function activeCard(list, kind) {
   const sorted = [...list].sort((a, b) => Number(isOn(kind, a)) - Number(isOn(kind, b)) || a.name.localeCompare(b.name));
   return `<div class="card"><h2>${t(kind === 'guide' ? 'admin.act.guides' : 'admin.act.partners')}</h2><p class="hint">${t(`admin.act.hint.${kind}`)}</p>
     <ul class="list">${sorted.map((x) => `<li><div class="spread"><span><b>${esc(x.name)}</b>${x.code ? ` <span class="hint">${esc(x.code)}</span>` : ''}</span>
-      <span class="row" style="gap:6px;align-items:center">${kind === 'guide' ? refToggle(x) : ''}${activeToggle(kind, x)}</span></div>${termsLine(kind, x)}</li>`).join('')}</ul></div>`;
+      <span class="row" style="gap:6px;align-items:center">${kind === 'guide' ? refToggle(x) : ''}${activeToggle(kind, x)}${kind === 'guide' ? `<button type="button" class="btn small ghost" data-close-guide="${esc(x.id)}" data-name="${esc(x.name)}">${t('admin.gclose.btn')}</button>` : ''}</span></div>${termsLine(kind, x)}</li>`).join('')}</ul></div>`;
+}
+// v158 : guides partis (compte fermé) : photo effacée, historique d'argent gardé.
+function closedCard(list) {
+  if (!list.length) return '';
+  return `<details class="card"><summary><b>${t('admin.gclose.list', { n: list.length })}</b></summary><p class="hint">${t('admin.gclose.list.hint')}</p>
+    <ul class="list">${[...list].sort((a, b) => String(b.closedAt || '').localeCompare(String(a.closedAt || ''))).map((g) => `<li><b>${esc(g.name)}</b>${g.code ? ` <span class="hint">${esc(g.code)}</span>` : ''}
+      <div class="hint">${g.closedAt ? esc(fmtMoment(g.closedAt, getLang())) : ''} · ${t(g.closedBy === 'admin' ? 'admin.gclose.by.admin' : 'admin.gclose.by.guide')}${g.closedReason ? ` · ${esc(g.closedReason)}` : ''}</div></li>`).join('')}</ul></details>`;
 }
 function mountActive(root, ctx) {
+  // v158 : fermer le compte d'un guide (motif obligatoire, refusé tant qu'un virement est en cours).
+  root.querySelectorAll('[data-close-guide]').forEach((b) => { b.onclick = async () => {
+    const why = (prompt(tRaw('admin.gclose.why', { name: b.dataset.name })) || '').trim();
+    if (!why) return;
+    if (!confirm(tRaw('admin.gclose.confirm', { name: b.dataset.name }))) return;
+    b.disabled = true;
+    const r = await store.closeGuide(b.dataset.closeGuide, why).catch(() => null);
+    if (r && r.ok) { ctx.refresh(tRaw('admin.gclose.done', { name: b.dataset.name })); return; }
+    b.disabled = false;
+    notify(tRaw(r && r.reason === 'payout' ? 'admin.gclose.err.payout' : 'err.generic'));
+  }; });
   root.querySelectorAll('[data-act-kind]').forEach((b) => {
     b.onclick = async () => {
       const kind = b.dataset.actKind; const on = b.dataset.actOn === '1'; const name = b.dataset.actName;

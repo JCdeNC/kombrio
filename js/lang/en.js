@@ -923,4 +923,14 @@ export default {
   "bill.err.no_photo": "This guide does not have a validated photo yet: they cannot be recorded as present. The customers can use their own QR.",
   "bill.scan.hint": "Point the camera at the QR code.",
   "scan.manual": "Type the code",
+  // v158 : départ du guide
+  "guide.closed": "Your Kombrio account was closed on {date}. Your photo has been deleted. Commissions already due are still paid to your Pix key, and your statement remains available here.",
+  "guide.closed.releve": "See my statement",
+  "acc.close.title": "Close my account",
+  "acc.close.hint": "Your photo is deleted and you can no longer register customers. Your payment history is kept for 5 years (legal obligation) and commissions already due are still paid.",
+  "acc.close.btn": "Close my account",
+  "acc.close.confirm": "Close your Kombrio account? Your photo will be deleted and your QR codes and badge will stop working.",
+  "acc.close.confirm2": "Last confirmation: this cannot be undone. Close now?",
+  "acc.close.done": "Account closed.",
+  "acc.close.err.payout": "A payment to you is in progress: wait until you receive it before closing your account.",
 };

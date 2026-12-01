@@ -899,4 +899,14 @@ export default {
   "bill.err.no_photo": "Dieser Guide hat noch kein bestätigtes Foto: Er kann nicht als anwesend erfasst werden. Die Kunden können ihren eigenen QR-Code verwenden.",
   "bill.scan.hint": "Richten Sie die Kamera auf den QR-Code.",
   "scan.manual": "Code eintippen",
+  // v158 : départ du guide
+  "guide.closed": "Ihr Kombrio-Konto wurde am {date} geschlossen. Ihr Foto wurde gelöscht. Bereits fällige Provisionen werden weiterhin auf Ihren Pix-Schlüssel gezahlt, und Ihr Auszug bleibt hier verfügbar.",
+  "guide.closed.releve": "Meinen Auszug ansehen",
+  "acc.close.title": "Mein Konto schließen",
+  "acc.close.hint": "Ihr Foto wird gelöscht, und Sie können keine Kunden mehr anlegen. Der Zahlungsverlauf wird 5 Jahre aufbewahrt (gesetzliche Pflicht), bereits fällige Provisionen werden weiterhin gezahlt.",
+  "acc.close.btn": "Mein Konto schließen",
+  "acc.close.confirm": "Ihr Kombrio-Konto schließen? Ihr Foto wird gelöscht, und Ihre QR-Codes und Ihr Ausweis funktionieren nicht mehr.",
+  "acc.close.confirm2": "Letzte Bestätigung: Das kann nicht rückgängig gemacht werden. Jetzt schließen?",
+  "acc.close.done": "Konto geschlossen.",
+  "acc.close.err.payout": "Eine Auszahlung an Sie läuft: Warten Sie, bis Sie sie erhalten haben, bevor Sie das Konto schließen.",
 };

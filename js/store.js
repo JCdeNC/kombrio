@@ -31,6 +31,7 @@ const toCity = (r) => r && ({
 });
 const toGuide = (r) => r && ({
   id: r.id, cityId: r.city_id, name: r.name, phone: r.phone, license: r.license, photo: r.photo,
+  closedAt: r.closed_at || null, closedBy: r.closed_by || null, closedReason: r.closed_reason || '',   // v158 : départ du guide
   status: r.status, email: r.email, cpf: r.cpf, cnpj: r.cnpj || '', taxKind: r.tax_kind === 'cnpj' ? 'cnpj' : 'cpf', fiscalStatus: r.fiscal_status || (r.tax_kind === 'cnpj' ? 'mei' : 'cpf'), pixKey: r.pix_key, pixHolder: r.pix_holder || '', createdAt: r.created_at, weeklyPayout: !!r.weekly_payout, code: r.code || '',
   referralEnabled: !!r.referral_enabled, actorKind: r.actor_kind || 'guide', // v99 : guide, tc (Tour Company), agency
   // v103 : compte actif dès l'e-mail confirmé ; verifiedAt = validé par Kombrio (null = virements en attente ; undefined = script 067 pas lancé).
@@ -968,6 +969,10 @@ export async function sendPayoutInter(payoutId) {
   const { data, error } = await sb.functions.invoke('inter', { body: { action: 'payout_send', payout: payoutId } });
   if (error) throw new Error('inter');
   return data;
+}
+// v158 : départ d'un guide. guideId vide = le guide connecté part lui-même ; sinon l'admin (motif obligatoire).
+export async function closeGuide(guideId = null, reason = null) {
+  return check(await sb.rpc('guide_close', { p_guide: guideId, p_reason: reason }));
 }
 // v156 : annuler un virement en cours qui n'est jamais parti chez Inter (passages remis « reçus », trace dans le journal).
 export async function cancelPayout(payoutId, reason, interChecked = false) {
