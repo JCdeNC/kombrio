@@ -7,7 +7,7 @@ import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, notify, todayIn } from '../util.js';
 import * as store from '../store.js';
 
-const XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 const MAX_ROWS = 2000;
 // Champs Kombrio, dans l'ordre d'affichage ; « need » = obligatoire. Mots-clés pour deviner la colonne (sans accents, minuscules).
 const FIELDS = [

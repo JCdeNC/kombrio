@@ -915,4 +915,12 @@ export default {
   "kc.receipt": "Receipt",
   "kc.receipt.see": "See the receipt",
   "kc.receipt.none": "Receipt not attached yet.",
+  // v156 : page de vérification du crachá (caisse)
+  "ph.ask": "Is the person in front of you the guide in the photo?",
+  "ph.ask.no": "It is not the person in the photo",
+  "ph.no.done": "Nothing was recorded. Kombrio has been notified.",
+  "vf.present.yes": "Yes, it is the person in the photo: record the presence",
+  "bill.err.no_photo": "This guide does not have a validated photo yet: they cannot be recorded as present. The customers can use their own QR.",
+  "bill.scan.hint": "Point the camera at the QR code.",
+  "scan.manual": "Type the code",
 };

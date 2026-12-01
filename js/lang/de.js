@@ -891,4 +891,12 @@ export default {
   "kc.receipt": "Beleg",
   "kc.receipt.see": "Beleg ansehen",
   "kc.receipt.none": "Beleg noch nicht angehängt.",
+  // v156 : page de vérification du crachá (caisse)
+  "ph.ask": "Ist die Person vor Ihnen der Guide auf dem Foto?",
+  "ph.ask.no": "Das ist nicht die Person auf dem Foto",
+  "ph.no.done": "Es wurde nichts erfasst. Kombrio wurde benachrichtigt.",
+  "vf.present.yes": "Ja, das ist die Person auf dem Foto: Anwesenheit erfassen",
+  "bill.err.no_photo": "Dieser Guide hat noch kein bestätigtes Foto: Er kann nicht als anwesend erfasst werden. Die Kunden können ihren eigenen QR-Code verwenden.",
+  "bill.scan.hint": "Richten Sie die Kamera auf den QR-Code.",
+  "scan.manual": "Code eintippen",
 };

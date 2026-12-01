@@ -161,6 +161,10 @@ function build(kind: string, p: Record<string, unknown>): { subject: string; htm
 }
 
 Deno.serve(async (req) => {
+  // v156 (audit 01/12) : si la fonction plante après avoir réservé l'e-mail mais AVANT de l'avoir confié à Brevo,
+  // l'e-mail repasse en « échec » (relancé par mail_retry) au lieu de rester « envoyé » sans être parti.
+  let claimed: { id: string; attempts: number } | null = null;
+  let handedToBrevo = false;
   try {
     const brevo = Deno.env.get('BREVO_API_KEY');
     if (!brevo) return json({ error: 'not_configured' }, 503);
@@ -173,6 +177,7 @@ Deno.serve(async (req) => {
     });
     const m = (await claim.json())?.[0];
     if (!m) return json({ ok: true, skipped: true });
+    claimed = { id, attempts: m.attempts || 0 };
     const mail = build(m.kind, m.payload || {});
     const fail = async (err: string) => {
       await admin(`/rest/v1/mail_outbox?id=eq.${id}`, { method: 'PATCH',
@@ -180,18 +185,24 @@ Deno.serve(async (req) => {
     };
     if (!mail) { await fail(`kind ${m.kind}`); return json({ error: 'kind' }, 400); }
 
+    handedToBrevo = true;
     const r = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: { 'api-key': brevo, 'Content-Type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ sender: { name: 'Kombrio', email: 'nao-responda@kombrio.com.br' },
         to: [{ email: m.to_email }], subject: mail.subject, htmlContent: mail.html }),
     });
-    if (!r.ok) { await fail(`brevo ${r.status} ${(await r.text()).slice(0, 200)}`); return json({ error: 'brevo', status: r.status }, 502); }
+    if (!r.ok) { handedToBrevo = false; await fail(`brevo ${r.status} ${(await r.text()).slice(0, 200)}`); return json({ error: 'brevo', status: r.status }, 502); }
     const sent = await r.json().catch(() => ({}));
     await admin(`/rest/v1/mail_outbox?id=eq.${id}`, { method: 'PATCH',
       body: JSON.stringify({ attempts: (m.attempts || 0) + 1, provider_id: sent?.messageId ?? null }) });
     return json({ ok: true });
   } catch (e) {
-    return json({ error: 'crash', detail: String((e as Error)?.message ?? e).slice(0, 200) }, 500);
+    const detail = String((e as Error)?.message ?? e).slice(0, 200);
+    if (claimed && !handedToBrevo) {
+      await admin(`/rest/v1/mail_outbox?id=eq.${claimed.id}`, { method: 'PATCH',
+        body: JSON.stringify({ status: 'failed', sent_at: null, attempts: claimed.attempts + 1, last_error: `crash ${detail}`.slice(0, 300) }) }).catch(() => null);
+    }
+    return json({ error: 'crash', detail }, 500);
   }
 });

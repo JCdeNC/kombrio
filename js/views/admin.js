@@ -179,8 +179,8 @@ async function alertas({ alerts }) {
       <div class="hint">${a.internal ? '' : `<span class="badge ${a.urgent ? 'bad' : 'ok'}">${t(a.urgent ? 'admin.al.urgent' : 'admin.al.wait')}</span> `}<span class="badge">${t(kind === 'guide' ? 'admin.al.guide' : 'admin.al.partner')}</span>
         ${esc(kind === 'guide' ? a.guideName : a.partnerName)} · ${fmtMoment(a.createdAt, lang, 'America/Sao_Paulo')}${a.visitNum ? ` · ${esc(store.fmtCode(a.visitCode) || store.txNum(a.visitNum))}` : ''}</div>
       <p style="margin:6px 0">${a.message ? esc(a.message) : `<span class="hint">${t('admin.al.empty')}</span>`}</p>
-      ${a.internal ? `<form class="al-form" data-id="${esc(a.id)}"><p class="hint" style="margin:0 0 6px"><span class="badge">${t('admin.al.internal')}</span> ${t('admin.al.internal.hint')}</p>
-        <div class="row" style="gap:6px"><a class="btn small" href="#/partners">${t('admin.al.internal.go')}</a>
+      ${a.internal ? `<form class="al-form" data-id="${esc(a.id)}"><p class="hint" style="margin:0 0 6px"><span class="badge">${t('admin.al.internal')}</span> ${t(kind === 'guide' ? 'admin.al.internal.hint.g' : 'admin.al.internal.hint')}</p>
+        <div class="row" style="gap:6px"><a class="btn small" href="${kind === 'guide' ? '#/payouts' : '#/partners'}">${t(kind === 'guide' ? 'admin.al.internal.go.g' : 'admin.al.internal.go')}</a>
           ${a.status !== 'resolved' ? `<button class="btn small ghost" data-st="resolved">${t('admin.al.close')}</button>` : ''}</div></form></li>` : `
       <form class="al-form" data-id="${esc(a.id)}">
         <div class="field" style="margin:0 0 6px"><label>${t('admin.al.answer')} <span class="hint">· ${esc(langName(replyLang(a)))}</span></label><textarea name="answer" rows="2" maxlength="1000" style="width:100%">${esc(a.answer)}</textarea></div>
@@ -759,7 +759,8 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
           <div class="row" style="align-items:flex-end;margin-top:6px">
           <div class="field" style="margin:0;flex:1"><label>${t('admin.out.ref')}</label><input name="ref" placeholder="E2E… / n° de virement"></div>
           <button class="btn small">${t('admin.out.confirm2')}</button></div>
-        </form>`}</li>`).join('')}</ul></div>` : ''}
+        </form>`}
+        ${!p.interCodigo ? `<div style="margin-top:8px"><button type="button" class="btn small ghost" data-cancel-payout="${esc(p.id)}" data-num="${p.num}">${t('admin.out.cancel')}</button></div>` : ''}</li>`).join('')}</ul></div>` : ''}
     <div class="card">
       <h2>${t('admin.out.history')}</h2>
       ${paid.length ? `<div class="table-wrap"><table>
@@ -843,6 +844,21 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         const r = await store.sendPayoutInter(b.dataset.interSend).catch(() => null);
         ctx.refresh(interMsg(r));
       }, tRaw('err.generic')));
+      // v156 : annuler un virement en cours (jamais parti chez Inter) : motif obligatoire, passages remis « reçus ».
+      root.querySelectorAll('[data-cancel-payout]').forEach((b) => { b.onclick = async () => {
+        const why = (prompt(tRaw('admin.out.cancel.why', { num: b.dataset.num })) || '').trim();
+        if (!why) return;
+        b.disabled = true;
+        let r = await store.cancelPayout(b.dataset.cancelPayout, why).catch(() => null);
+        // Envoi Inter pas clairement terminé : seulement si l'admin a vérifié dans le relevé Inter que rien n'est parti.
+        if (r && r.reason === 'inter_unclear' && confirm(tRaw('admin.out.cancel.inter_q', { num: b.dataset.num, st: r.inter_status || '' }))) {
+          r = await store.cancelPayout(b.dataset.cancelPayout, why, true).catch(() => null);
+        }
+        if (r && r.ok) { ctx.refresh(tRaw('admin.out.cancel.done', { num: b.dataset.num, n: r.visits ?? 0 })); return; }
+        b.disabled = false;
+        const why2 = r && ['inter_sent', 'inter_unclear', 'nf', 'status', 'reason'].includes(r.reason) ? r.reason : 'other';
+        notify(tRaw(`admin.out.cancel.err.${why2}`));
+      }; });
       root.querySelectorAll('[data-inter-check]').forEach((b) => { b.onclick = async () => {
         b.disabled = true;
         const r = await store.checkPayoutInter(b.dataset.interCheck).catch(() => null);

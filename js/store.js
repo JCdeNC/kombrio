@@ -961,6 +961,10 @@ export async function sendPayoutInter(payoutId) {
   if (error) throw new Error('inter');
   return data;
 }
+// v156 : annuler un virement en cours qui n'est jamais parti chez Inter (passages remis « reçus », trace dans le journal).
+export async function cancelPayout(payoutId, reason, interChecked = false) {
+  return check(await sb.rpc('cancel_payout', { p_payout: payoutId, p_reason: reason, p_inter_checked: !!interChecked }));
+}
 export async function checkPayoutInter(payoutId) {
   const { data, error } = await sb.functions.invoke('inter', { body: { action: 'payout_check', payout: payoutId } });
   if (error) throw new Error('inter');
@@ -1019,7 +1023,8 @@ export async function partnerCreateAlert(token, topic, message, visitId = null, 
 }
 // Tant que le script 017 n'est pas lancé, ces lectures renvoient une liste vide (l'app reste utilisable).
 export async function listMyAlerts() {
-  const { data, error } = await sb.from('alerts').select('*').order('created_at', { ascending: false }).limit(20);
+  // v156 : les alertes automatiques internes (ex. titulaire Pix différent) ne sont pas montrées au guide.
+  const { data, error } = await sb.from('alerts').select('*').eq('internal', false).order('created_at', { ascending: false }).limit(20);
   return error ? [] : data.map(toAlert);
 }
 export async function partnerAlerts(token) {

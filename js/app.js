@@ -25,7 +25,7 @@ const ICON = new URL('../icon.svg', import.meta.url).href;
 const APPS = {
   hub: { routes: { '': homeView }, lang: 'pt' },
   client: { routes: { '': clientHome, c: clientView, l: catalogView, privacidade: privacyView }, lang: 'client' },
-  partner: { routes: { '': partnerHome, s: scanView, p: partnerView, r: reportView, ativar: activateView, termos: termsView, parceria: signupView, equipe: staffEnrollView, gg: groupQrView, grupo: companyInviteRoute, instalar: installView, tuto: tutoView, simulador: simulatorRoute, calculadora: calculatorRoute, contador: accountantSignupView, a: accountantSpaceView }, lang: 'pt' },
+  partner: { routes: { '': partnerHome, s: scanView, p: partnerView, r: reportView, ativar: activateView, termos: termsView, parceria: signupView, equipe: staffEnrollView, gg: groupQrView, grupo: companyInviteRoute, instalar: installView, tuto: tutoView, simulador: simulatorRoute, calculadora: calculatorRoute, contador: accountantSignupView, a: accountantSpaceView }, lang: 'pt', langs: ['pt', 'fr'] },   // v156 : en/es pas traduits pour l'établissement (audit 01/12)
   guide: { routes: { '': guideView }, lang: 'pt', all: true },
   admin: { routes: { '': adminView }, lang: 'fr', langs: ['fr', 'pt'], all: true },
   verify: { routes: { '': verifyView }, lang: 'pt', all: true },
