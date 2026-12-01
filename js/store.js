@@ -53,8 +53,8 @@ const toPartner = (r) => r && ({
   // v67 : photo de la note obligatoire pour l'équipe (réglage du gérant) ; frais du mode 2 (réglés par Kombrio).
   // v84 : qui déclare l'INSS des guides (Kombrio par procuration, ou le comptable du partenaire).
   inssFiling: r.inss_filing || 'kombrio', inssProcuracaoAt: r.inss_procuracao_at || '', inssProcuracaoNote: r.inss_procuracao_note || '',
-  staffPhotoRequired: r.staff_photo_required !== false, mode2FeeRate: r.mode2_fee_rate == null ? 0.03 : Number(r.mode2_fee_rate),
-  mode2FeeCapCents: r.mode2_fee_cap_cents == null ? 9900 : Number(r.mode2_fee_cap_cents),
+  staffPhotoRequired: r.staff_photo_required !== false, mode2FeeRate: r.mode2_fee_rate == null ? null : Number(r.mode2_fee_rate),   // v157 : null = valeur générale
+  mode2FeeCapCents: r.mode2_fee_cap_cents == null ? null : Number(r.mode2_fee_cap_cents),
   j1Enabled: !!r.j1_enabled,   // v77 : le partenaire propose le virement J+1 du guide présent
   // v68 : modèle de commission — « percent » (% de l'addition) ou « per_person » (forfait par client).
   commissionModel: r.commission_model === 'per_person' ? 'per_person' : 'percent', perPersonCents: num(r.per_person_cents) || 0,
@@ -501,7 +501,7 @@ export async function partnerSpace(token) {
   if (!d) return null;
   const codes = await sb.rpc('partner_visit_codes', { p_token: token }).then((x) => x.data || {}, () => ({}));
   return { role: d.role, staff: d.staff || null, partner: toPartner(d.partner), city: toCity(d.city), visits: nestLines((d.visits || []).map((v) => toVisit({ ...v, code: codes[v.id] }))), payments: (d.payments || []).map(toPayment),
-    adjustments: (d.adjustments || []).map(toAdjustment) };
+    adjustments: (d.adjustments || []).map(toAdjustment), mode2Terms: toMode2Terms(d.mode2_terms) };
 }
 // Relevé du comptable (lecture seule), à partir de son lien. null si le lien n'est pas reconnu.
 export async function partnerReport(reportToken) {
@@ -758,7 +758,15 @@ export async function setPartnerCommission(partnerId, { model, rate, perPersonCe
   const row = model === 'per_person' ? { commission_model: 'per_person', per_person_cents: perPersonCents } : { commission_model: 'percent', commission_rate: rate };
   check(await sb.from('partners').update(row).eq('id', partnerId));
 }
-// Admin : frais du mode 2 d'un partenaire (taux et plafond mensuel), journalisés par le trigger d'audit.
+// v157 : conditions du mode « guide présent » qui s'appliquent à un établissement (valeur propre ou valeur générale).
+export const toMode2Terms = (m) => (m ? { rate: Number(m.rate), capCents: Number(m.cap_cents), rateOwn: !!m.rate_own, capOwn: !!m.cap_own } : null);
+// v157 : valeur générale des frais du mode 2 (Admin › Partenaires).
+export async function getMode2Defaults() {
+  try { const r = check(await sb.from('admin_settings').select('mode2_fee_rate, mode2_fee_cap_cents').eq('id', 1).maybeSingle());
+    return r && r.mode2_fee_rate != null ? { rate: Number(r.mode2_fee_rate), capCents: Number(r.mode2_fee_cap_cents) } : null; } catch { return null; }
+}
+export async function setMode2Defaults(rate, capCents) { return check(await sb.rpc('admin_set_mode2_defaults', { p_rate: rate, p_cap_cents: capCents })); }
+// Admin : frais du mode 2 d'un partenaire (taux et plafond mensuel), journalisés par le trigger d'audit. v157 : null = valeur générale.
 export async function setPartnerFees(partnerId, rate, capCents) {
   check(await sb.from('partners').update({ mode2_fee_rate: rate, mode2_fee_cap_cents: capCents }).eq('id', partnerId));
 }

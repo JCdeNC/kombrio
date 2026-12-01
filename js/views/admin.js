@@ -1198,6 +1198,7 @@ async function partners({ partnerList, cityList, city }) {
   // v95 : groupes d'établissements (Pix unique ou par loja).
   const groups = await store.listGroups();
   const actorShare = await store.getActorShare();   // v101
+  const m2 = await store.getMode2Defaults();   // v157 : valeur générale des frais du mode « guide présent »
   const groupName = (id) => (groups.find((g) => g.id === id) || {}).name || '';
   const groupsCard = `<div class="card" id="groups"><h2>${t('admin.grp.title')}</h2><p class="hint">${t('admin.grp.hint')}</p>
     ${groups.length ? `<ul class="list">${groups.map((g) => `<li><div class="spread"><b>${esc(g.name)}</b>
@@ -1216,8 +1217,17 @@ async function partners({ partnerList, cityList, city }) {
       <div style="flex:1 1 220px"><h2 style="margin:0 0 4px">${t('admin.ashare.title')}</h2><p class="hint" style="margin:0">${t('admin.ashare.hint')}</p></div>
       <div class="field" style="margin:0"><label>%</label><input name="share" inputmode="decimal" style="width:90px" value="${String(Math.round(actorShare * 10000) / 100).replace('.', ',')}"></div>
       <button class="btn small">${t('common.save')}</button></form>`;
+  const pct = (r) => String(Math.round(r * 10000) / 100).replace('.', ',');
+  const m2Card = !m2 ? '' : `<form class="card row" id="m2-defaults" style="align-items:flex-end;gap:8px">
+      <div style="flex:1 1 220px"><h2 style="margin:0 0 4px">${t('admin.m2.title')}</h2><p class="hint" style="margin:0">${t('admin.m2.hint')}</p></div>
+      <div class="field" style="margin:0"><label>${t('admin.part.fees.rate')}</label><input name="rate" inputmode="decimal" style="width:90px" value="${pct(m2.rate)}"></div>
+      <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" style="width:120px" value="${(m2.capCents / 100).toFixed(2).replace('.', ',')}"></div>
+      <button class="btn small">${t('common.save')}</button></form>`;
+  const feeRate = (p) => (p.mode2FeeRate != null ? p.mode2FeeRate : m2 ? m2.rate : 0.03);
+  const feeCap = (p) => (p.mode2FeeCapCents != null ? p.mode2FeeCapCents : m2 ? m2.capCents : 9900);
+  const feeOwn = (p) => p.mode2FeeRate != null || p.mode2FeeCapCents != null;
   return {
-    html: `${groupsCard}${shareCard}<div class="card">
+    html: `${groupsCard}${shareCard}${m2Card}<div class="card">
       <h2>${t('admin.part.title')}</h2>
       <button type="button" class="btn ghost small" id="suspend-late">${t('admin.part.late')}</button>
       <ul class="list">${[...partnerList].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')).map((p) => `<li>
@@ -1268,12 +1278,12 @@ async function partners({ partnerList, cityList, city }) {
             <button class="btn small secondary">${t('common.save')}</button></form>
           <p class="hint" style="margin:6px 0 0">${t('admin.part.model.hint')}</p>
         </details>
-        <details style="margin-top:8px"><summary>${t('admin.part.fees', { rate: (p.mode2FeeRate * 100).toLocaleString('pt-BR'), cap: cents(p.mode2FeeCapCents, 'BRL', getLang()) })}</summary>
+        <details style="margin-top:8px"><summary>${t('admin.part.fees', { rate: (feeRate(p) * 100).toLocaleString('pt-BR'), cap: cents(feeCap(p), 'BRL', getLang()) })} · ${t(feeOwn(p) ? 'admin.part.fees.own' : 'admin.part.fees.general')}</summary>
           <form class="pfees row" data-id="${esc(p.id)}" style="gap:8px;margin-top:8px;align-items:flex-end">
-            <div class="field" style="margin:0"><label>${t('admin.part.fees.rate')}</label><input name="rate" inputmode="decimal" value="${esc(String(p.mode2FeeRate * 100).replace('.', ','))}" style="max-width:90px"></div>
-            <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" value="${esc((p.mode2FeeCapCents / 100).toFixed(2).replace('.', ','))}" style="max-width:120px"></div>
+            <div class="field" style="margin:0"><label>${t('admin.part.fees.rate')}</label><input name="rate" inputmode="decimal" value="${p.mode2FeeRate != null ? esc(pct(p.mode2FeeRate)) : ''}" placeholder="${m2 ? esc(pct(m2.rate)) : ''}" style="max-width:90px"></div>
+            <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" value="${p.mode2FeeCapCents != null ? esc((p.mode2FeeCapCents / 100).toFixed(2).replace('.', ',')) : ''}" placeholder="${m2 ? esc((m2.capCents / 100).toFixed(2).replace('.', ',')) : ''}" style="max-width:120px"></div>
             <button class="btn small secondary">${t('common.save')}</button></form>
-          <p class="hint" style="margin:6px 0 0">${t('admin.part.fees.hint')}</p>
+          <p class="hint" style="margin:6px 0 0">${t('admin.part.fees.hint')} ${t('admin.part.fees.empty')}</p>
         </details>
         <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" class="pj1" data-id="${esc(p.id)}" style="width:auto"${p.j1Enabled ? ' checked' : ''}> ${t('admin.part.j1')}</label>
         <details style="margin-top:8px"><summary>${t('admin.part.qr')}</summary>
@@ -1300,6 +1310,13 @@ async function partners({ partnerList, cityList, city }) {
     mount(root, ctx) {
       mountActive(root, ctx);
       mountPlus(root, ctx);
+      const md = root.querySelector('#m2-defaults');   // v157
+      if (md) md.onsubmit = async (e) => { e.preventDefault();
+        const rate = Number(String(md.rate.value).trim().replace(',', '.')) / 100;
+        const cap = parseCents(md.cap.value);
+        if (!(rate >= 0 && rate <= 0.5) || cap == null || cap < 0) { notify(tRaw('admin.part.fees.err')); return; }
+        const ok = await store.setMode2Defaults(Math.round(rate * 10000) / 10000, cap).catch(() => false);
+        if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic')); };
       const as = root.querySelector('#actor-share');
       if (as) as.onsubmit = async (e) => { e.preventDefault();
         const v = Number(String(as.share.value).trim().replace(',', '.'));
@@ -1330,9 +1347,11 @@ async function partners({ partnerList, cityList, city }) {
       // v67 : frais du mode 2 (guide présent) réglés par Kombrio pour chaque partenaire.
       root.querySelectorAll('.pfees').forEach((form) => { form.onsubmit = async (e) => {
         e.preventDefault();
-        const rate = Number(String(form.rate.value).replace(',', '.')) / 100;
-        const cap = parseCents(form.cap.value);
-        if (!(rate >= 0 && rate <= 0.5) || cap == null || cap < 0) { notify(tRaw('admin.part.fees.err')); return; }
+        // v157 : case vide = valeur générale.
+        const rv = String(form.rate.value).trim(), cv = String(form.cap.value).trim();
+        const rate = rv === '' ? null : Number(rv.replace(',', '.')) / 100;
+        const cap = cv === '' ? null : parseCents(cv);
+        if ((rate !== null && !(rate >= 0 && rate <= 0.5)) || (cv !== '' && (cap == null || cap < 0))) { notify(tRaw('admin.part.fees.err')); return; }
         try { await store.setPartnerFees(form.dataset.id, rate, cap); ctx.refresh(tRaw('common.saved')); } catch { notify(tRaw('err.generic')); }
       }; });
       root.querySelectorAll('.pj1').forEach((cb) => { cb.onchange = async () => {

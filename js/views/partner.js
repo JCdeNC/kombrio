@@ -1199,7 +1199,11 @@ export function spaceView(space, tab = 'painel') {
       if (csub === 'tc') return setRoles;
       if (csub === 'bonus') return setExtras;
       if (csub === 'dias') return blackoutCard(space);
-      return `${currentRulesHtml(space, c)}${comissaoList}`;
+      // v157 : conditions du mode « guide présent » qui s'appliquent à cet établissement.
+      const m2 = space.mode2Terms;
+      const m2Html = m2 ? `<div class="card"><h2 style="margin:0 0 6px">${t('m2.terms.title')}</h2><p style="margin:0">${t('m2.terms.text', { rate: (Math.round(m2.rate * 10000) / 100).toLocaleString(lang === 'fr' ? 'fr-FR' : 'pt-BR'), cap: c(m2.capCents) })}</p>
+        <p class="hint" style="margin:6px 0 0">${t(m2.rateOwn || m2.capOwn ? 'm2.terms.own' : 'm2.terms.general')}</p></div>` : '';
+      return `${currentRulesHtml(space, c)}${m2Html}${comissaoList}`;
     })(),
   }[tab];
   // Titre et retour des sous-pages : « ‹ Ajustes » (ou « ‹ Comissão ») et leur propre grand titre.
