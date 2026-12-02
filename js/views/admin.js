@@ -1240,7 +1240,6 @@ async function partners({ partnerList, cityList, city }) {
   const m2Card = !m2 ? '' : `<form class="card row" id="m2-defaults" style="align-items:flex-end;gap:8px">
       <div style="flex:1 1 220px"><h2 style="margin:0 0 4px">${t('admin.m2.title')}</h2><p class="hint" style="margin:0">${t('admin.m2.hint')}</p></div>
       <div class="field" style="margin:0"><label>${t('admin.part.fees.rate')}</label><input name="rate" inputmode="decimal" style="width:90px" value="${pct(m2.rate)}"></div>
-      <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" style="width:120px" value="${(m2.capCents / 100).toFixed(2).replace('.', ',')}"></div>
       <button class="btn small">${t('common.save')}</button></form>`;
   const trialCard = !trial ? '' : `<form class="card row" id="trial-set" style="align-items:flex-end;gap:8px">
       <div style="flex:1 1 220px"><h2 style="margin:0 0 4px">${t('admin.trial.title')}</h2><p class="hint" style="margin:0">${t('admin.trial.hint', { n: partnerList.filter((p) => p.trialStart).length, max: trial.max })}</p></div>
@@ -1250,7 +1249,6 @@ async function partners({ partnerList, cityList, city }) {
       <div class="field" style="margin:0"><label>${t('admin.trial.max')}</label><input name="max" type="number" min="0" max="100000" style="width:90px" value="${trial.max}"></div>
       <button class="btn small">${t('common.save')}</button></form>`;
   const feeRate = () => (m2 ? m2.rate : 0.05);
-  const feeCap = (p) => (p.mode2FeeCapCents != null ? p.mode2FeeCapCents : m2 ? m2.capCents : 9900);
   const feeOwn = (p) => p.mode2FeeCapCents != null;
   return {
     html: `${groupsCard}${shareCard}${m2Card}${trialCard}<div class="card">
@@ -1304,9 +1302,9 @@ async function partners({ partnerList, cityList, city }) {
             <button class="btn small secondary">${t('common.save')}</button></form>
           <p class="hint" style="margin:6px 0 0">${t('admin.part.model.hint')}</p>
         </details>
-        <details style="margin-top:8px"><summary>${t('admin.part.fees', { rate: (feeRate() * 100).toLocaleString('pt-BR'), cap: cents(feeCap(p), 'BRL', getLang()) })} · ${t(feeOwn(p) ? 'admin.part.fees.own' : 'admin.part.fees.general')}</summary>
+        <details style="margin-top:8px"><summary>${t('admin.part.fees', { rate: (feeRate() * 100).toLocaleString('pt-BR') })} · ${feeOwn(p) ? t('admin.part.fees.own', { cap: cents(p.mode2FeeCapCents, 'BRL', getLang()) }) : t('admin.part.fees.general')}</summary>
           <form class="pfees row" data-id="${esc(p.id)}" style="gap:8px;margin-top:8px;align-items:flex-end">
-            <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" value="${p.mode2FeeCapCents != null ? esc((p.mode2FeeCapCents / 100).toFixed(2).replace('.', ',')) : ''}" placeholder="${m2 ? esc((m2.capCents / 100).toFixed(2).replace('.', ',')) : ''}" style="max-width:120px"></div>
+            <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" value="${p.mode2FeeCapCents != null ? esc((p.mode2FeeCapCents / 100).toFixed(2).replace('.', ',')) : ''}" style="max-width:120px"></div>
             <button class="btn small secondary">${t('common.save')}</button></form>
           <p class="hint" style="margin:6px 0 0">${t('admin.part.fees.hint')} ${t('admin.part.fees.empty')}</p>
           ${trial ? `<button type="button" class="btn small ghost" style="margin-top:8px" data-trial-id="${esc(p.id)}" data-trial-until="${esc(p.trialUntil)}">${p.trialUntil ? t('admin.trial.until', { date: fmtDay(p.trialUntil, getLang()) }) : t('admin.trial.none')}</button>` : ''}
@@ -1339,9 +1337,8 @@ async function partners({ partnerList, cityList, city }) {
       const md = root.querySelector('#m2-defaults');   // v157
       if (md) md.onsubmit = async (e) => { e.preventDefault();
         const rate = Number(String(md.rate.value).trim().replace(',', '.')) / 100;
-        const cap = parseCents(md.cap.value);
-        if (!(rate >= 0 && rate <= 0.5) || cap == null || cap < 0) { notify(tRaw('admin.part.fees.err')); return; }
-        const ok = await store.setMode2Defaults(Math.round(rate * 10000) / 10000, cap).catch(() => false);
+        if (!(rate >= 0 && rate <= 0.5)) { notify(tRaw('admin.part.fees.err')); return; }
+        const ok = await store.setMode2Defaults(Math.round(rate * 10000) / 10000).catch(() => false);
         if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic')); };
       const tf = root.querySelector('#trial-set');   // v160
       if (tf) tf.onsubmit = async (e) => { e.preventDefault();

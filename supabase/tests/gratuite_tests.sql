@@ -1,4 +1,4 @@
--- Kombrio · tests de la v160-v161 (094, 095) : 30 jours sans frais. Transaction annulée à la fin.
+-- Kombrio · tests de la v160-v161 (094 à 096) : 30 jours sans frais. Transaction annulée à la fin.
 do $$
 declare
   admin_id uuid := (select id from profiles where role = 'admin' limit 1);
@@ -57,8 +57,15 @@ begin
   if ok and (select fee = 0 from mode2_fee(q1, gen_random_uuid(), 10000, now())) then pass := pass + 1; else fail := fail + 1; out := out || ' [6 fin]'; end if;
   -- 7. Rappel : une seule fois par date de fin.
   n := trial_reminder(); ok := n >= 1; n := trial_reminder();
-  if ok and n = 0 and (select payload->>'body' like '%5 % da comissão%R$ 99,00%' from mail_outbox where payload->>'trial_partner' = q1::text)
+  if ok and n = 0 and (select payload->>'body' like '%5 % da comissão. Cliente sozinho%' from mail_outbox where payload->>'trial_partner' = q1::text)
     then pass := pass + 1; else fail := fail + 1; out := out || ' [7 ' || n || ' ' || coalesce((select payload->>'body' from mail_outbox where payload->>'trial_partner' = q1::text limit 1), '-') || ']'; end if;
+  -- 7 bis. v163 : 5 % sans plafond ; un plafond particulier s'applique encore.
+  update partners set trial_until = today - 2 where id = q1;
+  ok := (select fee = 50000 from mode2_fee(q1, gen_random_uuid(), 1000000, now())) and partner_mode2_terms(q1)->>'cap_cents' is null;
+  update partners set mode2_fee_cap_cents = 30000 where id = q1;
+  ok := ok and (select fee <= 30000 and fee > 0 from mode2_fee(q1, gen_random_uuid(), 1000000, now())) and (partner_mode2_terms(q1)->>'cap_cents')::int = 30000;
+  ok := ok and admin_set_mode2_defaults(0.05, null) and (select fee <= 30000 from mode2_fee(q1, gen_random_uuid(), 1000000, now()));
+  if ok then pass := pass + 1; else fail := fail + 1; out := out || ' [7b plafond]'; end if;
   -- 8. Plus de place, ou délai dépassé : pas d'offre. Réglage réservé à l'admin.
   update partners set tax_id = '99999999000191' where id = q2;
   ok := trial_eligible((select p from partners p where id = q2), today);

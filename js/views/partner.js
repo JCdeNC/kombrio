@@ -1205,7 +1205,7 @@ export function spaceView(space, tab = 'painel') {
       const m2Html = m2 ? `<div class="card"><h2 style="margin:0 0 8px">${t('m2.terms.title')}</h2>
         ${trialHtml(m2.trial, lang)}
         <div class="spread" style="gap:12px"><span>${t('m2.terms.present')}</span><b style="white-space:nowrap">${t('m2.terms.rate', { rate: pctTxt(m2.rate, lang) })}</b></div>
-        <p class="hint" style="margin:4px 0 10px">${t('m2.terms.text', { cap: c(m2.capCents) })}${m2.capOwn ? ` ${t('m2.terms.own')}` : ''}</p>
+        <p class="hint" style="margin:4px 0 10px">${t('m2.terms.text')}${m2.capOwn && m2.capCents != null ? ` ${t('m2.terms.own', { cap: c(m2.capCents) })}` : ''}</p>
         <div class="spread" style="gap:12px"><span>${t('m2.terms.qr')}</span><b style="white-space:nowrap">${t('m2.terms.qr.none')}</b></div>
         <p class="hint" style="margin:4px 0 0">${t('m2.terms.qr.hint')}</p></div>` : '';
       return `${currentRulesHtml(space, c)}${m2Html}${comissaoList}`;

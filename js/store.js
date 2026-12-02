@@ -761,12 +761,12 @@ export async function setPartnerCommission(partnerId, { model, rate, perPersonCe
   check(await sb.from('partners').update(row).eq('id', partnerId));
 }
 // v157 : conditions du mode « guide présent » qui s'appliquent à un établissement (valeur propre ou valeur générale).
-export const toMode2Terms = (m) => (m ? { rate: Number(m.rate), capCents: Number(m.cap_cents), rateOwn: !!m.rate_own, capOwn: !!m.cap_own,
+export const toMode2Terms = (m) => (m ? { rate: Number(m.rate), capCents: m.cap_cents == null ? null : Number(m.cap_cents), rateOwn: !!m.rate_own, capOwn: !!m.cap_own,
   trial: m.trial ? { state: m.trial.state, until: m.trial.until || '', left: Number(m.trial.left) || 0, days: Number(m.trial.days) || 0, activateBy: m.trial.activate_by || '' } : null } : null);   // v160 : gratuité
 // v157 : valeur générale des frais du mode 2 (Admin › Partenaires).
 export async function getMode2Defaults() {
-  try { const r = check(await sb.from('admin_settings').select('mode2_fee_rate, mode2_fee_cap_cents').eq('id', 1).maybeSingle());
-    return r && r.mode2_fee_rate != null ? { rate: Number(r.mode2_fee_rate), capCents: Number(r.mode2_fee_cap_cents) } : null; } catch { return null; }
+  try { const r = check(await sb.from('admin_settings').select('mode2_fee_rate').eq('id', 1).maybeSingle());
+    return r && r.mode2_fee_rate != null ? { rate: Number(r.mode2_fee_rate) } : null; } catch { return null; }
 }
 // v160 : gratuité des frais (réglages généraux ; fin propre à un établissement). null tant que le script 094 n'est pas lancé.
 export async function getTrialSettings() {
@@ -775,7 +775,7 @@ export async function getTrialSettings() {
 }
 export async function setTrialSettings(x) { return check(await sb.rpc('admin_set_trial', { p_open: x.open, p_days: x.days, p_activation: x.activation, p_max: x.max })); }
 export async function setPartnerTrialUntil(partnerId, until) { check(await sb.from('partners').update({ trial_until: until }).eq('id', partnerId)); }
-export async function setMode2Defaults(rate, capCents) { return check(await sb.rpc('admin_set_mode2_defaults', { p_rate: rate, p_cap_cents: capCents })); }
+export async function setMode2Defaults(rate) { return check(await sb.rpc('admin_set_mode2_defaults', { p_rate: rate, p_cap_cents: null })); }   // v163 : plus de plafond général
 // Admin : plafond mensuel des frais du mode 2 d'un partenaire, journalisé par le trigger d'audit. null = valeur générale. v159 : le taux est le même pour tous.
 export async function setPartnerFees(partnerId, capCents) {
   check(await sb.from('partners').update({ mode2_fee_cap_cents: capCents }).eq('id', partnerId));
