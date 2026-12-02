@@ -5,8 +5,26 @@
 
 const P = 'partner'; const G = 'guide'; const C = 'client';
 
+// v170 : questions des trois offres, prêtes mais CACHÉES. Le jour du lancement : mettre true (voir le document des offres).
+export const PLANS_ANNOUNCED = false;
+const PLANS_Q = !PLANS_ANNOUNCED ? [] : [
+  { q: { pt: 'Quais são os planos?', fr: 'Quelles sont les offres ?' },
+    a: { pt: 'Essencial: R$ 0 por mês, com comissões, Pix, comprovantes, equipe sem limite, turbo e o relatório do mês para o contador. Profissional: R$ 99 por mês, com faixa do mês, bônus, cliente fiel, campanhas, importação do relatório do caixa, dossiê do contador, exportações e conciliação. Business: R$ 299 por mês para uma empresa com até 5 lojas, depois R$ 49 por loja. Nos três: 5 % da comissão quando o guia está presente, sem teto; cliente sozinho com QR, nada a mais.',
+         fr: "Essencial : 0 R$ par mois, avec commissions, Pix, justificatifs, équipe sans limite, turbo et relevé du mois pour le comptable. Profissional : 99 R$ par mois, avec palier du mois, bonus, client fidèle, campagnes, import du relevé de caisse, dossier du comptable, exports et rapprochement. Business : 299 R$ par mois pour une entreprise jusqu'à 5 lojas, puis 49 R$ par loja. Dans les trois : 5 % de la commission quand le guide est présent, sans plafond ; client seul avec QR, rien en plus." } },
+  { q: { pt: 'Como funcionam os 30 dias grátis?', fr: 'Comment marchent les 30 jours gratuits ?' },
+    a: { pt: 'Começam na sua primeira comissão com guia presente. Durante 30 dias, você não paga a taxa de 5 % e tem todas as ferramentas do Profissional. A comissão do guia continua devida. No fim, você escolhe o seu plano; a sua equipe continua escaneando. Nada é cobrado sem a sua escolha. Oferta para os 100 primeiros estabelecimentos, a ativar em até 60 dias.',
+         fr: "Ils commencent à votre première commission avec guide présent. Pendant 30 jours, vous ne payez pas les frais de 5 % et vous avez tous les outils du Profissional. La commission du guide reste due. À la fin, vous choisissez votre offre ; votre équipe continue à scanner. Rien n'est facturé sans votre choix. Offre pour les 100 premiers établissements, à activer sous 60 jours." } },
+  { q: { pt: 'Como pago a assinatura?', fr: 'Comment payer l’abonnement ?' },
+    a: { pt: 'Por um Pix separado das comissões, em «Pagar», bloco «Plano», até o dia 10. No primeiro mês, o valor é proporcional aos dias. Se atrasar 7 dias, as ferramentas pagas entram em pausa e voltam quando você paga; as comissões e os guias nunca são afetados.',
+         fr: "Par un Pix séparé des commissions, dans « Payer », bloc « Abonnement », avant le 10. Le premier mois, le montant est au prorata. Avec 7 jours de retard, les outils payants se mettent en pause et reviennent quand vous payez ; les commissions et les guides ne sont jamais touchés." } },
+  { q: { pt: 'Posso mudar de plano ou sair?', fr: 'Puis-je changer d’offre ou partir ?' },
+    a: { pt: 'Quando quiser, em Ajustes › Meu plano, sem fidelidade. Para um plano maior, vale na hora e você paga só a diferença. Para um plano menor, vale no fim do mês. Os seus ajustes ficam guardados.',
+         fr: "Quand vous voulez, dans Réglages › Mon offre, sans engagement. Vers une offre plus grande : tout de suite, et vous payez seulement la différence. Vers une plus petite : à la fin du mois. Vos réglages sont gardés." } },
+];
+
 export const FAQ = {
   [P]: [
+    ...PLANS_Q,
     { q: { pt: 'Quanto custa a Kombrio?', fr: 'Combien coûte Kombrio ?' },
       a: { pt: 'O cadastro é gratuito. Você paga apenas as comissões das visitas trazidas pelos guias, com a taxa que você mesmo escolhe. Cliente que vem sozinho com o QR: você não paga nada a mais, a parte da Kombrio sai da comissão. Guia presente: o guia recebe 100 % da comissão e você paga a mais a taxa de gestão da Kombrio (5 % da comissão, sem mensalidade). O valor aparece na tela antes de você pagar.',
            fr: "L'inscription est gratuite. Vous payez seulement les commissions des visites apportées par les guides, au taux que vous choisissez. Client venu seul avec son QR : vous ne payez rien de plus, la part de Kombrio sort de la commission. Guide présent : le guide reçoit 100 % de la commission et vous payez en plus les frais de gestion Kombrio (5 % de la commission, sans abonnement). Le montant s'affiche avant que vous payiez." } },
@@ -31,6 +49,9 @@ export const FAQ = {
     { q: { pt: 'E se eu atrasar o pagamento?', fr: 'Et si je paie en retard ?' },
       a: { pt: 'Você tem 7 dias para pagar depois da declaração. Com 7 dias de atraso, você recebe um aviso; com 15 dias, todos os guias veem « Pagamento em atraso » (sem valor); com 30 dias, o acesso é suspenso até o pagamento.',
            fr: "Vous avez 7 jours pour payer après la déclaration. À 7 jours de retard, vous recevez un avis ; à 15 jours, tous les guides voient « Paiement en retard » (sans montant) ; à 30 jours, l'accès est suspendu jusqu'au paiement." } },
+    { q: { pt: 'Um funcionário pode trabalhar em dois lugares?', fr: 'Un employé peut-il travailler dans deux endroits ?' },
+      a: { pt: 'Sim. O celular dele guarda vários estabelecimentos: em «Trocar de lugar», ele escolhe onde está, e o app pede a confirmação uma vez por dia. Cada gerente só vê o seu. Numa empresa com várias lojas, o responsável escolhe as lojas de cada pessoa em Ajustes › Minha empresa. Depois de 30 dias sem uso, o acesso fica em pausa: o gerente reativa em Equipe.',
+           fr: "Oui. Son téléphone garde plusieurs établissements : dans « Changer de lieu », il choisit où il est, et l'app demande la confirmation une fois par jour. Chaque gérant ne voit que le sien. Dans une entreprise avec plusieurs lojas, le responsable choisit les lojas de chaque personne dans Réglages › Mon entreprise. Après 30 jours sans utilisation, l'accès est en pause : le gérant le réactive dans Équipe." } },
     { q: { pt: 'Posso mudar a minha taxa?', fr: 'Puis-je changer mon taux ?' },
       a: { pt: 'Sim, em «Ajustes › Comissão › Taxa e modelo». A nova taxa vale para as próximas visitas. Você pode definir uma taxa para guias, outra para Tour Companies e outra para agências.',
            fr: 'Oui, dans « Réglages › Commission › Taux et modèle ». Le nouveau taux vaut pour les visites suivantes. Vous pouvez fixer un taux pour les guides, un pour les Tour Companies et un pour les agences.' } },
