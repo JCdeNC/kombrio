@@ -37,6 +37,12 @@ export async function companyView(space, code, ctx) {
         <button type="button" class="btn" id="co-acc">${t('co.inv.accept')}</button><button type="button" class="btn ghost" id="co-ref">${t('co.inv.refuse')}</button></div>`}</div>`
     : `<div class="notice bad">${t(`co.inv.err.${['used', 'expired'].includes(inv.reason) ? inv.reason : 'code'}`)}</div>`) : '';
 
+  // v164 : le responsável choisit les lojas de chaque personne.
+  const cst = g && g.isOwner ? await store.companyStaff(key) : null;
+  const teamCard = !cst || cst.shops.length < 2 ? '' : `<div class="card" id="co-team"><h2>${t('co.team.title')}</h2><p class="hint">${t('co.team.hint')}</p>
+      ${cst.people.length ? `<ul class="list">${cst.people.map((m) => `<li><details><summary><b>${esc(m.name)}</b> <span class="hint">· ${t(`staff.post.${m.post}`)} · ${t('co.team.n', { n: m.shops.length + 1 })}</span></summary>
+        <form data-co-staff="${esc(m.id)}" style="margin-top:8px">${cst.shops.map((sh) => `<label class="row" style="gap:8px;align-items:center;font-weight:400;margin-bottom:6px"><input type="checkbox" name="shop" value="${esc(sh.id)}" style="width:auto"${sh.id === m.home ? ' checked disabled' : m.shops.includes(sh.id) ? ' checked' : ''}> ${esc(sh.name)}${sh.id === m.home ? ` <span class="hint">· ${t('co.team.home')}</span>` : ''}</label>`).join('')}
+          ${m.active ? '' : `<p class="hint">${t('co.team.wait')}</p>`}<button class="btn small">${t('common.save')}</button></form></details></li>`).join('')}</ul>` : `<p class="hint">${t('team.none')}</p>`}</div>`;
   let body = '';
   if (!g) {
     body = `<div class="card"><h2>${t('co.create.title')}</h2><p class="hint">${t('co.create.hint')}</p>
@@ -63,6 +69,7 @@ export async function companyView(space, code, ctx) {
             <label class="co-opt"><input type="radio" name="mode" value="single"${g.payMode === 'single' ? ' checked' : ''}><span><b>${t('co.mode.single')}</b><br><span class="hint">${t('co.mode.single.hint')}</span></span></label>
           </fieldset><button class="btn secondary">${t('common.save')}</button></form></div>
       <div class="card"><h2>${t('co.shops', { n: cs.members.length })}</h2><ul class="list co-list">${rows}</ul></div>
+      ${teamCard}
       <div class="card" id="co-add"><h2>${t('co.add.title')}</h2>
         <div class="co-choice"><button type="button" class="btn secondary" data-co-tab="new">${t('co.add.new')}</button><button type="button" class="btn secondary" data-co-tab="inv">${t('co.add.existing')}</button></div>
         <form id="co-new" hidden><p class="hint">${t('co.new.hint')}</p>
@@ -109,6 +116,9 @@ export async function companyView(space, code, ctx) {
       }; });
       if ($('#co-new')) $('#co-new').onsubmit = (e) => { e.preventDefault();
         run(e.submitter, () => store.companyAddShop(key, { name: $('#co-nn').value.trim(), area: $('#co-na').value.trim(), address: $('#co-nd').value.trim() }), tRaw('co.new.done')); };
+      root.querySelectorAll('[data-co-staff]').forEach((f) => { f.onsubmit = (e) => { e.preventDefault();
+        const shops = [...f.querySelectorAll('[name="shop"]:checked:not(:disabled)')].map((x) => x.value);
+        run(e.submitter, () => store.companyStaffSet(key, f.dataset.coStaff, shops), tRaw('co.team.saved')); }; });
       const share = async (c) => {
         const url = inviteLink(c); const text = tRaw('co.share.text', { group: g ? g.name : '', code: c, url });
         try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }

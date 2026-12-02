@@ -727,6 +727,17 @@ export async function staffReinvite(managerToken, staffId) {
 export async function staffRevoke(managerToken, staffId) {
   return check(await sb.rpc('staff_revoke', { p_manager_token: managerToken, p_staff: staffId }));
 }
+// v164 : réactiver une personne en pause ; lieux gardés par un téléphone ; lojas choisies par le responsável.
+export async function staffReactivate(managerToken, staffId) {
+  return check(await sb.rpc('staff_reactivate', { p_manager_token: managerToken, p_staff: staffId }));
+}
+export async function staffPlaces(tokens, current) {
+  try { return check(await sb.rpc('staff_places', { p_tokens: tokens, p_current: current || null })); } catch { return null; }
+}
+export async function companyStaff(managerToken) {
+  try { return check(await sb.rpc('company_staff', { p_manager_token: managerToken })); } catch { return null; }
+}
+export const companyStaffSet = (tok, staffId, shops) => rpcOk('company_staff_set', { p_manager_token: tok, p_staff: staffId, p_shops: shops });
 export async function staffEnroll(ref) {
   return check(await sb.rpc('staff_enroll', { p_ref: ref }));
 }

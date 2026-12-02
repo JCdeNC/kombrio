@@ -222,12 +222,17 @@ export async function partnerView(params, ctx) {
 }
 async function partnerViewCore([token, action, visitId], ctx) {
   let space = token && await store.partnerSpace(token);
+  if (!space && isStaffKey(token)) return staffNoAccess(token);   // v164 : accès en pause ou retiré
   if (!space) {
     try { if (localStorage.getItem(ME_KEY) === token) localStorage.removeItem(ME_KEY); } catch { /* rien */ }
     return notFound('err.partner');
   }
   try { localStorage.setItem(ME_KEY, token); } catch { /* rien */ }
   space.key = token;
+  if (space.role === 'staff') {   // v164 : « Mes lieux » + « Vous êtes bien au … ? » une fois par jour
+    space.places = await syncPlaces(token);
+    if (!hereToday(token, space.city.timezone)) return hereGate(space, [token, action, visitId]);
+  }
   space.loggedIn = space.role === 'manager' && await store.hasSession();
   space.alerts = space.role === 'manager' ? await store.partnerAlerts(token) : [];
   space.closings = space.role === 'manager' ? await store.partnerClosings(token) : [];
@@ -1958,7 +1963,7 @@ function counterView({ partner, city, visits, key }) {
 const root = () => document.getElementById('app');
 
 // v66 : téléphone d'une personne de l'équipe — scan, vente sans QR et passages du jour ; jamais de commission ni de gestion.
-function staffView({ partner, city, visits, key, staff }) {
+function staffView({ partner, city, visits, key, staff, places = [] }) {
   const lang = getLang();
   const c = (n) => cents(n, city.currency, lang);
   const done = visits.filter((v) => store.isMainVisit(v) && !(v.status === 'visited' && Date.now() - new Date(v.at) < 16 * 36e5));
@@ -1967,7 +1972,7 @@ function staffView({ partner, city, visits, key, staff }) {
     html: `
       <div class="spread"><div><h1 style="margin-bottom:2px">${esc(partner.name)}</h1>
         <p class="hint" style="margin:0">${t('staff.hello', { name: me.name, post: tRaw(`staff.post.${me.post}`) })}</p></div>${helpButton()}</div>
-      <!--bc--><a class="staff-scan" href="#/p/${encodeURIComponent(key)}/conta"><span class="staff-scan-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M4 12h16"/></svg></span>
+      ${placesHtml(places, key)}<!--bc--><a class="staff-scan" href="#/p/${encodeURIComponent(key)}/conta"><span class="staff-scan-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M4 12h16"/></svg></span>
         <span><b>${t('staff.scan.big')}</b><small>${t('staff.scan.big.hint')}</small></span></a>
       ${installCard('partner')}
       ${pendingCard({ city, visits, key })}
@@ -1995,8 +2000,8 @@ function staffView({ partner, city, visits, key, staff }) {
       root().querySelector('#unlink').onclick = (e) => {
         e.preventDefault();
         if (!confirm(tRaw('staff.unlink.confirm'))) return;
-        try { localStorage.removeItem(ME_KEY); } catch { /* rien */ }
-        location.hash = '';
+        const rest = dropPlace(key);
+        location.hash = rest.length ? `#/p/${encodeURIComponent(rest[0])}` : '';
         notify(tRaw('partner.unlinked'));
       };
     },
@@ -2019,14 +2024,16 @@ function teamHtml({ partner, city, team = [] }) {
           <button type="button" class="btn ghost small" data-copy="${esc(link)}">${t('team.invite.copy')}</button></div></div></div>`;
   };
   const state = (m) => (m.revoked_at ? `<span class="badge">${t('team.st.revoked')}</span>`
-    : m.active ? `<span class="badge ok">${t('team.st.active')}</span>` : `<span class="badge warn">${t('team.st.waiting')}</span>`);
+    : m.paused ? `<span class="badge warn">${t('team.st.paused')}</span>` : m.active ? `<span class="badge ok">${t('team.st.active')}</span>` : `<span class="badge warn">${t('team.st.waiting')}</span>`);
   const line = (m) => `<li${m.revoked_at ? ' style="opacity:.6"' : ''}>
       <div class="spread"><span><b>${esc(m.name)}</b> <span class="hint">· ${t(`staff.post.${m.post}`)}</span></span>${state(m)}</div>
       <div class="hint">${m.revoked_at ? t('team.revoked.at', { at: fmtMoment(m.revoked_at, lang, city.timezone) })
         : `${m.last_seen ? t('team.seen', { at: fmtMoment(m.last_seen, lang, city.timezone) }) : t('team.seen.never')} · ${t('team.today', { scans: m.scans_today, bills: m.bills_today })}`}</div>
+      ${m.granted && !m.revoked_at ? `<div class="hint">${t('team.granted', { shop: m.home || '' })}</div>` : ''}
       ${!m.revoked_at && m.invite ? invite(m) : ''}
       ${m.revoked_at ? '' : `<div class="row" style="gap:6px;margin-top:6px">
-        <button type="button" class="btn ghost small" data-reinvite="${esc(m.id)}">${t(m.active ? 'team.newphone' : 'team.newlink')}</button>
+        ${m.paused ? `<button type="button" class="btn small" data-react="${esc(m.id)}">${t('team.react')}</button>` : ''}
+        ${m.granted ? '' : `<button type="button" class="btn ghost small" data-reinvite="${esc(m.id)}">${t(m.active ? 'team.newphone' : 'team.newlink')}</button>`}
         <button type="button" class="btn ghost small" data-revoke="${esc(m.id)}" data-name="${esc(m.name)}">${t('team.revoke')}</button></div>`}
     </li>`;
   return `<div class="pd-cols"><div class="pd-side">
@@ -2073,6 +2080,11 @@ function mountTeam(r, ctx, key) {
     try { const res = await store.staffReinvite(key, b.dataset.reinvite); if (!res || !res.ok) throw new Error(); ctx.refresh(tRaw('team.link.new')); }
     catch { b.disabled = false; notify(tRaw('err.generic')); }
   }; });
+  rt.querySelectorAll('[data-react]').forEach((b) => { b.onclick = async () => {
+    b.disabled = true;
+    try { const res = await store.staffReactivate(key, b.dataset.react); if (!res || !res.ok) throw new Error(); ctx.refresh(tRaw('team.reacted')); }
+    catch { b.disabled = false; notify(tRaw('err.generic')); }
+  }; });
   rt.querySelectorAll('[data-revoke]').forEach((b) => { b.onclick = async () => {
     if (!confirm(tRaw('team.revoke.confirm', { name: b.dataset.name }))) return;
     b.disabled = true;
@@ -2116,7 +2128,7 @@ export async function staffEnrollView([ref = ''], ctx) {
   if (ref) {
     const r = await store.staffEnroll(ref).catch(() => null);
     if (r && r.ok) {
-      try { localStorage.setItem(ME_KEY, r.token); } catch { /* rien */ }
+      addPlace(r.token);
       return { html: '', mount: () => ctx.replace(`p/${r.token}`, tRaw('team.enroll.ok', { name: r.name, partner: r.partner })) };
     }
     failed = r && r.reason === 'busy' ? 'busy' : 'invalid';
@@ -2140,7 +2152,7 @@ export async function staffEnrollView([ref = ''], ctx) {
         const b = f.querySelector('button'); b.disabled = true;
         const r = await store.staffEnroll(code).catch(() => null);
         if (!r || !r.ok) { b.disabled = false; notify(tRaw(r && r.reason === 'busy' ? 'team.enroll.busy' : 'team.enroll.invalid')); return; }
-        try { localStorage.setItem(ME_KEY, r.token); } catch { /* rien */ }
+        addPlace(r.token);
         ctx.replace(`p/${r.token}`, tRaw('team.enroll.ok', { name: r.name, partner: r.partner }));
       };
     },
@@ -2232,4 +2244,77 @@ function trialHtml(x, lang) {
   if (!x || x.state === 'ended') return '';
   if (x.state === 'waiting') return `<div class="notice" style="margin-bottom:10px">${t('trial.waiting', { n: x.days, date: fmtDay(x.activateBy, lang) })}</div>`;
   return `<div class="notice" style="margin-bottom:10px">${t(x.left <= 7 ? 'trial.last' : 'trial.active', { date: fmtDay(x.until, lang), n: x.left })}</div>`;
+}
+
+// v164 : « Mes lieux » — les établissements gardés par ce téléphone (clés S-…), pour le personnel.
+const PLACES_KEY = 'kombrio-places', HERE_KEY = 'kombrio-here';
+const isStaffKey = (k) => String(k || '').startsWith('S-');
+function readPlaces() {
+  let l = [];
+  try { l = JSON.parse(localStorage.getItem(PLACES_KEY) || '[]'); } catch { /* rien */ }
+  let me = null;
+  try { me = localStorage.getItem(ME_KEY); } catch { /* rien */ }
+  l = (Array.isArray(l) ? l : []).filter(isStaffKey);
+  if (isStaffKey(me) && !l.includes(me)) l.push(me);   // téléphone relié avant la v164
+  return l.slice(-40);
+}
+function writePlaces(l) { try { localStorage.setItem(PLACES_KEY, JSON.stringify(l)); } catch { /* rien */ } }
+function addPlace(tok) {
+  const l = readPlaces();
+  if (isStaffKey(tok) && !l.includes(tok)) l.push(tok);
+  writePlaces(l);
+  try { localStorage.setItem(ME_KEY, tok); } catch { /* rien */ }
+}
+function dropPlace(tok) {
+  const l = readPlaces().filter((x) => x !== tok);
+  writePlaces(l);
+  try { if (l.length) localStorage.setItem(ME_KEY, l[0]); else localStorage.removeItem(ME_KEY); } catch { /* rien */ }
+  return l;
+}
+// Liste à jour depuis la base (retirés enlevés, lojas ajoutées par le responsável). Hors ligne : rien ne change.
+async function syncPlaces(current) {
+  const known = readPlaces();
+  if (!known.includes(current)) known.push(current);
+  const list = await store.staffPlaces(known, current);
+  if (!list) return [];
+  writePlaces(list.map((x) => x.token));
+  return list;
+}
+const dayIn = (tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+function hereToday(tok, tz) { try { return localStorage.getItem(HERE_KEY) === `${dayIn(tz)}|${tok}`; } catch { return true; } }
+function placesHtml(places, key) {
+  const others = places.filter((x) => x.token !== key);
+  if (!others.length) return '';
+  return `<details class="card"><summary><b>${t('places.change')}</b> <span class="hint">· ${t('places.n', { n: places.length })}</span></summary>
+    <ul class="list" style="margin-top:8px">${others.map((x) => `<li class="spread"><span><b>${esc(x.partner)}</b>${x.area ? ` <span class="hint">· ${esc(x.area)}</span>` : ''}</span>
+      ${x.paused ? `<span class="badge warn">${t('team.st.paused')}</span>` : `<a class="btn small secondary" href="#/p/${encodeURIComponent(x.token)}">${t('places.go')}</a>`}</li>`).join('')}</ul></details>`;
+}
+// Une fois par jour et à chaque changement de lieu : la personne confirme l'établissement (une vente va toujours à celui-ci).
+function hereGate(space, [token, action, visitId]) {
+  const rest = [action, visitId].filter(Boolean).map(encodeURIComponent).join('/');
+  return {
+    html: `<div class="card" style="text-align:center"><p class="hint" style="margin:0">${t('here.ask')}</p>
+        <h1 style="margin:6px 0 4px">${esc(space.partner.name)}</h1>${space.partner.area ? `<p class="hint">${esc(space.partner.area)}</p>` : ''}
+        <button type="button" class="btn block" id="here-yes">${t('here.yes')}</button>
+        <p class="hint" style="margin:12px 0 0">${t('here.other')}</p></div>
+      ${placesHtml(space.places || [], token).replace('<details class="card">', '<details class="card" open>')}`,
+    mount(r, ctx) {
+      r.querySelector('#here-yes').onclick = () => {
+        try { localStorage.setItem(HERE_KEY, `${dayIn(space.city.timezone)}|${token}`); } catch { /* rien */ }
+        ctx.refresh();
+      };
+      if (rest) r.querySelectorAll('a[href^="#/p/S-"]').forEach((a) => { if (action === 'conta') a.href += `/${rest}`; });
+    },
+  };
+}
+// Clé du personnel refusée : en pause (le gérant réactive) ou retirée ; les autres lieux restent accessibles.
+async function staffNoAccess(token) {
+  const list = await store.staffPlaces([...new Set([...readPlaces(), token])], null);
+  if (!list) return { html: `<div class="notice warn">${t('places.offline')}</div>` };
+  const mine = list.find((x) => x.token === token);
+  writePlaces(list.map((x) => x.token));
+  const open = list.filter((x) => !x.paused);
+  try { if (!mine && localStorage.getItem(ME_KEY) === token) { if (open.length) localStorage.setItem(ME_KEY, open[0].token); else localStorage.removeItem(ME_KEY); } } catch { /* rien */ }
+  return { html: `<div class="notice warn">${mine ? t('places.paused', { name: mine.partner }) : t('places.removed')}</div>${placesHtml(list, token).replace('<details class="card">', '<details class="card" open>')}
+    ${list.length || mine ? '' : `<p><a class="btn" href="#/">${t('pm.title')}</a></p>`}` };
 }
