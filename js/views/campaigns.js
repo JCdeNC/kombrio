@@ -6,6 +6,7 @@
 import { t, tRaw, getLang } from '../i18n.js';
 import { fmtDayShort, esc, cents, fmtDay, notify, todayIn, addDays, parseCents } from '../util.js';
 import * as store from '../store.js';
+import { canUse, lockHtml } from './plans.js';
 import { ic } from '../icons.js';
 
 const bar = (n, target) => {
@@ -24,7 +25,7 @@ export async function partnerCampaignsView(space, ctx) {
   const feeRate = 0.05;
   const html = `<a class="ios-back no-print" href="#/p/${encodeURIComponent(key)}/comissao"><span aria-hidden="true">‹</span> ${t('pd.tab.comissao')}</a>
     <div class="ios-head"><h1 class="ios-title">${t('camp.title')}</h1><p class="hint">${t('camp.intro')}</p></div>
-    <form class="card" id="camp-new"><h2>${t('camp.new')}</h2>
+    ${!canUse(space, 'campaigns') ? lockHtml(space, t('camp.new')) : ''}<form class="card" id="camp-new"${canUse(space, 'campaigns') ? '' : ' hidden'}><h2>${t('camp.new')}</h2>
       <label for="cp-t">${t('camp.f.title')}</label><input id="cp-t" maxlength="80" placeholder="${esc(tRaw('camp.f.title.ph'))}" required>
       <div class="row" style="gap:8px"><div style="flex:1"><label for="cp-s">${t('camp.f.start')}</label><input id="cp-s" type="date" value="${today}"></div>
         <div style="flex:1"><label for="cp-e">${t('camp.f.end')}</label><input id="cp-e" type="date" value="${addDays(today, 30)}"></div></div>

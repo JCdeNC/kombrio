@@ -8,6 +8,7 @@ export const PLANS = ['essencial', 'profissional', 'business'];
 const BASE = ['commissions', 'receipts', 'dashboard', 'invites', 'protections', 'team', 'accountant_view'];
 const FEATS = ['turbo', 'tiers', 'bonus', 'loyal', 'campaigns', 'import', 'reports', 'accountant_pack', 'exports', 'reconciliation', 'stats', 'team_plus',
   'multisite', 'consolidation', 'compare', 'custom_reports', 'priority_help'];
+const SOON = ['reports', 'stats', 'team_plus', 'compare', 'custom_reports'];   // v168 : pas encore construites, pas montrées aux partenaires
 const money = (n) => (n == null ? '' : (n / 100).toFixed(2).replace('.', ','));
 
 export async function plansAdmin({ partnerList }) {
@@ -23,7 +24,7 @@ export async function plansAdmin({ partnerList }) {
       <div class="row" style="gap:8px;align-items:flex-end">${field(p.code, 'price', 'plans.price', money(p.priceCents))}${field(p.code, 'incl', 'plans.included', p.included, 80)}${field(p.code, 'extra', 'plans.extra', money(p.extraCents))}</div>
       <details style="margin-top:10px"><summary>${t('plans.features', { n: BASE.length + p.features.length })}</summary>
         <p class="hint">${t('plans.base')} ${BASE.map((k) => t(`plan.f.${k}`)).join(' · ')}</p>
-        ${FEATS.map((k) => `<label class="row" style="gap:8px;align-items:center;font-weight:400;margin-bottom:4px"><input type="checkbox" name="f" value="${k}" style="width:auto"${p.features.includes(k) ? ' checked' : ''}> ${t(`plan.f.${k}`)}</label>`).join('')}</details>
+        ${FEATS.map((k) => `<label class="row" style="gap:8px;align-items:center;font-weight:400;margin-bottom:4px"><input type="checkbox" name="f" value="${k}" style="width:auto"${p.features.includes(k) ? ' checked' : ''}> ${t(`plan.f.${k}`)}${SOON.includes(k) ? ` <span class="badge warn">${t('plans.soon.f')}</span>` : ''}</label>`).join('')}</details>
       <button class="btn small" style="margin-top:10px">${t('common.save')}</button>
       ${d.versions.filter((v) => v.plan === p.code).length > 1 ? `<details style="margin-top:8px"><summary class="hint">${t('plans.history')}</summary><ul class="list">${d.versions.filter((v) => v.plan === p.code).map((v) => `<li class="hint">${fmtDay(v.from.slice(0, 10), lang)} · ${cur(v.priceCents)} · ${t('plans.hist.line', { n: v.included })}</li>`).join('')}</ul></details>` : ''}</form>`;
   const row = (kind, x, sub, via) => `<li><form class="row" data-assign="${kind}" data-id="${esc(x.id)}" style="gap:8px;align-items:flex-end">

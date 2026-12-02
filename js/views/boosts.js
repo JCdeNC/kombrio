@@ -23,7 +23,7 @@ export function boostWhen(b, lang = getLang()) {
 export const boostValue = (b, c) => (b.ppCents ? tRaw('rate.per_person', { amount: c(b.ppCents) }) : b.rate ? `${pct(b.rate)} %` : '');
 
 // Carte des règles (gérant).
-export function rulesCard(partner, c, base = '') {
+export function rulesCard(partner, c, base = '', tierLocked = false) {
   const pp = partner.commissionModel === 'per_person';
   return `<form class="card" id="rules">
     <h2>${t('rules.title')}</h2>
@@ -40,9 +40,10 @@ export function rulesCard(partner, c, base = '') {
     <p class="hint" style="margin:0 0 10px">${t('rules.capmin.hint')}</p>
     <h3 style="margin:6px 0 4px">${t('rules.tier')}</h3>
     <p class="hint" style="margin:0 0 6px">${t('rules.tier.hint')}</p>
+    ${tierLocked ? `<p class="notice">🔒 ${t('lock.kept', { plan: t('plan.profissional') })}</p>` : ''}
     <div class="grid2 rs-keep2">
-      <div class="field"><label for="ru-tc">${t('rules.tier.clients')}</label><input id="ru-tc" name="tc" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="20" value="${partner.tierClients || ''}"></div>
-      <div class="field"><label for="ru-tv">${t(pp ? 'rules.tier.pp' : 'rules.tier.rate')}</label><input id="ru-tv" name="tv" inputmode="decimal"
+      <div class="field"><label for="ru-tc">${t('rules.tier.clients')}</label><input id="ru-tc" name="tc"${tierLocked ? ' disabled' : ''} type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="20" value="${partner.tierClients || ''}"></div>
+      <div class="field"><label for="ru-tv">${t(pp ? 'rules.tier.pp' : 'rules.tier.rate')}</label><input id="ru-tv" name="tv"${tierLocked ? ' disabled' : ''} inputmode="decimal"
         placeholder="${pp ? '15,00' : '12'}" value="${pp ? money(partner.tierPpCents) : pct(partner.tierRate)}"></div>
     </div>
     <button class="btn secondary">${t('common.save')}</button>

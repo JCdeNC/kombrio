@@ -58,3 +58,14 @@ export async function plansView(space, ctx, gate = false) {
     },
   };
 }
+
+// v168 : une fonction est-elle ouverte ? (offres fermées ou script pas lancé : toujours oui)
+export function canUse(space, key) {
+  const p = space && space.mode2Terms && space.mode2Terms.plan;
+  return !p || !p.open || !p.features || p.features.includes(key);
+}
+// Carte « cadenas » : la fonction reste visible, avec l'offre où elle est disponible.
+export function lockHtml(space, title, plan = 'profissional') {
+  return `<div class="card"><h2 style="margin:0 0 4px">${title}</h2><p class="hint" style="margin:0 0 10px">🔒 ${t('lock.text', { plan: tRaw(`plan.${plan}`) })}</p>
+    <a class="btn small" href="#/p/${encodeURIComponent(space.key)}/plano">${t('lock.see')}</a></div>`;
+}

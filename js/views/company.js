@@ -4,6 +4,7 @@
 import { t, tRaw } from '../i18n.js';
 import { esc, notify, appLink, confirmTwice } from '../util.js';
 import * as store from '../store.js';
+import { canUse, lockHtml } from './plans.js';
 
 // Carte d'entrée dans Configurações.
 export function companyEntryCard(space) {
@@ -39,7 +40,7 @@ export async function companyView(space, code, ctx) {
 
   // v164 : le responsável choisit les lojas de chaque personne.
   const cst = g && g.isOwner ? await store.companyStaff(key) : null;
-  const teamCard = !cst || cst.shops.length < 2 ? '' : `<div class="card" id="co-team"><h2>${t('co.team.title')}</h2><p class="hint">${t('co.team.hint')}</p>
+  const teamCard = !cst || cst.shops.length < 2 ? '' : !canUse(space, 'multisite') && !cst.people.some((m) => m.shops.length) ? lockHtml(space, t('co.team.title'), 'business') : `<div class="card" id="co-team"><h2>${t('co.team.title')}</h2><p class="hint">${t('co.team.hint')}</p>
       ${cst.people.length ? `<ul class="list">${cst.people.map((m) => `<li><details><summary><b>${esc(m.name)}</b> <span class="hint">· ${t(`staff.post.${m.post}`)} · ${t('co.team.n', { n: m.shops.length + 1 })}</span></summary>
         <form data-co-staff="${esc(m.id)}" style="margin-top:8px">${cst.shops.map((sh) => `<label class="row" style="gap:8px;align-items:center;font-weight:400;margin-bottom:6px"><input type="checkbox" name="shop" value="${esc(sh.id)}" style="width:auto"${sh.id === m.home ? ' checked disabled' : m.shops.includes(sh.id) ? ' checked' : ''}> ${esc(sh.name)}${sh.id === m.home ? ` <span class="hint">· ${t('co.team.home')}</span>` : ''}</label>`).join('')}
           ${m.active ? '' : `<p class="hint">${t('co.team.wait')}</p>`}<button class="btn small">${t('common.save')}</button></form></details></li>`).join('')}</ul>` : `<p class="hint">${t('team.none')}</p>`}</div>`;

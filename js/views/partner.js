@@ -13,7 +13,7 @@ import { helpButton, problemLink, mountHelp, topicLabel, alertStatus } from './h
 import { installCard, mountInstallCard, installEnv } from './install.js';
 import { startCard, mountStartCard, partnerSteps } from './start.js';
 import { blackoutCard, mountBlackoutCard, blackoutToday } from './blackouts.js';
-import { plansView } from './plans.js';
+import { plansView, canUse, lockHtml } from './plans.js';
 import { companyEntryCard, companyView, groupInviteView } from './company.js';
 import { signupRefBanner, partnerAccountantView } from './accountants.js';
 import { rulesCard, mountRulesCard, boostCard, mountBoostCard, loyalCard, mountLoyalCard } from './boosts.js';
@@ -285,10 +285,10 @@ async function partnerViewCore([token, action, visitId], ctx) {
   if (['visitas', 'pagamentos', 'equipe', 'config'].includes(action)) { space.sub = action === 'config' ? visitId || '' : ''; return spaceView(space, action); }
   if (action === 'declarar') return declareManyView(space);
   if (action === 'pagar') return payView(space);
-  if (action === 'importar') return importView(space, ctx);
+  if (action === 'importar') return canUse(space, 'import') ? importView(space, ctx) : lockPage(space, t('aj.import'), 'config', 'pd.tab.config');   // v168
   if (action === 'contador') return partnerAccountantView(space, ctx);   // v144 (lot J)
   if (action === 'campanhas') return partnerCampaignsView(space, ctx);   // v142 (lot H)   // v134 : relatório do mês (dossier Pierim)
-  if (action === 'grupo' && space.group) return groupView(space);
+  if (action === 'grupo' && space.group) return canUse(space, 'consolidation') || space.group.group.payMode === 'single' ? groupView(space) : lockPage(space, t('aj.grupo'), 'config', 'pd.tab.config', 'business');
   if (action === 'plano') return plansView(space, ctx);   // v167
   if (action === 'empresa') return companyView(space, visitId || '', ctx);   // v120 : Minha empresa
   if (action === 'regras') return rulesWizardView(space, ctx);   // v124 : assistente da comissão
@@ -1207,12 +1207,12 @@ export function spaceView(space, tab = 'painel') {
       if (tab !== 'comissao') return '';
       if (csub === 'sim') return (space.simView = simulatorView(space, null, { embedded: true })).html;
       // v149 : une page par sujet (règles, turbo, cliente fiel) au lieu d'une page de 3,4 écrans.
-      if (csub === 'regras') return rulesCard(partner, c);
+      if (csub === 'regras') return rulesCard(partner, c, '', !canUse(space, 'tiers'));
       if (csub === 'turbo') return boostCard(space, c);
-      if (csub === 'fiel') return loyalCard(partner, c);
+      if (csub === 'fiel') return canUse(space, 'loyal') ? loyalCard(partner, c) : lockHtml(space, t('loyal.title'));
       if (csub === 'taxa') return setRate;
       if (csub === 'tc') return setRoles;
-      if (csub === 'bonus') return setExtras;
+      if (csub === 'bonus') return canUse(space, 'bonus') ? setExtras : lockHtml(space, t('partner.extras.title'));
       if (csub === 'dias') return blackoutCard(space);
       // v157 : conditions du mode « guide présent » qui s'appliquent à cet établissement.
       const m2 = space.mode2Terms;
@@ -1649,7 +1649,8 @@ function adjustmentsCard(adjustments, city, lang, month) {
       <div class="hint">${fmtMoment(a.createdAt, lang, city.timezone)} · ${esc(a.reason)}</div></li>`).join('')}</ul></div>`;
 }
 
-function reportBlock({ partner, city, visits, adjustments = [], payments = [] }, month, base) {
+function reportBlock(space0, month, base, accFeat = null) {
+  const { partner, city, visits, adjustments = [], payments = [] } = space0;
   const lang = getLang();
   const months = [...new Set([monthOf(new Date().toISOString(), city.timezone), ...visits.map((v) => monthOf(v.at, city.timezone))])].sort().reverse();
   const m = months.includes(month) ? month : months[0];
@@ -1660,6 +1661,10 @@ function reportBlock({ partner, city, visits, adjustments = [], payments = [] },
   const paid = counted.filter((v) => PAID.includes(v.status)).reduce((s, v) => s + v.declaredCents, 0);
   const todo = counted.filter((v) => v.status === 'visited').length;
   const pLabel = (v) => tRaw(`pstatus.${{ received: 'paid', payout_pending: 'paid' }[v.status] || v.status}`);
+  // v168 : exports (gérant) ou dossier du comptable (lien du relevé), selon l'offre.
+  const isAcc = base.startsWith('r/');
+  const xlsOk = isAcc ? !accFeat || accFeat.includes('accountant_pack') : canUse(space0, 'exports');
+  const pixOk = isAcc ? !accFeat || accFeat.includes('reconciliation') : canUse(space0, 'reconciliation');
   const html = `
     <div class="card">
       <div class="spread">
@@ -1681,8 +1686,8 @@ function reportBlock({ partner, city, visits, adjustments = [], payments = [] },
         <tr><td colspan="5"><b>${t('report.total')}</b></td><td><b>${cur(declared)}</b></td><td></td></tr>
       </table></div>` : `<p class="hint">${t('report.none')}</p>`}
       <div class="row no-print" style="margin-top:12px">
-        <button type="button" class="btn secondary" id="csv">${t('report.excel')}</button>
-        <button type="button" class="btn secondary" id="csv-pix">${t('report.excel.pix')}</button>
+        ${xlsOk ? `<button type="button" class="btn secondary" id="csv">${t('report.excel')}</button>` : `<span class="hint">🔒 ${t('report.excel')} · ${t('plan.profissional')}</span>`}
+        ${pixOk ? `<button type="button" class="btn secondary" id="csv-pix">${t('report.excel.pix')}</button>` : ''}
         <button type="button" class="btn ghost" id="pdf">${t('report.print')}</button>
       </div>
       <p class="hint" style="margin-top:10px">kombrio · ${t('report.generated', { date: fmtDay(new Date().toISOString().slice(0, 10), lang) })}</p>
@@ -1695,7 +1700,7 @@ function reportBlock({ partner, city, visits, adjustments = [], payments = [] },
     if (docLink) docLink.href = base.startsWith('r/') ? `#/${base}/demonstrativo/${m}` : `#/${base.replace(/\/relatorio$/, '')}/demonstrativo/${m}`;
     root.querySelector('#month').onchange = (e) => ctx.go(`${base}/${e.target.value}`);
     root.querySelector('#pdf').onclick = () => window.print();
-    root.querySelector('#csv').onclick = () => {
+    if (xlsOk) root.querySelector('#csv').onclick = () => {
       const num = (n) => (n == null ? '' : (n / 100).toFixed(2).replace('.', ','));
       const cell = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
       // v138 (lot D) : colonnes du comptable ajoutées à droite (les 7 premières ne changent pas).
@@ -1716,7 +1721,7 @@ function reportBlock({ partner, city, visits, adjustments = [], payments = [] },
       a.click();
     };
     // v138 (lot D) : les Pix envoyés à Kombrio (pour le rapprochement bancaire du comptable), tous mois confondus.
-    root.querySelector('#csv-pix').onclick = () => {
+    if (pixOk) root.querySelector('#csv-pix').onclick = () => {
       const num = (n) => (n == null ? '' : (n / 100).toFixed(2).replace('.', ','));
       const cell = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
       const head = ['report.pix.num', 'report.pix.sent', 'report.pix.amount', 'report.pix.method', 'report.pix.status', 'report.pix.verified'].map((k) => cell(tRaw(k)));
@@ -1774,12 +1779,11 @@ export async function reportView([reportToken, month, sub]) {
   // Document A vu par le comptable : #/r/<lien>/demonstrativo/<AAAA-MM>[.v<n>]
   if (month === 'demonstrativo') return docPage(data, sub, await store.partnerClosings(reportToken), `#/r/${encodeURIComponent(reportToken)}`);
   if (month === 'inss') return inssPage(data.partner, data.city, reportToken, false, `#/r/${encodeURIComponent(reportToken)}`);
-  const block = reportBlock(data, month, `r/${reportToken}`);
+  const block = reportBlock(data, month, `r/${reportToken}`, await store.reportFeatures(reportToken));
   return { html: `<p class="hint no-print">${t('report.readonly')}</p>${block.html}<div class="card no-print"><h2>${t('pinss.card')}</h2><p class="hint">${t('pinss.card.hint')}</p><a class="btn secondary small" href="#/r/${encodeURIComponent(reportToken)}/inss">${t('pinss.open')}</a></div>`, mount: block.mount };
 }
 
 /* ---------- Étape 2 du plan : « Mon mois » en 3 gestes + Document A (v54) ---------- */
-const nextMonth10 = (m) => { const [y, mo] = m.split('-').map(Number); const d = new Date(Date.UTC(mo === 12 ? y + 1 : y, mo === 12 ? 0 : mo, 10)); return d.toISOString().slice(0, 10); };
 const latestOf = (closings, m) => closings.find((k) => String(k.month).slice(0, 7) === m && k.latest);
 
 function monthPage(space, month, closings) {
@@ -1811,7 +1815,7 @@ function monthPage(space, month, closings) {
         ${disputed.length ? `<div class="notice bad">${t('mes.s1.disputed', { n: disputed.length })}</div>` : ''}`)}
       ${step(2, t('mes.s2'), payCents <= 0, `
         ${payCents > 0 ? `<div class="stat" style="margin:8px 0"><span>${t('mes.s2.total')}</span><b>${c(payCents)}</b></div>
-          <p class="hint">${t('mes.s2.due', { date: fmtDay(nextMonth10(m), lang) })}</p>
+          <p class="hint">${t('mes.s2.due')}</p>
           <button class="btn" id="mes-pay">${t('mes.s2.go')}</button>`
         : `<p class="hint">${t('mes.s2.nothing')}</p>`}
         ${verifying > 0 ? `<div class="notice">${t('mes.s2.verifying', { amount: c(verifying) })}</div>` : ''}`)}
@@ -2326,4 +2330,8 @@ async function staffNoAccess(token) {
   try { if (!mine && localStorage.getItem(ME_KEY) === token) { if (open.length) localStorage.setItem(ME_KEY, open[0].token); else localStorage.removeItem(ME_KEY); } } catch { /* rien */ }
   return { html: `<div class="notice warn">${mine ? t('places.paused', { name: mine.partner }) : t('places.removed')}</div>${placesHtml(list, token).replace('<details class="card">', '<details class="card" open>')}
     ${list.length || mine ? '' : `<p><a class="btn" href="#/">${t('pm.title')}</a></p>`}` };
+}
+// v168 : page d'une fonction fermée.
+function lockPage(space, title, back, backLabel, plan) {
+  return { html: `<a class="ios-back no-print" href="#/p/${encodeURIComponent(space.key)}/${back}"><span aria-hidden="true">‹</span> ${t(backLabel)}</a>${lockHtml(space, title, plan)}` };
 }
