@@ -1241,9 +1241,9 @@ async function partners({ partnerList, cityList, city }) {
       <div class="field" style="margin:0"><label>${t('admin.part.fees.rate')}</label><input name="rate" inputmode="decimal" style="width:90px" value="${pct(m2.rate)}"></div>
       <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" style="width:120px" value="${(m2.capCents / 100).toFixed(2).replace('.', ',')}"></div>
       <button class="btn small">${t('common.save')}</button></form>`;
-  const feeRate = (p) => (p.mode2FeeRate != null ? p.mode2FeeRate : m2 ? m2.rate : 0.03);
+  const feeRate = () => (m2 ? m2.rate : 0.05);
   const feeCap = (p) => (p.mode2FeeCapCents != null ? p.mode2FeeCapCents : m2 ? m2.capCents : 9900);
-  const feeOwn = (p) => p.mode2FeeRate != null || p.mode2FeeCapCents != null;
+  const feeOwn = (p) => p.mode2FeeCapCents != null;
   return {
     html: `${groupsCard}${shareCard}${m2Card}<div class="card">
       <h2>${t('admin.part.title')}</h2>
@@ -1296,9 +1296,8 @@ async function partners({ partnerList, cityList, city }) {
             <button class="btn small secondary">${t('common.save')}</button></form>
           <p class="hint" style="margin:6px 0 0">${t('admin.part.model.hint')}</p>
         </details>
-        <details style="margin-top:8px"><summary>${t('admin.part.fees', { rate: (feeRate(p) * 100).toLocaleString('pt-BR'), cap: cents(feeCap(p), 'BRL', getLang()) })} · ${t(feeOwn(p) ? 'admin.part.fees.own' : 'admin.part.fees.general')}</summary>
+        <details style="margin-top:8px"><summary>${t('admin.part.fees', { rate: (feeRate() * 100).toLocaleString('pt-BR'), cap: cents(feeCap(p), 'BRL', getLang()) })} · ${t(feeOwn(p) ? 'admin.part.fees.own' : 'admin.part.fees.general')}</summary>
           <form class="pfees row" data-id="${esc(p.id)}" style="gap:8px;margin-top:8px;align-items:flex-end">
-            <div class="field" style="margin:0"><label>${t('admin.part.fees.rate')}</label><input name="rate" inputmode="decimal" value="${p.mode2FeeRate != null ? esc(pct(p.mode2FeeRate)) : ''}" placeholder="${m2 ? esc(pct(m2.rate)) : ''}" style="max-width:90px"></div>
             <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" value="${p.mode2FeeCapCents != null ? esc((p.mode2FeeCapCents / 100).toFixed(2).replace('.', ',')) : ''}" placeholder="${m2 ? esc((m2.capCents / 100).toFixed(2).replace('.', ',')) : ''}" style="max-width:120px"></div>
             <button class="btn small secondary">${t('common.save')}</button></form>
           <p class="hint" style="margin:6px 0 0">${t('admin.part.fees.hint')} ${t('admin.part.fees.empty')}</p>
@@ -1365,12 +1364,11 @@ async function partners({ partnerList, cityList, city }) {
       // v67 : frais du mode 2 (guide présent) réglés par Kombrio pour chaque partenaire.
       root.querySelectorAll('.pfees').forEach((form) => { form.onsubmit = async (e) => {
         e.preventDefault();
-        // v157 : case vide = valeur générale.
-        const rv = String(form.rate.value).trim(), cv = String(form.cap.value).trim();
-        const rate = rv === '' ? null : Number(rv.replace(',', '.')) / 100;
+        // v159 : plafond seulement (taux unique pour tous) ; case vide = plafond général.
+        const cv = String(form.cap.value).trim();
         const cap = cv === '' ? null : parseCents(cv);
-        if ((rate !== null && !(rate >= 0 && rate <= 0.5)) || (cv !== '' && (cap == null || cap < 0))) { notify(tRaw('admin.part.fees.err')); return; }
-        try { await store.setPartnerFees(form.dataset.id, rate, cap); ctx.refresh(tRaw('common.saved')); } catch { notify(tRaw('err.generic')); }
+        if (cv !== '' && (cap == null || cap < 0)) { notify(tRaw('admin.part.fees.err')); return; }
+        try { await store.setPartnerFees(form.dataset.id, cap); ctx.refresh(tRaw('common.saved')); } catch { notify(tRaw('err.generic')); }
       }; });
       root.querySelectorAll('.pj1').forEach((cb) => { cb.onchange = async () => {
         cb.disabled = true;

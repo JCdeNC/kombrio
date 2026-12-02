@@ -8,8 +8,8 @@ const P = 'partner'; const G = 'guide'; const C = 'client';
 export const FAQ = {
   [P]: [
     { q: { pt: 'Quanto custa a Kombrio?', fr: 'Combien coûte Kombrio ?' },
-      a: { pt: 'O cadastro é gratuito. Você paga apenas as comissões das visitas trazidas pelos guias, com a taxa que você mesmo escolhe. A parte da Kombrio sai dessa comissão. Quando o guia acompanha o grupo, pode haver uma taxa de gestão: ela aparece na tela antes de você pagar.',
-           fr: "L'inscription est gratuite. Vous payez seulement les commissions des visites apportées par les guides, au taux que vous choisissez. La part de Kombrio sort de cette commission. Quand le guide accompagne le groupe, des frais de gestion peuvent s'ajouter : ils s'affichent avant que vous payiez." } },
+      a: { pt: 'O cadastro é gratuito. Você paga apenas as comissões das visitas trazidas pelos guias, com a taxa que você mesmo escolhe. Cliente que vem sozinho com o QR: você não paga nada a mais, a parte da Kombrio sai da comissão. Guia presente: o guia recebe 100 % da comissão e você paga a mais a taxa de gestão da Kombrio (5 % da comissão, com teto mensal). O valor aparece na tela antes de você pagar.',
+           fr: "L'inscription est gratuite. Vous payez seulement les commissions des visites apportées par les guides, au taux que vous choisissez. Client venu seul avec son QR : vous ne payez rien de plus, la part de Kombrio sort de la commission. Guide présent : le guide reçoit 100 % de la commission et vous payez en plus les frais de gestion Kombrio (5 % de la commission, avec un plafond mensuel). Le montant s'affiche avant que vous payiez." } },
     { q: { pt: 'Como cadastro meu estabelecimento?', fr: 'Comment inscrire mon établissement ?' },
       a: { pt: 'Pelo botão «Cadastrar meu estabelecimento»: nome, documento, endereço e o seu acesso. A Kombrio valida o cadastro e você recebe um e-mail de boas-vindas. Depois, os guias já podem trazer clientes.',
            fr: "Par le bouton « Inscrire mon établissement » : nom, document, adresse et votre accès. Kombrio valide l'inscription et vous recevez un e-mail de bienvenue. Ensuite, les guides peuvent vous amener des clients." } },
@@ -35,8 +35,8 @@ export const FAQ = {
       a: { pt: 'Sim, em «Ajustes › Comissão › Taxa e modelo». A nova taxa vale para as próximas visitas. Você pode definir uma taxa para guias, outra para Tour Companies e outra para agências.',
            fr: 'Oui, dans « Réglages › Commission › Taux et modèle ». Le nouveau taux vaut pour les visites suivantes. Vous pouvez fixer un taux pour les guides, un pour les Tour Companies et un pour les agences.' } },
     { q: { pt: 'Guia, Tour Company, agência: o que muda?', fr: 'Guide, Tour Company, agence : quelle différence ?' },
-      a: { pt: 'Cada um tem o seu código Kombrio. Quando uma agência traz um grupo com uma Tour Company e um guia, cada um recebe a comissão da sua função, com as taxas que você definiu. Você continua pagando tudo com um único Pix.',
-           fr: "Chacun a son code Kombrio. Quand une agence amène un groupe avec une Tour Company et un guide, chacun reçoit la commission de son rôle, aux taux que vous avez fixés. Vous payez toujours tout en un seul Pix." } },
+      a: { pt: 'Cada um tem o seu código Kombrio. Quando uma agência traz um grupo com uma Tour Company e um guia, cada um recebe a comissão da sua função, com as taxas que você definiu. Se o guia está presente, ele recebe 100 % da comissão dele e só sobre ela você paga a taxa de gestão de 5 %. Você continua pagando tudo com um único Pix.',
+           fr: "Chacun a son code Kombrio. Quand une agence amène un groupe avec une Tour Company et un guide, chacun reçoit la commission de son rôle, aux taux que vous avez fixés. Si le guide est présent, il reçoit 100 % de sa commission et vous payez les frais de gestion de 5 % sur celle-ci seulement. Vous payez toujours tout en un seul Pix." } },
     { q: { pt: 'Minha equipe pode usar?', fr: 'Mon équipe peut-elle utiliser l\'app ?' },
       a: { pt: 'Sim. Em «Ajustes › Equipe», adicione os funcionários: eles escaneiam os QR e informam as contas, sem ver as comissões nem os pagamentos.',
            fr: "Oui. Dans « Réglages › Équipe », ajoutez vos employés : ils scannent les QR et saisissent les additions, sans voir les commissions ni les paiements." } },

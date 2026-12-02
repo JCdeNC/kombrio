@@ -798,7 +798,8 @@ export function billView({ partner, city, key, role }, preset = '') {
             table: f.table.value || null, photo, note: f.note ? f.note.value || null : null, commissionCents: com });
           if (!r || !r.ok) { f.querySelectorAll('button').forEach((x) => { x.disabled = false; }); notify(saveError(r, c, 0)); return; }
           if (kids && r.visit_id) await store.setVisitChildren(key, r.visit_id, kids).catch(() => null);
-          const msg = tRaw(r.mode === 2 ? 'bill.saved.2' : 'bill.saved.1', { guide: r.guide || '', bill: sum == null ? '' : c(sum) })
+          const groupGuide = r.mode !== 2 && st.mode === 'guide' && !!st.client;   // v159 : guide rattaché, présent dans un groupe d'agence ou de TC
+          const msg = tRaw(r.mode === 2 || groupGuide ? 'bill.saved.2' : 'bill.saved.1', { guide: (groupGuide ? $('#b-g').value : r.guide) || '', bill: sum == null ? '' : c(sum) })
             + (r.meals ? ` · ${tRaw('meal.due', { n: r.meals })}` : '');
           if (!r.client) ctx.go(`p/${key}`, msg);
           else ctx.go(`p/${key}/${r.duplicate ? 'deja' : 'passage'}/${r.visit_id}`, msg);
@@ -941,7 +942,7 @@ export function spaceView(space, tab = 'painel') {
   const rowTags = (v) => {
     const tags = [];
     if (v.direct) tags.push(t('vd.tag'));
-    if (v.mode === 2) tags.push(v.feeCents ? t('mode2.tag.fee', { fee: c(v.feeCents) }) : t('mode2.tag'));
+    if (v.mode === 2) tags.push(v.feeCents ? feeTxt(v, c, lang, 'mode2.tag.fee') : t('mode2.tag'));
     if (v.guidePresent && v.mode !== 2) tags.push(t('rs.present'));
     if (v.guideMeal) tags.push(t('rs.meal.tag'));
     if (v.incentive) tags.push(t(v.incentive === 'boost' ? 'bst.tag' : v.incentive === 'loyal' ? 'loyal.tag' : 'tier.tag'));   // v123, v143
@@ -1201,8 +1202,11 @@ export function spaceView(space, tab = 'painel') {
       if (csub === 'dias') return blackoutCard(space);
       // v157 : conditions du mode « guide présent » qui s'appliquent à cet établissement.
       const m2 = space.mode2Terms;
-      const m2Html = m2 ? `<div class="card"><h2 style="margin:0 0 6px">${t('m2.terms.title')}</h2><p style="margin:0">${t('m2.terms.text', { rate: (Math.round(m2.rate * 10000) / 100).toLocaleString(lang === 'fr' ? 'fr-FR' : 'pt-BR'), cap: c(m2.capCents) })}</p>
-        <p class="hint" style="margin:6px 0 0">${t(m2.rateOwn || m2.capOwn ? 'm2.terms.own' : 'm2.terms.general')}</p></div>` : '';
+      const m2Html = m2 ? `<div class="card"><h2 style="margin:0 0 8px">${t('m2.terms.title')}</h2>
+        <div class="spread" style="gap:12px"><span>${t('m2.terms.present')}</span><b style="white-space:nowrap">${t('m2.terms.rate', { rate: pctTxt(m2.rate, lang) })}</b></div>
+        <p class="hint" style="margin:4px 0 10px">${t('m2.terms.text', { cap: c(m2.capCents) })}${m2.capOwn ? ` ${t('m2.terms.own')}` : ''}</p>
+        <div class="spread" style="gap:12px"><span>${t('m2.terms.qr')}</span><b style="white-space:nowrap">${t('m2.terms.qr.none')}</b></div>
+        <p class="hint" style="margin:4px 0 0">${t('m2.terms.qr.hint')}</p></div>` : '';
       return `${currentRulesHtml(space, c)}${m2Html}${comissaoList}`;
     })(),
   }[tab];
@@ -1518,7 +1522,7 @@ function payView({ partner, city, visits, key, group }) {
           <label class="spread" style="font-weight:400;align-items:center">
             <span><input type="checkbox" name="sel" value="${esc(v.id)}"${!pre || pre.includes(v.id) ? ' checked' : ''} style="width:auto;margin-right:8px"><b>${esc(v.client || '?')}</b>
               <span class="hint">${v.partnerName ? ` · <b>${esc(v.partnerName)}</b>` : ''}${v.guideName ? ` · ${roleTag(v)}${esc(v.guideName)}` : ''} · ${esc(store.visitRef(v))} · ${fmtDay(v.at.slice(0, 10), lang)}</span></span>
-            <b>${c(v.dueCents)}${v.feeCents ? `<br><small class="hint">${t('mode2.pay.line', { com: c(v.declaredCents), fee: c(v.feeCents) })}</small>` : ''}</b>
+            <b>${c(v.dueCents)}${v.feeCents ? `<br><small class="hint">${feeTxt(v, c, lang, 'mode2.pay.line')}</small>` : ''}</b>
           </label></li>`).join('')}</ul>
           <p class="hint" style="margin:8px 0 0">${t('pay.contest')}</p></details>
         </div>
@@ -2212,4 +2216,13 @@ async function inssPage(partner, city, token, isManager, back) {
       }; });
     },
   };
+}
+
+// v159 : « 5 % da comissão » à côté des frais d'un passage (plafond du mois atteint : on le dit au lieu du taux).
+function pctTxt(rate, lang) { return (Math.round(rate * 10000) / 100).toLocaleString(lang === 'fr' ? 'fr-FR' : 'pt-BR'); }
+function feeTxt(v, c, lang, k) {
+  const p = { com: c(v.declaredCents), fee: c(v.feeCents) };
+  if (v.feeRate == null) return t(k, { ...p, how: '' });
+  const full = Math.abs(v.feeCents - Math.round(v.declaredCents * v.feeRate)) <= 1;
+  return t(k, { ...p, how: ` (${full ? tRaw('m2.terms.rate', { rate: pctTxt(v.feeRate, lang) }) : tRaw('mode2.cap')})` });
 }
