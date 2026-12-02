@@ -1216,6 +1216,7 @@ async function partners({ partnerList, cityList, city }) {
   // v95 : groupes d'établissements (Pix unique ou par loja).
   const groups = await store.listGroups();
   const actorShare = await store.getActorShare();   // v101
+  const trial = await store.getTrialSettings();   // v160 : gratuité
   const m2 = await store.getMode2Defaults();   // v157 : valeur générale des frais du mode « guide présent »
   const groupName = (id) => (groups.find((g) => g.id === id) || {}).name || '';
   const groupsCard = `<div class="card" id="groups"><h2>${t('admin.grp.title')}</h2><p class="hint">${t('admin.grp.hint')}</p>
@@ -1241,11 +1242,18 @@ async function partners({ partnerList, cityList, city }) {
       <div class="field" style="margin:0"><label>${t('admin.part.fees.rate')}</label><input name="rate" inputmode="decimal" style="width:90px" value="${pct(m2.rate)}"></div>
       <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" style="width:120px" value="${(m2.capCents / 100).toFixed(2).replace('.', ',')}"></div>
       <button class="btn small">${t('common.save')}</button></form>`;
+  const trialCard = !trial ? '' : `<form class="card row" id="trial-set" style="align-items:flex-end;gap:8px">
+      <div style="flex:1 1 220px"><h2 style="margin:0 0 4px">${t('admin.trial.title')}</h2><p class="hint" style="margin:0">${t('admin.trial.hint', { n: partners.filter((p) => p.trialStart).length, max: trial.max })}</p></div>
+      <label class="row" style="gap:6px;align-items:center"><input type="checkbox" name="open" style="width:auto"${trial.open ? ' checked' : ''}> ${t('admin.trial.open')}</label>
+      <div class="field" style="margin:0"><label>${t('admin.trial.days')}</label><input name="days" type="number" min="1" max="365" style="width:90px" value="${trial.days}"></div>
+      <div class="field" style="margin:0"><label>${t('admin.trial.activation')}</label><input name="activation" type="number" min="1" max="365" style="width:90px" value="${trial.activation}"></div>
+      <div class="field" style="margin:0"><label>${t('admin.trial.max')}</label><input name="max" type="number" min="0" max="100000" style="width:90px" value="${trial.max}"></div>
+      <button class="btn small">${t('common.save')}</button></form>`;
   const feeRate = () => (m2 ? m2.rate : 0.05);
   const feeCap = (p) => (p.mode2FeeCapCents != null ? p.mode2FeeCapCents : m2 ? m2.capCents : 9900);
   const feeOwn = (p) => p.mode2FeeCapCents != null;
   return {
-    html: `${groupsCard}${shareCard}${m2Card}<div class="card">
+    html: `${groupsCard}${shareCard}${m2Card}${trialCard}<div class="card">
       <h2>${t('admin.part.title')}</h2>
       <button type="button" class="btn ghost small" id="suspend-late">${t('admin.part.late')}</button>
       <ul class="list">${[...partnerList].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')).map((p) => `<li>
@@ -1301,6 +1309,7 @@ async function partners({ partnerList, cityList, city }) {
             <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" value="${p.mode2FeeCapCents != null ? esc((p.mode2FeeCapCents / 100).toFixed(2).replace('.', ',')) : ''}" placeholder="${m2 ? esc((m2.capCents / 100).toFixed(2).replace('.', ',')) : ''}" style="max-width:120px"></div>
             <button class="btn small secondary">${t('common.save')}</button></form>
           <p class="hint" style="margin:6px 0 0">${t('admin.part.fees.hint')} ${t('admin.part.fees.empty')}</p>
+          ${trial ? `<button type="button" class="btn small ghost" style="margin-top:8px" data-trial-id="${esc(p.id)}" data-trial-until="${esc(p.trialUntil)}">${p.trialUntil ? t('admin.trial.until', { date: fmtDay(p.trialUntil, getLang()) }) : t('admin.trial.none')}</button>` : ''}
         </details>
         <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" class="pj1" data-id="${esc(p.id)}" style="width:auto"${p.j1Enabled ? ' checked' : ''}> ${t('admin.part.j1')}</label>
         <details style="margin-top:8px"><summary>${t('admin.part.qr')}</summary>
@@ -1334,6 +1343,21 @@ async function partners({ partnerList, cityList, city }) {
         if (!(rate >= 0 && rate <= 0.5) || cap == null || cap < 0) { notify(tRaw('admin.part.fees.err')); return; }
         const ok = await store.setMode2Defaults(Math.round(rate * 10000) / 10000, cap).catch(() => false);
         if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic')); };
+      const tf = root.querySelector('#trial-set');   // v160
+      if (tf) tf.onsubmit = async (e) => { e.preventDefault();
+        const x = { open: tf.elements.open.checked, days: Number(tf.days.value), activation: Number(tf.activation.value), max: Number(tf.max.value) };
+        if (x.open && !trial.open && !confirm(tRaw('admin.trial.confirm', { n: x.days }))) return;
+        const ok = await store.setTrialSettings(x).catch(() => false);
+        if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic')); };
+      root.querySelectorAll('[data-trial-id]').forEach((b) => { b.onclick = async () => {
+        const v = prompt(tRaw('admin.trial.prompt'), b.dataset.trialUntil || new Date(Date.now() + 29 * 864e5).toISOString().slice(0, 10));
+        if (v === null) return;
+        const until = v.trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) { notify(tRaw('admin.founder.bad')); return; }
+        b.disabled = true;
+        try { await store.setPartnerTrialUntil(b.dataset.trialId, until); ctx.refresh(tRaw('common.saved')); }
+        catch { b.disabled = false; notify(tRaw('err.generic')); }
+      }; });
       const as = root.querySelector('#actor-share');
       if (as) as.onsubmit = async (e) => { e.preventDefault();
         const v = Number(String(as.share.value).trim().replace(',', '.'));

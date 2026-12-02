@@ -942,7 +942,7 @@ export function spaceView(space, tab = 'painel') {
   const rowTags = (v) => {
     const tags = [];
     if (v.direct) tags.push(t('vd.tag'));
-    if (v.mode === 2) tags.push(v.feeCents ? feeTxt(v, c, lang, 'mode2.tag.fee') : t('mode2.tag'));
+    if (v.mode === 2) tags.push(v.feeCents ? feeTxt(v, c, lang, 'mode2.tag.fee') : t(v.feeRate === 0 ? 'mode2.tag.free' : 'mode2.tag'));
     if (v.guidePresent && v.mode !== 2) tags.push(t('rs.present'));
     if (v.guideMeal) tags.push(t('rs.meal.tag'));
     if (v.incentive) tags.push(t(v.incentive === 'boost' ? 'bst.tag' : v.incentive === 'loyal' ? 'loyal.tag' : 'tier.tag'));   // v123, v143
@@ -1184,7 +1184,7 @@ export function spaceView(space, tab = 'painel') {
   const csub = tab === 'comissao' ? space.sub || '' : '';
   const gsub = tab === 'config' ? space.sub || '' : '';
   const body = {
-    painel: `${pendingCard({ city, visits, key })}${payHero}${partnerBento}${declareRow}${kpis2}${adjustmentsCard(adjustments, city, lang)}${startHtml}`,
+    painel: `${trialHtml(space.mode2Terms && space.mode2Terms.trial, lang)}${pendingCard({ city, visits, key })}${payHero}${partnerBento}${declareRow}${kpis2}${adjustmentsCard(adjustments, city, lang)}${startHtml}`,
     visitas: visitsCard(t('pd.all'), visits, true),
     pagamentos: `${payHero}<a class="card ios-row no-print" href="${base}/importar"><span style="flex:1;min-width:0"><b>${t('aj.import')}</b><br><small class="hint">${t('imp.row.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a><div class="pd-cols"><div class="pd-side">${payHistory}${chartCard}</div><div class="pd-side">${docsCard}${inssCard}${adjustmentsCard(adjustments, city, lang)}</div></div>`,
     equipe: teamHtml(space),
@@ -1203,6 +1203,7 @@ export function spaceView(space, tab = 'painel') {
       // v157 : conditions du mode « guide présent » qui s'appliquent à cet établissement.
       const m2 = space.mode2Terms;
       const m2Html = m2 ? `<div class="card"><h2 style="margin:0 0 8px">${t('m2.terms.title')}</h2>
+        ${trialHtml(m2.trial, lang)}
         <div class="spread" style="gap:12px"><span>${t('m2.terms.present')}</span><b style="white-space:nowrap">${t('m2.terms.rate', { rate: pctTxt(m2.rate, lang) })}</b></div>
         <p class="hint" style="margin:4px 0 10px">${t('m2.terms.text', { cap: c(m2.capCents) })}${m2.capOwn ? ` ${t('m2.terms.own')}` : ''}</p>
         <div class="spread" style="gap:12px"><span>${t('m2.terms.qr')}</span><b style="white-space:nowrap">${t('m2.terms.qr.none')}</b></div>
@@ -1522,7 +1523,7 @@ function payView({ partner, city, visits, key, group }) {
           <label class="spread" style="font-weight:400;align-items:center">
             <span><input type="checkbox" name="sel" value="${esc(v.id)}"${!pre || pre.includes(v.id) ? ' checked' : ''} style="width:auto;margin-right:8px"><b>${esc(v.client || '?')}</b>
               <span class="hint">${v.partnerName ? ` · <b>${esc(v.partnerName)}</b>` : ''}${v.guideName ? ` · ${roleTag(v)}${esc(v.guideName)}` : ''} · ${esc(store.visitRef(v))} · ${fmtDay(v.at.slice(0, 10), lang)}</span></span>
-            <b>${c(v.dueCents)}${v.feeCents ? `<br><small class="hint">${feeTxt(v, c, lang, 'mode2.pay.line')}</small>` : ''}</b>
+            <b>${c(v.dueCents)}${v.feeCents ? `<br><small class="hint">${feeTxt(v, c, lang, 'mode2.pay.line')}</small>` : v.mode === 2 && v.feeRate === 0 ? `<br><small class="hint">${t('mode2.pay.free')}</small>` : ''}</b>
           </label></li>`).join('')}</ul>
           <p class="hint" style="margin:8px 0 0">${t('pay.contest')}</p></details>
         </div>
@@ -2225,4 +2226,10 @@ function feeTxt(v, c, lang, k) {
   if (v.feeRate == null) return t(k, { ...p, how: '' });
   const full = Math.abs(v.feeCents - Math.round(v.declaredCents * v.feeRate)) <= 1;
   return t(k, { ...p, how: ` (${full ? tRaw('m2.terms.rate', { rate: pctTxt(v.feeRate, lang) }) : tRaw('mode2.cap')})` });
+}
+// v160 : gratuité des frais Kombrio (en attente, en cours, derniers jours). Terminée : rien.
+function trialHtml(x, lang) {
+  if (!x || x.state === 'ended') return '';
+  if (x.state === 'waiting') return `<div class="notice" style="margin-bottom:10px">${t('trial.waiting', { n: x.days, date: fmtDay(x.activateBy, lang) })}</div>`;
+  return `<div class="notice" style="margin-bottom:10px">${t(x.left <= 7 ? 'trial.last' : 'trial.active', { date: fmtDay(x.until, lang), n: x.left })}</div>`;
 }
