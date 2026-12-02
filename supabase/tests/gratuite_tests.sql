@@ -1,4 +1,4 @@
--- Kombrio · tests de la v160 (094) : 30 jours sans frais. Transaction annulée à la fin.
+-- Kombrio · tests de la v160-v161 (094, 095) : 30 jours sans frais. Transaction annulée à la fin.
 do $$
 declare
   admin_id uuid := (select id from profiles where role = 'admin' limit 1);
@@ -36,12 +36,19 @@ begin
   r := record_direct_sale('P-TR2', (select code from guides where id = g), 100000, 1);
   select * into v from visits where partner_id = q2;
   if v.fee_cents = 500 and partner_mode2_terms(q2)->>'trial' is null then pass := pass + 1; else fail := fail + 1; out := out || ' [4 ' || r::text || ' ' || coalesce(v.fee_cents::text, '-') || ']'; end if;
-  -- 5. Client avec QR (mode 1) : démarre aussi la période, partage 80/20 inchangé.
+  -- 5. Client seul avec QR (mode 1) : 80/20, ne démarre pas la période ; le guide identifié ensuite (présent) la démarre, frais 0.
   insert into stays (guide_id, client, people, start_day, end_day, token) values (g, 'TR', 2, today, today + 2, 'C-TR') returning id into sid;
   insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day, commission_rate, platform_share) values (sid, q3, g, 2, 2, today, 0.10, 0.20) returning * into v;
   update visits set mode = 1, guide_present = false, invoice_cents = 100000, declared_cents = 10000, computed_cents = 10000, status = 'declared', declared_at = now() where id = v.id returning * into v;
-  if v.mode = 1 and v.fee_cents = 0 and v.platform_share = 0.20 and (select trial_start = today from partners where id = q3)
-    then pass := pass + 1; else fail := fail + 1; out := out || format(' [5 m=%s f=%s p=%s]', v.mode, v.fee_cents, v.platform_share); end if;
+  ok := v.mode = 1 and v.fee_cents = 0 and v.platform_share = 0.20 and (select trial_start is null from partners where id = q3)
+    and partner_mode2_terms(q3)->'trial'->>'state' = 'waiting';
+  update visits set guide_present = true, mode = 2 where id = v.id returning * into v;
+  if ok and v.mode = 2 and v.fee_cents = 0 and v.fee_rate = 0 and (select trial_start = today from partners where id = q3)
+    then pass := pass + 1; else fail := fail + 1; out := out || format(' [5 ok=%s m=%s f=%s]', ok, v.mode, v.fee_cents); end if;
+  -- 5 bis. Vente d'une Tour Company : ne démarre pas la période.
+  update partners set trial_start = null, trial_until = null where id = q3;
+  update visits set actor_role = 'tc', declared_cents = 10001 where id = v.id;
+  if (select trial_start is null from partners where id = q3) then pass := pass + 1; else fail := fail + 1; out := out || ' [5b TC]'; end if;
   -- 6. Après la fin : 5 % de nouveau ; l'admin prolonge : 0.
   update partners set trial_start = today - 31, trial_until = today - 2 where id = q1;
   ok := (select fee = 500 and rate = 0.05 from mode2_fee(q1, gen_random_uuid(), 10000, now())) and (select fee = 0 from mode2_fee(q1, gen_random_uuid(), 10000, now() - interval '2 days'))
