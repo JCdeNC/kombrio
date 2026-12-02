@@ -8,9 +8,9 @@
     { ico: '🍽️', title: 'Seus clientes chegam com um guia?', text: 'A Kombrio registra as indicações, calcula e gerencia as comissões por você.' },
     { ico: '📱', title: 'Escaneie o QR do cliente', text: 'Um segundo, com a câmera do celular. Nada para instalar.', mock: 'scan' },
     { ico: '🧾', title: 'Digite o valor da conta', text: 'A comissão é calculada sozinha, com a taxa que você escolhe.', mock: 'bill', ms: 8000 },
-    { ico: '💸', title: 'Um só Pix por mês', text: 'A Kombrio repassa a cada guia, Tour Company ou agência.', mock: 'pix' },
+    { ico: '💸', title: 'Um só Pix', text: 'Para todos. A Kombrio repassa a cada guia, Tour Company ou agência.', mock: 'pix' },
     { ico: '✅', title: 'Zero planilha. Zero cobrança.', text: 'Tudo registrado, com comprovante e relatório para o seu contador.' },
-    { end: true, title: 'Cadastro gratuito.', text: 'Você só paga as comissões que definir.' }
+    { end: true, title: 'Cadastro gratuito.', text: 'Você define a comissão. Guia presente: mais 5 % de taxa sobre ela. Cliente com QR: nada a mais.' }
   ];
   var MOCKS = {
     scan: '<div class="pub-phone"><div class="pub-ok">✓ Visita registrada</div><div class="pub-line"><span>Guia</span><b>Ana Souza</b></div><div class="pub-line"><span>Pessoas</span><b>4</b></div></div>',

@@ -2,7 +2,7 @@
 // 1. La personne décrit son problème ou choisit un sujet : l'assistant répond avec la FAQ (mots-clés, pas d'IA).
 // 2. Si la réponse ne suffit pas, elle envoie une alerte à Kombrio, jamais à l'autre partie.
 import { t, tRaw, getLang } from '../i18n.js';
-import { faqList } from '../faq.js';
+import { faqList, LATE_ANNOUNCED } from '../faq.js';
 import { esc } from '../util.js';
 import * as store from '../store.js';
 import { tutoLinks } from './tuto.js';
@@ -61,7 +61,7 @@ export function openHelp({ kind, about = '', visitId = null, send, onSent, findC
     } else if (st.step === 'answer') {
       const auto = f && !HUMAN.includes(f);
       body = `<div class="help-ai"><b>${auto ? `${t('help.ai')} · ` : ''}${f ? t(`${pre(kind)}${f}.l`) : t('help.noanswer')}</b>
-          <p>${auto ? t(`${pre(kind)}${f}.a`) : f ? t('help.human') : t('help.nomatch')}</p></div>
+          <p>${auto ? t(`${pre(kind)}${f}.a${f === 'late' && !LATE_ANNOUNCED ? '0' : ''}`) : f ? t('help.human') : t('help.nomatch')}</p></div>
         <div class="row" style="gap:6px">${auto ? `<button class="btn" data-h="ok">${t('help.ok')}</button><button class="btn secondary" data-h="form">${t('help.no')}</button>`
           : `<button class="btn" data-h="form">${t('help.notify')}</button>`}</div>`;
     } else if (st.step === 'form') {

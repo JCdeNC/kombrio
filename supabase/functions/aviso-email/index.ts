@@ -1,4 +1,4 @@
-// Fonction Supabase « aviso-email » (v56 ; bienvenue partenaire v91 ; rappel des passages v59 ; bilan hebdomadaire admin + n° Brevo v66) : envoie les e-mails du cycle notés dans la boîte d'envoi (table mail_outbox).
+// Fonction Supabase « aviso-email » (v56 ; langue du destinataire v173 ; bienvenue partenaire v91 ; rappel des passages v59 ; bilan hebdomadaire admin + n° Brevo v66) : envoie les e-mails du cycle notés dans la boîte d'envoi (table mail_outbox).
 // Appelée par la base (script 031) avec le numéro interne de l'e-mail, juste après sa mise en file.
 // Sûre même si quelqu'un l'appelle à la main : elle n'envoie qu'un e-mail existant, encore « queued », une seule fois.
 // Secret déjà en place : BREVO_API_KEY.
@@ -11,7 +11,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const brl = (c: unknown) => (Number(c ?? 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const monthLabel = (m: string) => { const [y, mo] = String(m).split('-').map(Number); return `${MONTHS[(mo || 1) - 1]} de ${y}`; };
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const monthLabel = (m: string, fr = false) => { const [y, mo] = String(m).split('-').map(Number); return fr ? `${MOIS[(mo || 1) - 1]} ${y}` : `${MONTHS[(mo || 1) - 1]} de ${y}`; };
 
 const box = (title: string, body: string, link: string, label: string) => `<div style="font-family:Arial,Helvetica,sans-serif;color:#102C38;max-width:520px">
   <h2 style="margin:0 0 12px">${title}</h2>${body}
@@ -20,57 +21,102 @@ const box = (title: string, body: string, link: string, label: string) => `<div 
 const row = (a: string, b: string, strong = false) =>
   `<tr><td style="padding:4px 12px 4px 0;color:#5B6F78">${a}</td><td style="padding:4px 0;text-align:right">${strong ? `<b>${b}</b>` : b}</td></tr>`;
 
+// v173 : pied de page et textes dans la langue du destinataire (portugais si elle manque).
+const FOOT_PT = 'Kombrio · e-mail automático, não responda. Dúvidas: contato@kombrio.com.br';
+const FOOTS: Record<string, string> = {
+  fr: 'Kombrio · e-mail automatique, ne pas répondre. Questions : contato@kombrio.com.br',
+  en: 'Kombrio · automatic e-mail, do not reply. Questions: contato@kombrio.com.br',
+  es: 'Kombrio · e-mail automático, no responda. Dudas: contato@kombrio.com.br',
+  de: 'Kombrio · automatische E-Mail, bitte nicht antworten. Fragen: contato@kombrio.com.br',
+};
+const foot = (html: string, lang: unknown) => html.replace(FOOT_PT, FOOTS[String(lang)] || FOOT_PT);
+const pickL = <T,>(d: Record<string, T>, lang: unknown): T => d[String(lang)] || d.pt;
+const PAYOUT: Record<string, Record<string, string>> = {
+  pt: { s: 'repasse nº {n} enviado:', h: 'Olá {name}, seu repasse foi enviado', r1: 'Repasse', r2: 'Valor bruto (sua parte)', r3: 'INSS retido (em nome dos parceiros)', r4: 'Valor líquido por Pix', r5: 'Referência', t: 'Confirme o recebimento no aplicativo para liberar o próximo repasse.', rpa: 'O detalhe inclui o recibo (RPA) de cada parceiro, para imprimir.', b: 'Ver o detalhe e confirmar' },
+  fr: { s: 'virement nº {n} envoyé :', h: 'Bonjour {name}, votre virement est parti', r1: 'Virement', r2: 'Montant brut (votre part)', r3: 'INSS retenu (au nom des établissements)', r4: 'Montant net par Pix', r5: 'Référence', t: 'Confirmez la réception dans l’application pour débloquer le prochain virement.', rpa: 'Le détail contient le reçu (RPA) de chaque établissement, à imprimer.', b: 'Voir le détail et confirmer' },
+  en: { s: 'payout no. {n} sent:', h: 'Hello {name}, your payout has been sent', r1: 'Payout', r2: 'Gross amount (your share)', r3: 'INSS withheld (on behalf of the venues)', r4: 'Net amount by Pix', r5: 'Reference', t: 'Confirm receipt in the app to release the next payout.', rpa: 'The details include the receipt (RPA) of each venue, ready to print.', b: 'See the details and confirm' },
+  es: { s: 'pago nº {n} enviado:', h: 'Hola {name}, su pago fue enviado', r1: 'Pago', r2: 'Importe bruto (su parte)', r3: 'INSS retenido (en nombre de los establecimientos)', r4: 'Importe neto por Pix', r5: 'Referencia', t: 'Confirme el cobro en la aplicación para liberar el próximo pago.', rpa: 'El detalle incluye el recibo (RPA) de cada establecimiento, para imprimir.', b: 'Ver el detalle y confirmar' },
+  de: { s: 'Auszahlung Nr. {n} gesendet:', h: 'Hallo {name}, Ihre Auszahlung ist unterwegs', r1: 'Auszahlung', r2: 'Bruttobetrag (Ihr Anteil)', r3: 'Einbehaltener INSS (im Namen der Lokale)', r4: 'Nettobetrag per Pix', r5: 'Referenz', t: 'Bestätigen Sie den Eingang in der App, um die nächste Auszahlung freizugeben.', rpa: 'Die Details enthalten den Beleg (RPA) jedes Lokals zum Ausdrucken.', b: 'Details ansehen und bestätigen' },
+};
+const PARTNER_KINDS = ['payment_verified', 'payment_rejected', 'month_closed', 'visits_pending'];
+// Langue du destinataire : la file ne la donne pas pour ces e-mails ; on la lit, sans jamais bloquer l'envoi.
+async function langOf(kind: string, email: string, p: Record<string, unknown>): Promise<string> {
+  try {
+    if (p.lang) return String(p.lang);
+    const e = encodeURIComponent(String(email || ''));
+    const path = kind === 'payout_paid' ? `/rest/v1/guides?email=eq.${e}&select=lang&limit=1`
+      : PARTNER_KINDS.includes(kind) ? `/rest/v1/partners?manager_email=eq.${e}&select=lang${p.partner ? `&name=eq.${encodeURIComponent(String(p.partner))}` : ''}&limit=1` : '';
+    if (!path) return 'pt';
+    const r = await admin(path);
+    return r.ok ? String((await r.json())?.[0]?.lang || 'pt') : 'pt';
+  } catch { return 'pt'; }
+}
+
 function build(kind: string, p: Record<string, unknown>): { subject: string; html: string } | null {
   if (kind === 'payout_paid') {
+    // v173 : dans la langue du guide (5 langues).
     const inss = Number(p.inss_cents ?? 0) > 0;
+    const X = pickL(PAYOUT, p.lang);
     return {
-      subject: `Kombrio · repasse nº ${p.num} enviado: ${brl(p.net_cents)}`,
-      html: box(`Olá ${esc(p.name)}, seu repasse foi enviado`,
-        `<table style="border-collapse:collapse;width:100%">${row('Repasse', `nº ${esc(p.num)}`)}${row('Valor bruto (sua parte)', brl(p.gross_cents))}
-          ${inss ? row('INSS retido (em nome dos parceiros)', `− ${brl(p.inss_cents)}`) : ''}${row('Valor líquido por Pix', brl(p.net_cents), true)}
-          ${p.reference ? row('Referência', esc(p.reference)) : ''}</table>
-         <p style="margin:16px 0 0">Confirme o recebimento no aplicativo para liberar o próximo repasse.${inss ? ' O detalhe inclui o recibo (RPA) de cada parceiro, para imprimir.' : ''}</p>`,
-        `https://app.kombrio.com.br/guide/#/repasse/${p.payout_id}`, 'Ver o detalhe e confirmar'),
+      subject: `Kombrio · ${X.s.replace('{n}', String(p.num ?? ''))} ${brl(p.net_cents)}`,
+      html: foot(box(X.h.replace('{name}', esc(p.name)),
+        `<table style="border-collapse:collapse;width:100%">${row(X.r1, `nº ${esc(p.num)}`)}${row(X.r2, brl(p.gross_cents))}
+          ${inss ? row(X.r3, `− ${brl(p.inss_cents)}`) : ''}${row(X.r4, brl(p.net_cents), true)}
+          ${p.reference ? row(X.r5, esc(p.reference)) : ''}</table>
+         <p style="margin:16px 0 0">${X.t}${inss ? ` ${X.rpa}` : ''}</p>`,
+        `https://app.kombrio.com.br/guide/#/repasse/${p.payout_id}`, X.b), p.lang),
     };
   }
   if (kind === 'payment_verified') {
+    const fr = p.lang === 'fr';
     return {
-      subject: `Kombrio · Pix nº ${p.num} confirmado`,
-      html: box(`Pix recebido, obrigado${p.manager ? `, ${esc(p.manager)}` : ''}!`,
-        `<p>Confirmamos o recebimento do seu Pix de <b>${brl(p.amount_cents)}</b> (pagamento nº ${esc(p.num)}, ${esc(p.partner)}).
+      subject: fr ? `Kombrio · Pix nº ${p.num} confirmé` : `Kombrio · Pix nº ${p.num} confirmado`,
+      html: foot(box(fr ? `Pix reçu, merci${p.manager ? `, ${esc(p.manager)}` : ''} !` : `Pix recebido, obrigado${p.manager ? `, ${esc(p.manager)}` : ''}!`,
+        fr ? `<p>Nous confirmons la réception de votre Pix de <b>${brl(p.amount_cents)}</b> (paiement nº ${esc(p.num)}, ${esc(p.partner)}).
+         Kombrio reverse maintenant la part de chaque guide, en votre nom.</p>`
+          : `<p>Confirmamos o recebimento do seu Pix de <b>${brl(p.amount_cents)}</b> (pagamento nº ${esc(p.num)}, ${esc(p.partner)}).
          A Kombrio repassa agora a parte de cada guia, em seu nome.</p>`,
-        'https://app.kombrio.com.br/partner/', 'Abrir meu espaço'),
+        'https://app.kombrio.com.br/partner/', fr ? 'Ouvrir mon espace' : 'Abrir meu espaço'), fr ? 'fr' : 'pt'),
     };
   }
   if (kind === 'payment_rejected') {
+    const fr = p.lang === 'fr';
     return {
-      subject: `Kombrio · Pix nº ${p.num} não confirmado`,
-      html: box('Não conseguimos confirmar seu Pix',
-        `<p>O pagamento nº ${esc(p.num)} de <b>${brl(p.amount_cents)}</b> (${esc(p.partner)}) não foi confirmado.</p>
+      subject: fr ? `Kombrio · Pix nº ${p.num} non confirmé` : `Kombrio · Pix nº ${p.num} não confirmado`,
+      html: foot(box(fr ? 'Nous n’avons pas pu confirmer votre Pix' : 'Não conseguimos confirmar seu Pix',
+        `<p>${fr ? `Le paiement nº ${esc(p.num)} de <b>${brl(p.amount_cents)}</b> (${esc(p.partner)}) n’a pas été confirmé.`
+          : `O pagamento nº ${esc(p.num)} de <b>${brl(p.amount_cents)}</b> (${esc(p.partner)}) não foi confirmado.`}</p>
          ${p.note ? `<blockquote style="margin:0;padding:12px 16px;background:#F4F7F8;border-left:4px solid #F6B73C">${esc(p.note)}</blockquote>` : ''}
-         <p>As visitas voltaram para « a pagar ». Envie um novo Pix com o comprovante no seu espaço.</p>`,
-        'https://app.kombrio.com.br/partner/', 'Abrir meu espaço'),
+         <p>${fr ? 'Les visites sont revenues dans « à payer ». Envoyez un nouveau Pix avec le reçu dans votre espace.'
+          : 'As visitas voltaram para « a pagar ». Envie um novo Pix com o comprovante no seu espaço.'}</p>`,
+        'https://app.kombrio.com.br/partner/', fr ? 'Ouvrir mon espace' : 'Abrir meu espaço'), fr ? 'fr' : 'pt'),
     };
   }
   if (kind === 'month_closed') {
     const due = Number(p.to_pay_cents ?? 0);
+    const fr = p.lang === 'fr';
+    const mes = monthLabel(String(p.month), fr);
     return {
-      subject: `Kombrio · demonstrativo de ${monthLabel(String(p.month))} (${p.doc_code})`,
-      html: box(`Seu demonstrativo de ${monthLabel(String(p.month))} está pronto`,
-        `<table style="border-collapse:collapse;width:100%">${row('Documento', `${esc(p.doc_code)} · versão ${esc(p.version)}`)}
-          ${row('Comissões do mês', brl(p.commission_cents))}${due > 0 ? row('A pagar', brl(due), true) : ''}</table>
-         <p style="margin:16px 0 0">Abra « Meu mês » no seu espaço para baixar o demonstrativo (PDF ou Excel). Seu contador o vê pelo link do relatório.</p>`,
-        'https://app.kombrio.com.br/partner/', 'Abrir meu espaço'),
+      subject: fr ? `Kombrio · relevé de ${mes} (${p.doc_code})` : `Kombrio · demonstrativo de ${mes} (${p.doc_code})`,
+      html: foot(box(fr ? `Votre relevé de ${mes} est prêt` : `Seu demonstrativo de ${mes} está pronto`,
+        `<table style="border-collapse:collapse;width:100%">${row('Document' + (fr ? '' : 'o'), `${esc(p.doc_code)} · ${fr ? 'version' : 'versão'} ${esc(p.version)}`)}
+          ${row(fr ? 'Commissions du mois' : 'Comissões do mês', brl(p.commission_cents))}${due > 0 ? row(fr ? 'À payer' : 'A pagar', brl(due), true) : ''}</table>
+         <p style="margin:16px 0 0">${fr ? 'Ouvrez « Mon mois » dans votre espace pour télécharger le relevé (PDF ou Excel). Votre comptable le voit avec le lien du relevé.'
+          : 'Abra « Meu mês » no seu espaço para baixar o demonstrativo (PDF ou Excel). Seu contador o vê pelo link do relatório.'}</p>`,
+        'https://app.kombrio.com.br/partner/', fr ? 'Ouvrir mon espace' : 'Abrir meu espaço'), fr ? 'fr' : 'pt'),
     };
   }
   if (kind === 'visits_pending') {
     const n = Number(p.count ?? 0);
+    const fr = p.lang === 'fr';
     return {
-      subject: `Kombrio · ${n} visita(s) sem valor de conta`,
-      html: box(`Olá ${esc(p.manager || p.partner)}, faltam valores de conta`,
-        `<p style="margin:0">${n} grupo(s) Kombrio passaram no ${esc(p.partner)} e ainda estão « Pendentes », sem o valor da conta.</p>
+      subject: fr ? `Kombrio · ${n} visite(s) sans montant d’addition` : `Kombrio · ${n} visita(s) sem valor de conta`,
+      html: foot(box(fr ? `Bonjour ${esc(p.manager || p.partner)}, il manque des montants` : `Olá ${esc(p.manager || p.partner)}, faltam valores de conta`,
+        fr ? `<p style="margin:0">${n} groupe(s) Kombrio sont passés chez ${esc(p.partner)} et sont encore « En attente », sans le montant de l’addition.</p>
+         <p style="margin:12px 0 0">Saisissez le montant (ou « N’a pas consommé ») dans « En attente maintenant », dans votre espace : une minute suffit.</p>`
+          : `<p style="margin:0">${n} grupo(s) Kombrio passaram no ${esc(p.partner)} e ainda estão « Pendentes », sem o valor da conta.</p>
          <p style="margin:12px 0 0">Lance o valor (ou « Não consumiu ») em « Pendentes agora », no seu espaço: leva um minuto.</p>`,
-        'https://app.kombrio.com.br/partner/', 'Lançar os valores'),
+        'https://app.kombrio.com.br/partner/', fr ? 'Saisir les montants' : 'Lançar os valores'), fr ? 'fr' : 'pt'),
     };
   }
   if (kind === 'j1_reminder') {
@@ -91,17 +137,17 @@ function build(kind: string, p: Record<string, unknown>): { subject: string; htm
   }
   if (kind === 'partner_welcome') {
     // v91 : bienvenue au partenaire validé, dans la langue de son inscription (portugais par défaut).
-    const W: Record<string, { s: string; h: string; b: string; l: string; f: string }> = {
-      pt: { s: 'Bem-vindo à Kombrio', h: 'Bem-vindo à Kombrio{m}!', b: 'O cadastro de <b>{p}</b> foi validado: o seu espaço de parceiro está ativo. Os guias já podem trazer clientes e você registra cada visita escaneando o QR do cliente.', l: 'Abrir meu espaço', f: 'Kombrio · e-mail automático, não responda. Dúvidas: contato@kombrio.com.br' },
-      fr: { s: 'Bienvenue chez Kombrio', h: 'Bienvenue chez Kombrio{m} !', b: 'L’inscription de <b>{p}</b> est validée : votre espace partenaire est actif. Les guides peuvent maintenant vous amener des clients ; vous enregistrez chaque visite en scannant le QR du client.', l: 'Ouvrir mon espace', f: 'Kombrio · e-mail automatique, ne pas répondre. Questions : contato@kombrio.com.br' },
-      en: { s: 'Welcome to Kombrio', h: 'Welcome to Kombrio{m}!', b: '<b>{p}</b> has been approved: your partner space is active. Guides can now bring you customers; you record each visit by scanning the customer’s QR code.', l: 'Open my space', f: 'Kombrio · automatic e-mail, do not reply. Questions: contato@kombrio.com.br' },
-      es: { s: 'Bienvenido a Kombrio', h: '¡Bienvenido a Kombrio{m}!', b: 'El registro de <b>{p}</b> fue validado: su espacio de socio está activo. Los guías ya pueden traerle clientes; usted registra cada visita escaneando el QR del cliente.', l: 'Abrir mi espacio', f: 'Kombrio · e-mail automático, no responda. Dudas: contato@kombrio.com.br' },
+    const W: Record<string, { s: string; h: string; b: string; l: string; f: string; n: string[] }> = {
+      pt: { s: 'Bem-vindo à Kombrio', h: 'Bem-vindo à Kombrio{m}!', b: 'O cadastro de <b>{p}</b> foi validado: o seu espaço de parceiro está ativo. Os guias já podem trazer clientes e você registra cada visita escaneando o QR do cliente.', l: 'Abrir meu espaço', f: 'Kombrio · e-mail automático, não responda. Dúvidas: contato@kombrio.com.br', n: ['Próximos passos', 'Defina a sua comissão em Ajustes › Comissão. Guia presente: o guia recebe 100 % e você paga 5 % de taxa Kombrio sobre ela. Cliente com QR: nada a mais.', 'Convide a sua equipe em Ajustes › Equipe.', 'Escaneie a primeira visita: toque em « Escanear », no centro da barra.'] },
+      fr: { s: 'Bienvenue chez Kombrio', h: 'Bienvenue chez Kombrio{m} !', b: 'L’inscription de <b>{p}</b> est validée : votre espace partenaire est actif. Les guides peuvent maintenant vous amener des clients ; vous enregistrez chaque visite en scannant le QR du client.', l: 'Ouvrir mon espace', f: 'Kombrio · e-mail automatique, ne pas répondre. Questions : contato@kombrio.com.br', n: ['Prochaines étapes', 'Réglez votre commission dans Réglages › Commission. Guide présent : le guide reçoit 100 % et vous payez 5 % de frais Kombrio dessus. Client avec QR : rien en plus.', 'Invitez votre équipe dans Réglages › Équipe.', 'Scannez la première visite : touchez « Scanner », au centre de la barre.'] },
+      en: { s: 'Welcome to Kombrio', h: 'Welcome to Kombrio{m}!', b: '<b>{p}</b> has been approved: your partner space is active. Guides can now bring you customers; you record each visit by scanning the customer’s QR code.', l: 'Open my space', f: 'Kombrio · automatic e-mail, do not reply. Questions: contato@kombrio.com.br', n: ['Next steps', 'Set your commission. Guide present: the guide receives 100% and you pay a 5% Kombrio fee on it. Client with QR: nothing extra.', 'Invite your team.', 'Scan the first visit with the button in the centre of the bar.'] },
+      es: { s: 'Bienvenido a Kombrio', h: '¡Bienvenido a Kombrio{m}!', b: 'El registro de <b>{p}</b> fue validado: su espacio de socio está activo. Los guías ya pueden traerle clientes; usted registra cada visita escaneando el QR del cliente.', l: 'Abrir mi espacio', f: 'Kombrio · e-mail automático, no responda. Dudas: contato@kombrio.com.br', n: ['Próximos pasos', 'Defina su comisión. Guía presente: el guía recibe el 100 % y usted paga un 5 % de tasa Kombrio sobre ella. Cliente con QR: nada más.', 'Invite a su equipo.', 'Escanee la primera visita con el botón central de la barra.'] },
     };
     const w = W[String(p.lang)] || (p.lang === 'de' ? W.en : W.pt);
     const m = p.manager ? `, ${esc(p.manager)}` : '';
     return {
       subject: `${w.s} · ${String(p.partner ?? '')}`,
-      html: box(w.h.replace('{m}', m), `<p>${w.b.replace('{p}', esc(p.partner))}</p>`, 'https://app.kombrio.com.br/partner/', w.l)
+      html: box(w.h.replace('{m}', m), `<p>${w.b.replace('{p}', esc(p.partner))}</p><p style="margin:12px 0 4px"><b>${w.n[0]}</b></p><ol style="margin:0;padding-left:20px">${w.n.slice(1).map((s) => `<li style="margin:0 0 6px">${s}</li>`).join('')}</ol>`, 'https://app.kombrio.com.br/partner/', w.l)
         .replace('Kombrio · e-mail automático, não responda. Dúvidas: contato@kombrio.com.br', w.f),
     };
   }
@@ -178,7 +224,9 @@ Deno.serve(async (req) => {
     const m = (await claim.json())?.[0];
     if (!m) return json({ ok: true, skipped: true });
     claimed = { id, attempts: m.attempts || 0 };
-    const mail = build(m.kind, m.payload || {});
+    const payload = m.payload || {};
+    if (m.kind === 'payout_paid' || PARTNER_KINDS.includes(m.kind)) payload.lang = await langOf(m.kind, m.to_email, payload);
+    const mail = build(m.kind, payload);
     const fail = async (err: string) => {
       await admin(`/rest/v1/mail_outbox?id=eq.${id}`, { method: 'PATCH',
         body: JSON.stringify({ status: 'failed', sent_at: null, attempts: (m.attempts || 0) + 1, last_error: err.slice(0, 300) }) });

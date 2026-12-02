@@ -1,8 +1,8 @@
 // KOMBRIO DEMO COMPLETA (v104, 18/11/2026) : présentation aux établissements (3 min), en portugais du Brésil,
 // qui se termine sur l'inscription. La version courte (« pub ») est demo/index.html + pub.js.
 // Tout est fictif et calculé dans la page : aucune connexion à Supabase, aucun Pix, aucune donnée enregistrée.
-// Mêmes règles de calcul que l'application : commission = addition × taux ; guide = 80 % arrondi au centavo
-// inférieur, Kombrio = le reste ; INSS du guide CPF = 11 % de sa part, arrondi (comme le script 028).
+// Mêmes règles de calcul que l'application (v173) : commission = addition × taux. Guide présent : guide = 100 %, l'établissement
+// paie 5 % de frais Kombrio en plus. Client seul avec QR : guide = 80 % arrondi au centavo inférieur, Kombrio = le reste ; INSS du guide CPF = 11 % de sa part, arrondi (comme le script 028).
 // Écrit sans syntaxe récente (?. ??) pour les vieux téléphones (exigence : iOS 13.4 / Chrome 80).
 (function () {
   'use strict';
@@ -12,18 +12,21 @@
   var FAQ = '../faq/?s=partner';
 
   var GUIDE_SHARE = 0.8;
+  var FEE_RATE = 0.05;
   var INSS_RATE = 0.11;
   var TOTAL = 10;
 
   var state;
   function reset() {
-    state = { step: 1, bill: 50000, rate: 10, scanned: false, stage: 2, cpf: true, paid: false };
+    state = { step: 1, bill: 50000, rate: 10, scanned: false, stage: 2, cpf: true, paid: false, present: true };
   }
   reset();
 
   // ---------- Calculs (centavos) ----------
   function commission(bill, rate) { return Math.round(bill * rate / 100); }
-  function guidePart(c) { return Math.floor(c * GUIDE_SHARE); }
+  function guidePart(c, present) { return present ? c : Math.floor(c * GUIDE_SHARE); }
+  function feeOf(c, present) { return present ? Math.round(c * FEE_RATE) : 0; }
+  function kombrioPart(c, present) { return present ? feeOf(c, true) : c - guidePart(c, false); }
   function inss(g) { return Math.round(g * INSS_RATE); }
   function brl(c) { return (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
   function day(offset) {
@@ -38,20 +41,20 @@
   function monthRows() {
     var r = state.rate;
     return [
-      { d: day(-14), guide: 'Bruno Lima', p: 2, bill: 18000 },
-      { d: day(-11), guide: 'Ana Souza', p: 6, bill: 72000 },
-      { d: day(-8), guide: 'Carla Mendes', p: 3, bill: 26000 },
-      { d: day(-5), guide: 'Bruno Lima', p: 5, bill: 41000 },
-      { d: day(0), guide: 'Ana Souza', p: 4, bill: state.bill, now: true }
-    ].map(function (x) { x.c = commission(x.bill, r); return x; });
+      { d: day(-14), guide: 'Bruno Lima', p: 2, bill: 18000, pr: true },
+      { d: day(-11), guide: 'Ana Souza', p: 6, bill: 72000, pr: true },
+      { d: day(-8), guide: 'Carla Mendes', p: 3, bill: 26000, pr: false },
+      { d: day(-5), guide: 'Bruno Lima', p: 5, bill: 41000, pr: false },
+      { d: day(0), guide: 'Ana Souza', p: 4, bill: state.bill, pr: state.present, now: true }
+    ].map(function (x) { x.c = commission(x.bill, r); x.f = feeOf(x.c, x.pr); return x; });
   }
   function anaRows() {
     return [
-      { d: day(-11), place: REST, p: 6, bill: 72000, rate: state.rate },
-      { d: day(-9), place: 'Bistrô Santa Teresa', p: 3, bill: 30000, rate: 12 },
-      { d: day(-2), place: 'Loja Arte Rio', p: 2, bill: 25000, rate: 8 },
-      { d: day(0), place: REST, p: 4, bill: state.bill, rate: state.rate, now: true }
-    ].map(function (x) { x.c = commission(x.bill, x.rate); x.g = guidePart(x.c); x.i = state.cpf ? inss(x.g) : 0; return x; });
+      { d: day(-11), place: REST, p: 6, bill: 72000, rate: state.rate, pr: true },
+      { d: day(-9), place: 'Bistrô Santa Teresa', p: 3, bill: 30000, rate: 12, pr: true },
+      { d: day(-2), place: 'Loja Arte Rio', p: 2, bill: 25000, rate: 8, pr: false },
+      { d: day(0), place: REST, p: 4, bill: state.bill, rate: state.rate, pr: state.present, now: true }
+    ].map(function (x) { x.c = commission(x.bill, x.rate); x.g = guidePart(x.c, x.pr); x.i = state.cpf ? inss(x.g) : 0; return x; });
   }
 
   // ---------- Écrans ----------
@@ -64,7 +67,7 @@
       + '<ul class="dm-points">'
       + '<li><span class="dm-ico">✓</span><span><b>Cada cliente trazido por um guia fica registrado</b>, na hora, com data e número de pessoas.</span></li>'
       + '<li><span class="dm-ico">✓</span><span><b>A comissão é calculada sozinha</b> com a taxa que você combinou.</span></li>'
-      + '<li><span class="dm-ico">✓</span><span><b>Um único Pix por mês</b> para todos os guias: a Kombrio repassa a cada um.</span></li>'
+      + '<li><span class="dm-ico">✓</span><span><b>Um único Pix</b> para todos os guias: a Kombrio repassa a cada um.</span></li>'
       + '</ul>'
       + '<button type="button" class="btn dm-big" data-go="2">Começar a demonstração (3 min)</button>'
       + '<p class="dm-muted" style="margin-top:12px">Esta demonstração usa apenas exemplos: nenhum pagamento é feito.</p>';
@@ -112,8 +115,7 @@
   };
 
   screens[5] = function () {
-    var c = commission(state.bill, state.rate), g = guidePart(c), k = c - g;
-    var pct = c ? Math.round(g / c * 100) : 80;
+    var c = commission(state.bill, state.rate);
     return '<p class="dm-kicker">Etapa 3 · A conta ' + EX + '</p>'
       + '<h1>O restaurante informa o valor da conta</h1>'
       + '<div class="card">'
@@ -122,28 +124,36 @@
       + '<div class="dm-slider"><label for="dm-rate"><span>Comissão combinada</span><span id="dm-rate-v">' + state.rate + ' %</span></label>'
       + '<input type="range" id="dm-rate" min="1" max="30" step="1" value="' + state.rate + '"></div>'
       + '</div>'
-      + '<div class="card" id="dm-calc">' + calcBox(c, g, k, pct) + '</div>'
-      + '<p class="dm-muted">Você escolhe a sua taxa. Os 20 % da Kombrio saem da comissão, não da conta: <b>o cliente e o restaurante não pagam nada a mais.</b></p>';
+      + '<div class="row" style="gap:8px;justify-content:center;margin:4px 0 10px">'
+      + '<button type="button" class="btn small ' + (state.present ? '' : 'ghost') + '" data-present="1">Guia presente</button>'
+      + '<button type="button" class="btn small ' + (state.present ? 'ghost' : '') + '" data-present="0">Cliente sozinho com QR</button></div>'
+      + '<div class="card" id="dm-calc">' + calcBox(c) + '</div>'
+      + '<p class="dm-muted">Você escolhe a comissão; o cliente não paga nada a mais. <b>Guia presente: o guia recebe 100 % e você paga 5 % de taxa Kombrio sobre a comissão. Cliente com QR: nada a mais.</b></p>';
   };
-  function calcBox(c, g, k, pct) {
+  function calcBox(c) {
+    var pr = state.present, g = guidePart(c, pr), k = kombrioPart(c, pr), f = feeOf(c, pr);
+    var pct = c ? Math.round(g / (g + k) * 100) : 95;
     return '<div class="dm-row"><span>Conta</span><b>' + brl(state.bill) + '</b></div>'
       + '<div class="dm-row total"><span>Comissão (' + state.rate + ' %)</span><b>' + brl(c) + '</b></div>'
       + '<div class="dm-split" aria-hidden="true"><span style="width:' + pct + '%"></span><span style="width:' + (100 - pct) + '%"></span></div>'
-      + '<div class="dm-row sub"><span>Para o guia (80 %)</span><b>' + brl(g) + ' bruto</b></div>'
-      + '<div class="dm-row sub"><span>Para a Kombrio (20 %)</span><b>' + brl(k) + '</b></div>'
+      + '<div class="dm-row sub"><span>Para o guia (' + (pr ? '100' : '80') + ' %)</span><b>' + brl(g) + ' bruto</b></div>'
+      + '<div class="dm-row sub"><span>' + (pr ? 'Taxa Kombrio (5 % da comissão, a mais)' : 'Para a Kombrio (20 %, dentro da comissão)') + '</span><b>' + brl(k) + '</b></div>'
+      + '<div class="dm-row total"><span>O restaurante paga</span><b>' + brl(c + f) + '</b></div>'
       + '<p class="dm-muted" style="margin:8px 0 0">Do valor do guia são retidos os impostos previstos em lei (INSS): veja no painel do guia.</p>';
   }
 
   screens[6] = function () {
-    var rows = monthRows(), total = rows.reduce(function (s, x) { return s + x.c; }, 0);
+    var rows = monthRows(), com = rows.reduce(function (s, x) { return s + x.c; }, 0), fee = rows.reduce(function (s, x) { return s + x.f; }, 0);
     return '<p class="dm-kicker">Etapa 4 · O mês do restaurante ' + EX + '</p>'
       + '<h1>Tudo em um só lugar</h1>'
       + '<div class="card" style="padding:10px 12px"><table class="dm-table"><tr><th>Data</th><th>Guia</th><th class="r">Conta</th><th class="r">Comissão</th></tr>'
       + rows.map(function (x) {
-        return '<tr' + (x.now ? ' class="now"' : '') + '><td>' + x.d + '</td><td>' + esc(x.guide) + '<div class="dm-muted">' + x.p + ' pessoas</div></td><td class="r">' + brl(x.bill) + '</td><td class="r"><b>' + brl(x.c) + '</b></td></tr>';
+        return '<tr' + (x.now ? ' class="now"' : '') + '><td>' + x.d + '</td><td>' + esc(x.guide) + '<div class="dm-muted">' + x.p + ' pessoas · ' + (x.pr ? 'guia presente' : 'QR') + '</div></td><td class="r">' + brl(x.bill) + '</td><td class="r"><b>' + brl(x.c) + '</b></td></tr>';
       }).join('')
       + '</table>'
-      + '<div class="dm-row total" style="margin-top:6px"><span>Total do mês</span><b>' + brl(total) + '</b></div></div>'
+      + '<div class="dm-row" style="margin-top:6px"><span>Comissões</span><b>' + brl(com) + '</b></div>'
+      + '<div class="dm-row"><span>Taxa Kombrio (5 % das comissões com guia presente)</span><b>' + brl(fee) + '</b></div>'
+      + '<div class="dm-row total"><span>Total em um Pix</span><b>' + brl(com + fee) + '</b></div></div>'
       + (state.paid
         ? '<div class="notice ok"><b>Simulação:</b> nenhum Pix foi feito. Na vida real, a Kombrio confirma o recebimento e repassa a cada guia a sua parte.</div>'
         : '<button type="button" class="btn dm-big" id="dm-pay">Pagar com um único Pix (simulação)</button>')
@@ -157,7 +167,7 @@
       + '<h1>Ana vê tudo o que ganhou</h1>'
       + '<div class="card" style="padding:10px 12px"><table class="dm-table"><tr><th>Data</th><th>Onde</th><th class="r">Para a guia</th></tr>'
       + rows.map(function (x) {
-        return '<tr' + (x.now ? ' class="now"' : '') + '><td>' + x.d + '</td><td>' + esc(x.place) + '<div class="dm-muted">' + x.p + ' pessoas · comissão ' + brl(x.c) + '</div></td><td class="r">' + brl(x.g) + '</td></tr>';
+        return '<tr' + (x.now ? ' class="now"' : '') + '><td>' + x.d + '</td><td>' + esc(x.place) + '<div class="dm-muted">' + x.p + ' pessoas · ' + (x.pr ? '100 %' : '80 %') + ' de ' + brl(x.c) + '</div></td><td class="r">' + brl(x.g) + '</td></tr>';
       }).join('')
       + '</table>'
       + '<div class="dm-row" style="margin-top:6px"><span>Total bruto</span><b>' + brl(g) + '</b></div>'
@@ -172,9 +182,9 @@
 
   var STAGES = ['Visita criada', 'Comissão devida', 'Pix do restaurante recebido', 'A repassar ao guia', 'Pago ao guia (Pix)'];
   screens[8] = function () {
-    var c = commission(state.bill, state.rate), g = guidePart(c), k = c - g, i = state.cpf ? inss(g) : 0;
+    var pr = state.present, c = commission(state.bill, state.rate), g = guidePart(c, pr), k = kombrioPart(c, pr), i = state.cpf ? inss(g) : 0;
     var month = monthRows(), byGuide = {};
-    month.forEach(function (x) { byGuide[x.guide] = (byGuide[x.guide] || 0) + guidePart(x.c); });
+    month.forEach(function (x) { byGuide[x.guide] = (byGuide[x.guide] || 0) + guidePart(x.c, x.pr); });
     return '<p class="dm-kicker">Etapa 6 · O controle da Kombrio ' + EX + '</p>'
       + '<h1>Cada transação, passo a passo</h1>'
       + '<div class="card"><div class="dm-muted">Família Martin · ' + REST + ' · comissão ' + brl(c) + '</div>'
@@ -195,13 +205,14 @@
   // Agências e Tour Companies : chaque rôle a son taux, tout est payé en un seul Pix.
   screens[9] = function () {
     var bill = 100000, roles = [['Guia', 10, 'Ana Souza'], ['Tour Company', 5, 'Rio Tours'], ['Agência', 5, 'Viagens Sol']];
-    var tot = 0;
+    var tot = 0, fee = feeOf(commission(bill, roles[0][1]), true);
     var rows = roles.map(function (r) { var c = commission(bill, r[1]); tot += c; return '<div class="dm-row"><span>' + r[0] + ' · ' + esc(r[2]) + ' (' + r[1] + ' %)</span><b>' + brl(c) + '</b></div>'; }).join('');
     return '<p class="dm-kicker">Guias, Tour Companies e agências ' + EX + '</p>'
       + '<h1>Um grupo, vários parceiros, um só Pix</h1>'
       + '<p>Uma agência traz um grupo com uma Tour Company e um guia. <b>Você define uma taxa para cada função</b>; a Kombrio reparte.</p>'
       + '<div class="card"><div class="dm-row"><span>Conta (loja de joias)</span><b>' + brl(bill) + '</b></div>' + rows
-      + '<div class="dm-row total"><span>Você paga em um só Pix</span><b>' + brl(tot) + '</b></div></div>'
+      + '<div class="dm-row"><span>Taxa Kombrio (5 % da comissão do guia presente)</span><b>' + brl(fee) + '</b></div>'
+      + '<div class="dm-row total"><span>Você paga em um só Pix</span><b>' + brl(tot + fee) + '</b></div></div>'
       + '<p class="dm-muted">Restaurante onde o guia nunca vem? Coloque 0 % para o guia: só a Tour Company ou a agência recebe.</p>';
   };
 
@@ -210,7 +221,8 @@
       + '<h1>Cadastre o seu estabelecimento</h1>'
       + '<ul class="dm-points">'
       + '<li><span class="dm-ico">✓</span><span><b>Cadastro gratuito</b>, em poucos minutos, pelo celular ou pelo computador.</span></li>'
-      + '<li><span class="dm-ico">✓</span><span><b>Você escolhe a sua taxa</b> e pode mudar quando quiser.</span></li>'
+      + '<li><span class="dm-ico">✓</span><span><b>Você escolhe a comissão</b> e pode mudar quando quiser.</span></li>'
+      + '<li><span class="dm-ico">✓</span><span><b>Preço claro:</b> guia presente, 5 % de taxa Kombrio sobre a comissão; cliente com QR, nada a mais.</span></li>'
       + '<li><span class="dm-ico">✓</span><span><b>Um único Pix</b> para todas as comissões, com comprovante e relatório para o contador.</span></li>'
       + '<li><span class="dm-ico">✓</span><span>Seu estabelecimento aparece na página dos turistas trazidos pelos guias.</span></li>'
       + '</ul>'
@@ -257,11 +269,11 @@
         state.bill = Number(bill.value); state.rate = Number(rate.value);
         document.getElementById('dm-bill-v').textContent = brl(state.bill);
         document.getElementById('dm-rate-v').textContent = state.rate + ' %';
-        var c = commission(state.bill, state.rate), g = guidePart(c);
-        document.getElementById('dm-calc').innerHTML = calcBox(c, g, c - g, c ? Math.round(g / c * 100) : 80);
+        document.getElementById('dm-calc').innerHTML = calcBox(commission(state.bill, state.rate));
       };
       bill.oninput = upd; rate.oninput = upd;
     }
+    Array.prototype.forEach.call(root.querySelectorAll('[data-present]'), function (b) { b.onclick = function () { state.present = b.getAttribute('data-present') === '1'; var y = window.scrollY; render(); window.scrollTo(0, y); }; });
     var pay = document.getElementById('dm-pay');
     if (pay) pay.onclick = function () { state.paid = true; render(); };
     Array.prototype.forEach.call(root.querySelectorAll('[data-cpf]'), function (b) { b.onclick = function () { state.cpf = b.getAttribute('data-cpf') === '1'; render(); }; });

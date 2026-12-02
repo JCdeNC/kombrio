@@ -48,7 +48,7 @@ export function calculatorView() {
       <div class="card" id="calc-out">${result(DEF)}</div>
       <div class="pd-cols">
         <div class="card"><h2>${t('calc.yours')}</h2>${FIELDS.map(field).join('')}<p class="hint">${t('calc.defaults')}</p></div>
-        <div><div class="card"><h2>${t('calc.k.title')}</h2><ul class="list">${['calc.k.1', 'calc.k.2', 'calc.k.3', 'calc.k.4', 'calc.k.5'].map((k) => `<li>✓ ${t(k)}</li>`).join('')}</ul>
+        <div><div class="card"><h2>${t('calc.k.title')}</h2><ul class="list">${['calc.k.1', 'calc.k.2', 'calc.k.3', 'calc.k.4', 'calc.k.5', 'calc.k.6'].map((k) => `<li>✓ ${t(k)}</li>`).join('')}</ul>
             <a class="btn block" href="#/parceria" style="margin-top:12px">${t('sim.public.cta')}</a>
             <a class="btn ghost block" href="#/simulador" style="margin-top:8px">${t('calc.to.sim')}</a></div></div>
       </div></div>`;

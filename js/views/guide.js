@@ -580,9 +580,11 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
     return `<li><a href="#/ganhos"><span class="ios-lbl">${esc(pname(v.partnerId))} · ${esc(stayOf(v.stayId)?.client || '')}<small class="ios-sub-l">${fmtDayShort(v.at.slice(0, 10), lang)} · ${statusBadge(v)}</small></span>
       <span class="ios-val">${sh == null ? '' : `${CASHED.includes(v.status) ? '' : '≈ '}${cur(sh)}`}</span><span class="ios-chev" aria-hidden="true">›</span></a></li>`; }).join('')}</ul>` : '';
   const refRow = me.referralEnabled ? `<ul class="ios-list" style="margin-top:14px"><li><a href="#/indicacao"><span class="ios-lbl">${t('ref.card.title')}<small class="ios-sub-l">${t('ref.card.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li></ul>` : '';
+  // v173 : page à montrer au gérant d'un établissement (portugais, le gérant lit).
+  const mgrRow = `<ul class="ios-list" style="margin-top:14px"><li><a href="../demo/gerente.html" target="_blank" rel="noopener"><span class="ios-lbl">${t('gm.card.title')}<small class="ios-sub-l">${t('gm.card.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li></ul>`;
   const recent = visits.slice(0, 5);
   const body = {
-    inicio: `${photoNag(me)}${heroG}${guideBento}${campHtml}${newsList}${left ? todoCard : ''}${refRow}${startHtml || installCard('guide')}`,
+    inicio: `${photoNag(me)}${heroG}${guideBento}${campHtml}${newsList}${left ? todoCard : ''}${mgrRow}${refRow}${startHtml || installCard('guide')}`,
     clientes: focus === 'novo' ? `<div class="ios-sub">${newStayForm}</div>` : `<div class="pd-cols"><div class="pd-side">${staysCard(stays, true)}${linkedCard}</div><div class="pd-side">${lateCard}${blackCard}${incCard}${offersCard}</div></div>`,
     ganhos: `${heroStatic}<div class="pd-cols"><div class="pd-side"><div class="card g-card"><div class="spread"><h2 style="margin:0">${t('g.all')}</h2>
         ${infoTip(t('guide.sum.note', { pct }))}</div>${filters}<div id="g-list">${visits.length ? visits.map(txRow).join('') : `<p class="hint">${t('g.tx.none')}</p>`}</div>

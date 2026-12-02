@@ -2079,7 +2079,8 @@ function teamHtml({ partner, city, team = [] }) {
       <div class="card"><h2>${t('team.sees.title')}</h2>
         <ul class="team-rules"><li>✓ ${t('team.sees.1')}</li><li>✓ ${t('team.sees.2')}</li><li>✓ ${t('team.sees.3')}</li>
           <li>✗ ${t('team.sees.4')}</li><li>✗ ${t('team.sees.5')}</li></ul>
-        <p class="hint">${t('team.sees.rules')}</p></div>
+        <p class="hint">${t('team.sees.rules')}</p>
+        <p style="margin:10px 0 0"><a href="../demo/caixa.html?lang=${getLang()}" target="_blank" rel="noopener">${t('cx.link')}</a><br><span class="hint">${t('cx.hint')}</span></p></div>
       <div class="card"><h2>${t('team.photo.title')}</h2>
         <p>${partner.staffPhotoRequired ? t('team.photo.on') : t('team.photo.off')}</p>
         <p class="hint">${t('team.photo.hint')}</p>
