@@ -13,6 +13,7 @@ import { helpButton, problemLink, mountHelp, topicLabel, alertStatus } from './h
 import { installCard, mountInstallCard, installEnv } from './install.js';
 import { startCard, mountStartCard, partnerSteps } from './start.js';
 import { blackoutCard, mountBlackoutCard, blackoutToday } from './blackouts.js';
+import { plansView } from './plans.js';
 import { companyEntryCard, companyView, groupInviteView } from './company.js';
 import { signupRefBanner, partnerAccountantView } from './accountants.js';
 import { rulesCard, mountRulesCard, boostCard, mountBoostCard, loyalCard, mountLoyalCard } from './boosts.js';
@@ -250,6 +251,9 @@ async function partnerViewCore([token, action, visitId], ctx) {
     return termsGateView({ kind: 'partner', version: TERMS_VERSION, title: 'Termos de uso · Parceiro Kombrio',
       accept: () => store.acceptPartnerTerms(token, TERMS_VERSION) });
   }
+  // v167 : fin des 30 jours — le gérant choisit son offre avant d'entrer (l'équipe continue à scanner).
+  const mp = space.mode2Terms && space.mode2Terms.plan;
+  if (space.role === 'manager' && mp && mp.must) return plansView(space, ctx, true);
   // v117 : avisos de Kombrio — aviso légal à confirmer avant tout (gérant, équipe, caisse), bandeaux sur l'accueil.
   const bcs = await store.partnerBroadcasts(token);
   const gate = broadcastGate(bcs, (id) => store.partnerBroadcastMark(token, id, true));
@@ -285,6 +289,7 @@ async function partnerViewCore([token, action, visitId], ctx) {
   if (action === 'contador') return partnerAccountantView(space, ctx);   // v144 (lot J)
   if (action === 'campanhas') return partnerCampaignsView(space, ctx);   // v142 (lot H)   // v134 : relatório do mês (dossier Pierim)
   if (action === 'grupo' && space.group) return groupView(space);
+  if (action === 'plano') return plansView(space, ctx);   // v167
   if (action === 'empresa') return companyView(space, visitId || '', ctx);   // v120 : Minha empresa
   if (action === 'regras') return rulesWizardView(space, ctx);   // v124 : assistente da comissão
   if (action === 'simulador' || action === 'comissao') { space.sub = action === 'comissao' ? visitId || '' : 'sim'; return spaceView(space, 'comissao'); }   // v126 : espaço Comissão
@@ -1143,6 +1148,7 @@ export function spaceView(space, tab = 'painel') {
         ${ajRow(`href="${base}/config/d1"`, t('aj.d1'), t(partner.j1Enabled ? 'aj.on' : 'aj.off'))}
         ${ajRow(`href="${base}/config/qr"`, t('aj.qr'))}</ul>
       <h2 class="ios-sec">${t('aj.sec.team')}</h2><ul class="ios-list">
+        ${space.mode2Terms && space.mode2Terms.plan && space.mode2Terms.plan.open ? ajRow(`href="${base}/plano"`, t('mp.title'), space.mode2Terms.plan.current ? t(`plan.${space.mode2Terms.plan.current.plan}`) : '') : ''}
         ${ajRow(`href="${base}/equipe"`, t('aj.equipe'))}
         ${ajRow(`href="${base}/empresa"`, t('aj.empresa'), space.group ? esc(space.group.group.name) : '')}
         ${space.group ? ajRow(`href="${base}/grupo"`, t('aj.grupo')) : ''}</ul>

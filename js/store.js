@@ -734,6 +734,11 @@ export async function staffReinvite(managerToken, staffId) {
 export async function staffRevoke(managerToken, staffId) {
   return check(await sb.rpc('staff_revoke', { p_manager_token: managerToken, p_staff: staffId }));
 }
+// v167 : « Meu plano » (gérant).
+export const partnerPlans = (tok) => rpcOk('partner_plans', { p_manager_token: tok });
+export const partnerChoosePlan = (tok, code) => rpcOk('partner_choose_plan', { p_manager_token: tok, p_code: code });
+export async function getPlansOpen() { try { const r = check(await sb.from('admin_settings').select('plans_open').eq('id', 1).maybeSingle()); return r ? !!r.plans_open : null; } catch { return null; } }
+export const setPlansOpen = (on) => rpcOk('admin_set_plans_open', { p_open: on });
 // v166 : les trois offres (admin). null tant que le script 099 n'est pas lancé.
 export async function adminPlans() {
   try {
@@ -794,6 +799,7 @@ export async function setPartnerCommission(partnerId, { model, rate, perPersonCe
 }
 // v157 : conditions du mode « guide présent » qui s'appliquent à un établissement (valeur propre ou valeur générale).
 export const toMode2Terms = (m) => (m ? { rate: Number(m.rate), capCents: m.cap_cents == null ? null : Number(m.cap_cents), rateOwn: !!m.rate_own, capOwn: !!m.cap_own,
+  plan: m.plan ? { open: !!m.plan.open, must: !!m.plan.must, current: m.plan.current || null } : null,   // v167
   late: m.late ? { open: !!m.late.open, due: m.late.due || '', days: Number(m.late.days) || 0, showOn: m.late.show_on || '', suspendOn: m.late.suspend_on || '', warn: Number(m.late.warn) || 7, show: Number(m.late.show) || 15, payDays: Number(m.late.pay_days) || 7 } : null,   // v165
   trial: m.trial ? { state: m.trial.state, until: m.trial.until || '', left: Number(m.trial.left) || 0, days: Number(m.trial.days) || 0, activateBy: m.trial.activate_by || '' } : null } : null);   // v160 : gratuité
 // v157 : valeur générale des frais du mode 2 (Admin › Partenaires).

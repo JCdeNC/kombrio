@@ -16,6 +16,7 @@ export async function plansAdmin({ partnerList }) {
   const d = await store.adminPlans();
   if (!d) return { html: `<div class="notice warn">${t('plans.soon')}</div>` };
   const groups = await store.listGroups();
+  const open = await store.getPlansOpen();   // v167
   const subOf = (k, id) => d.subs.find((s) => s[k] === id);
   const field = (code, name, label, value, w = 100) => `<div class="field" style="margin:0"><label>${t(label)}</label><input name="${name}" inputmode="decimal" style="width:${w}px" value="${esc(value)}"></div>`;
   const card = (p) => `<form class="card" data-plan="${esc(p.code)}"><h2 style="margin:0 0 8px">${t(`plan.${p.code}`)}</h2>
@@ -33,11 +34,19 @@ export async function plansAdmin({ partnerList }) {
   const counts = PLANS.map((c) => `${t(`plan.${c}`)} : ${d.subs.filter((s) => s.plan === c).length}`).join(' · ');
   return {
     html: `<div class="notice">${t('plans.note')}</div>
+      ${open == null ? '' : `<div class="card spread"><span><b>${t('plans.open.title')}</b><br><span class="hint">${t('plans.open.hint')}</span></span><button type="button" class="btn small ${open ? 'ghost' : ''}" id="plans-open">${t(open ? 'plans.open.off' : 'plans.open.on')}</button></div>`}
       <div class="grid2">${d.plans.map(card).join('')}</div>
       ${groups.length ? `<div class="card"><h2>${t('plans.groups')}</h2><p class="hint">${t('plans.groups.hint')}</p><ul class="list">${groups.map((g) => row('group', g, subOf('groupId', g.id))).join('')}</ul></div>` : ''}
       <div class="card"><h2>${t('plans.partners')}</h2><p class="hint">${counts}</p><p class="hint">${t('plans.price.hint')}</p>
         ${partnerList.length ? `<ul class="list">${[...partnerList].sort((a, b) => a.name.localeCompare(b.name)).map((p) => row('partner', p, subOf('partnerId', p.id), p.groupId && p.ownership === 'own' && subOf('groupId', p.groupId))).join('')}</ul>` : ''}</div>`,
     mount(root, ctx) {
+      const po = root.querySelector('#plans-open');
+      if (po) po.onclick = async () => {
+        if (!open && !confirm(tRaw('plans.open.confirm'))) return;
+        po.disabled = true;
+        const r = await store.setPlansOpen(!open).catch(() => null);
+        if (r) ctx.refresh(tRaw('common.saved')); else { po.disabled = false; notify(tRaw('err.generic')); }
+      };
       root.querySelectorAll('[data-plan]').forEach((f) => { f.onsubmit = async (e) => { e.preventDefault();
         const price = parseCents(f.price.value.trim() || '0'), extra = f.extra.value.trim() ? parseCents(f.extra.value) : null, incl = Number(f.incl.value);
         if (price == null || (f.extra.value.trim() && extra == null) || !(incl >= 1)) { notify(tRaw('plans.err')); return; }
