@@ -787,10 +787,10 @@ export async function partnerSetCounter(managerToken, enabled) {
 export async function identifyRef(token, ref) {
   return check(await sb.rpc('identify_ref', { p_token: token, p_ref: ref }));
 }
-export async function recordBill(token, { guide = null, client = null, invoiceCents = null, people = null, table = null, photo = null, note = null, commissionCents = null }) {
+export async function recordBill(token, { guide = null, client = null, invoiceCents = null, people = null, table = null, photo = null, note = null, commissionCents = null, force = false }) {
   return check(await sb.rpc('record_bill', {
     p_token: token, p_guide: guide, p_client: client, p_invoice_cents: invoiceCents, p_people: people, p_table: table,
-    p_photo: photo, p_note: note, p_commission_cents: commissionCents,
+    p_photo: photo, p_note: note, p_commission_cents: commissionCents, ...(force ? { p_force: true } : {}),   // v172 : 2e vente identique confirmée
   }));
 }
 export async function setVisitGuide(token, visitId, guideRef) {
@@ -1030,6 +1030,12 @@ export async function sendPayoutInter(payoutId) {
   const { data, error } = await sb.functions.invoke('inter', { body: { action: 'payout_send', payout: payoutId } });
   if (error) throw new Error('inter');
   return data;
+}
+// v172 : « sandbox » ou « production » (null si la fonction ne répond pas) ; gardé pour la session.
+let interEnvP = null;
+export function interEnv() {
+  if (!interEnvP) interEnvP = sb.functions.invoke('inter', { body: { action: 'env' } }).then((r) => (r.data && r.data.env) || null).catch(() => null);
+  return interEnvP;
 }
 // v158 : départ d'un guide. guideId vide = le guide connecté part lui-même ; sinon l'admin (motif obligatoire).
 export async function closeGuide(guideId = null, reason = null) {

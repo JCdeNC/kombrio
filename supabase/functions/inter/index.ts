@@ -109,6 +109,8 @@ function holderMatches(doc: string, expected: string): boolean | null {
 }
 
 async function payoutSend(id: string, adminJwt: string) {
+  // v172 : en sandbox, l'argent n'existe pas : un vrai virement ne doit jamais y être envoyé ni marqué « payé ».
+  if (ENV !== 'production') return { ok: false, reason: 'sandbox' };
   const p = await one(`/rest/v1/payouts?id=eq.${id}&select=id,num,guide_id,amount_cents,status,inter_codigo,inter_idem,key_check,key_check_version`);
   if (!p) return { ok: false, reason: 'payout' };
   if (p.status !== 'in_progress') return { ok: false, reason: 'status' };
@@ -118,6 +120,9 @@ async function payoutSend(id: string, adminJwt: string) {
   if (g.pix_status !== 'verified') return { ok: false, reason: 'pix' };
   // v152 : le guide doit avoir confirmé, dans son app, que la clé (cette version) est bien la sienne (anti-arnaque).
   if (p.key_check && !(p.key_check === 'confirmed' && Number(p.key_check_version) === Number(g.pix_key_version))) return { ok: false, reason: 'key_check' };
+  // v172 : NFS-e du guide CNPJ obligatoires, vérifiées ici aussi (avant, seulement à l'écran).
+  const nf = await db('/rest/v1/rpc/payout_nf_missing', { method: 'POST', body: JSON.stringify({ p_payout: id }) });
+  if (!nf.ok || Number(await nf.json().catch(() => 1)) > 0) return { ok: false, reason: 'nf' };
   const cents = Number(p.amount_cents || 0);
   if (!(cents > 0)) return { ok: false, reason: 'amount' };
   await patchPayout(id, { inter_status: 'ENVIANDO', inter_sent_at: new Date().toISOString(), inter_error: null });
@@ -134,6 +139,7 @@ async function payoutSend(id: string, adminJwt: string) {
 }
 
 async function payoutCheck(id: string, adminJwt: string) {
+  if (ENV !== 'production') return { ok: false, reason: 'sandbox' };
   const p = await one(`/rest/v1/payouts?id=eq.${id}&select=id,guide_id,status,inter_codigo`);
   if (!p || !p.inter_codigo) return { ok: false, reason: 'not_sent' };
   const g = await one(`/rest/v1/guides?id=eq.${p.guide_id}&select=cpf,cnpj,tax_kind`);
@@ -179,6 +185,8 @@ Deno.serve(async (req) => {
       if (!/^[0-9a-f-]{36}$/.test(id)) return json({ error: 'payout' }, 400);
       return json(action === 'payout_send' ? await payoutSend(id, adminJwt) : await payoutCheck(id, adminJwt));
     }
+    // v172 : environnement (pour le bandeau de l'Admin), sans appeler la banque.
+    if (action === 'env') return json({ env: ENV });
     // Essai dans le sandbox seulement : un Pix vers une clé donnée, sans toucher aux virements (pour voir les réponses d'Inter).
     if (action === 'pix_test') {
       if (ENV !== 'sandbox') return json({ error: 'sandbox_only' }, 403);
@@ -191,6 +199,8 @@ Deno.serve(async (req) => {
     // v152 (comptabilité) : relevé de compte (extrato completo) + solde → bank_import (rapprochement automatique dans la base).
     // On ne garde que date, montant, type, libellés, E2E et nom/CPF-CNPJ de la contrepartie (jamais de clé Pix).
     if (action === 'extrato_sync') {
+      // v172 : jamais de faux relevé (sandbox) dans la comptabilité.
+      if (ENV !== 'production') return json({ ok: false, step: 'sandbox', error: 'Inter em modo de teste (sandbox)' });
       const day = (d: Date) => d.toISOString().slice(0, 10);
       const to = /^\d{4}-\d{2}-\d{2}$/.test(String(body.to || '')) ? String(body.to) : day(new Date());
       const from = /^\d{4}-\d{2}-\d{2}$/.test(String(body.from || '')) ? String(body.from) : day(new Date(Date.now() - 35 * 864e5));

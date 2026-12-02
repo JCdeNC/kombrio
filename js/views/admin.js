@@ -702,7 +702,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         ${p.interError ? `<br><span class="hint">${esc(p.interError.slice(0, 160))}</span>` : ''}</div>` : '';
     const btn = p.interCodigo
       ? `<button class="btn small secondary" data-inter-check="${esc(p.id)}" style="margin-top:8px">${t('inter.check')}</button>`
-      : `<button class="btn small" data-inter-send="${esc(p.id)}" style="margin-top:8px">${t('inter.send')}</button>`;
+      : `<span data-inter-live><button class="btn small" data-inter-send="${esc(p.id)}" style="margin-top:8px">${t('inter.send')}</button></span>`;
     return head + btn;
   };
   const due = guides.map((g) => {
@@ -839,9 +839,15 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         if (!r) return tRaw('err.generic');
         if (r.paid) return tRaw('inter.paid', { e2e: r.e2e || '' });
         if (r.failed) return tRaw('inter.failed', { st: r.status || '' });
-        if (r.ok === false) return tRaw(`inter.err.${['status', 'pix', 'pix_key', 'amount', 'inter', 'not_sent', 'key_check'].includes(r.reason) ? r.reason : 'other'}`);
+        if (r.ok === false) return tRaw(`inter.err.${['status', 'pix', 'pix_key', 'amount', 'inter', 'not_sent', 'key_check', 'sandbox', 'nf'].includes(r.reason) ? r.reason : 'other'}`);
         return tRaw('inter.pending', { st: r.status || '' });
       };
+      // v172 : hors production, aucun vrai virement ne part par Inter (la fonction le refuse aussi).
+      if (root.querySelector('[data-inter-live]')) store.interEnv().then((env) => {
+        if (env && env !== 'production') root.querySelectorAll('[data-inter-live]').forEach((x) => {
+          x.innerHTML = `<div class="notice warn" style="margin:8px 0 0">${t('inter.sandbox')}</div>`;
+        });
+      });
       root.querySelectorAll('[data-inter-send]').forEach((b) => confirmTwice(b, tRaw('inter.send.confirm'), async () => {
         const r = await store.sendPayoutInter(b.dataset.interSend).catch(() => null);
         ctx.refresh(interMsg(r));

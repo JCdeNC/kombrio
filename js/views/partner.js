@@ -489,6 +489,7 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
         const calc = store.commissionFor(partner, visit, parts[0].cents, Number(f.n.value) || visit.peopleServed, f.kids ? Number(f.kids.value) || 0 : 0, exParts ? exParts[0].cents : null);
         let com = f.com.value.trim() === '' ? calc : parseCents(f.com.value);
         if (com == null || com > calc) { notify(tRaw('rs.err.com', { max: c(calc) })); return; }
+        if (!staff && com < calc && f.note.value.trim().length < 3) { root.querySelector('#rs-note-f').hidden = false; notify(tRaw('rs.err.note')); f.note.focus(); return; }   // v172
         const file = f.photo.files && f.photo.files[0];
         if (photoNeeded && !file && !visit.hasPhoto && parts[0].cents > 0) {
           notify(tRaw('staff.photo.required')); f.photo.click(); return; }
@@ -540,7 +541,7 @@ function saveError(r, c, photoMin) {
   if (reason === 'no_photo') return tRaw('bill.err.no_photo');   // v136
   if (['quota', 'fix_late'].includes(reason)) return tRaw(`staff.err.${reason}`);
   if (['gg_expired', 'guide', 'guide_status', 'client', 'other_guide', 'mismatch', 'empty', 'expired', 'notyet', 'people'].includes(reason)) return tRaw(`bill.err.${reason}`);
-  return tRaw(['amount', 'commission', 'already', 'counter_late', 'photo'].includes(reason) ? `rs.err.${reason}` : 'err.generic');
+  return tRaw(['amount', 'commission', 'note', 'already', 'counter_late', 'photo'].includes(reason) ? `rs.err.${reason}` : 'err.generic');
 }
 // v67 : scanner de QR dans l'app (caméra arrière) : BarcodeDetector si le téléphone le permet, sinon jsQR.
 const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
@@ -802,6 +803,7 @@ export function billView({ partner, city, key, role }, preset = '') {
           const calc = store.commissionFor(partner, null, sum, Number(f.n.value) || 1, f.kids ? Number(f.kids.value) || 0 : 0);
           com = parseCents(f.com.value);
           if (com == null || com > calc) { notify(tRaw('rs.err.com', { max: c(calc) })); return; }
+          if (com < calc && f.note.value.trim().length < 3) { notify(tRaw('rs.err.note')); f.note.focus(); return; }   // v172
         }
         const n = Number(f.n.value) || 1;
         const kids = f.kids ? Number(f.kids.value) || 0 : 0;
@@ -809,8 +811,14 @@ export function billView({ partner, city, key, role }, preset = '') {
         f.querySelectorAll('button').forEach((x) => { x.disabled = true; });
         try {
           const photo = withAmount && file ? await photoToJpeg(file, 1000, 0.7).catch(() => null) : null;
-          const r = await store.recordBill(key, { guide: st.mode === 'guide' ? st.guide : null, client: st.client, invoiceCents: sum, people: n,
-            table: f.table.value || null, photo, note: f.note ? f.note.value || null : null, commissionCents: com });
+          const data = { guide: st.mode === 'guide' ? st.guide : null, client: st.client, invoiceCents: sum, people: n,
+            table: f.table.value || null, photo, note: f.note ? f.note.value || null : null, commissionCents: com };
+          let r = await store.recordBill(key, data);
+          // v172 : même guide, même montant, il y a quelques minutes.
+          if (r && r.reason === 'maybe_duplicate') {
+            if (!confirm(tRaw('bill.dup', { bill: c(sum), n: r.minutes || 0 }))) { f.querySelectorAll('button').forEach((x) => { x.disabled = false; }); return; }
+            r = await store.recordBill(key, { ...data, force: true });
+          }
           if (!r || !r.ok) { f.querySelectorAll('button').forEach((x) => { x.disabled = false; }); notify(saveError(r, c, 0)); return; }
           if (kids && r.visit_id) await store.setVisitChildren(key, r.visit_id, kids).catch(() => null);
           const groupGuide = r.mode !== 2 && st.mode === 'guide' && !!st.client;   // v159 : guide rattaché, présent dans un groupe d'agence ou de TC
