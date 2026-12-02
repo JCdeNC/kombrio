@@ -1243,7 +1243,7 @@ async function partners({ partnerList, cityList, city }) {
       <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" style="width:120px" value="${(m2.capCents / 100).toFixed(2).replace('.', ',')}"></div>
       <button class="btn small">${t('common.save')}</button></form>`;
   const trialCard = !trial ? '' : `<form class="card row" id="trial-set" style="align-items:flex-end;gap:8px">
-      <div style="flex:1 1 220px"><h2 style="margin:0 0 4px">${t('admin.trial.title')}</h2><p class="hint" style="margin:0">${t('admin.trial.hint', { n: partners.filter((p) => p.trialStart).length, max: trial.max })}</p></div>
+      <div style="flex:1 1 220px"><h2 style="margin:0 0 4px">${t('admin.trial.title')}</h2><p class="hint" style="margin:0">${t('admin.trial.hint', { n: partnerList.filter((p) => p.trialStart).length, max: trial.max })}</p></div>
       <label class="row" style="gap:6px;align-items:center"><input type="checkbox" name="open" style="width:auto"${trial.open ? ' checked' : ''}> ${t('admin.trial.open')}</label>
       <div class="field" style="margin:0"><label>${t('admin.trial.days')}</label><input name="days" type="number" min="1" max="365" style="width:90px" value="${trial.days}"></div>
       <div class="field" style="margin:0"><label>${t('admin.trial.activation')}</label><input name="activation" type="number" min="1" max="365" style="width:90px" value="${trial.activation}"></div>
