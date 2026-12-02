@@ -745,6 +745,9 @@ export async function adminInvoices() {
 }
 export const adminInvoiceDecide = (id, action, cents, text) => rpcOk('admin_invoice_decide', { p_invoice: id, p_action: action, p_cents: cents, p_text: text || null });
 export async function countInvoicesTodo() { try { const { count, error } = await sb.from('plan_invoices').select('id', { count: 'exact', head: true }).eq('status', 'submitted'); return error ? 0 : count || 0; } catch { return 0; } }
+// v171 : relevés à télécharger.
+export const monthStatement = (tok, m) => rpcOk('month_statement', { p_token: tok, p_month: `${m}-01` });
+export const statementReceipt = (tok, id) => rpcOk('statement_receipt', { p_token: tok, p_payment: id });
 export const partnerPlans = (tok) => rpcOk('partner_plans', { p_manager_token: tok });
 export const partnerChoosePlan = (tok, code) => rpcOk('partner_choose_plan', { p_manager_token: tok, p_code: code });
 export async function getPlansOpen() { try { const r = check(await sb.from('admin_settings').select('plans_open').eq('id', 1).maybeSingle()); return r ? !!r.plans_open : null; } catch { return null; } }

@@ -8,6 +8,7 @@ import { helpButton, problemLink, mountHelp, topicLabel, alertStatus } from './h
 import { installView, installCard, mountInstallCard, installEnv } from './install.js';
 import { startCard, mountStartCard, guideSteps } from './start.js';
 import { tutoView } from './tuto.js';
+import { guideStatementView } from './statements.js';
 import { guideCampaignsView, guideCampaignsCard } from './campaigns.js';
 import { blackoutLines, stayBlackoutCard } from './blackouts.js';
 import { boostWhen } from './boosts.js';
@@ -47,7 +48,7 @@ export async function guideView(params, ctx) {
   // v158 : compte fermé (départ du guide) : seulement l'extrait et les virements, sans conditions à accepter.
   if (me.status === 'closed') {
     const city = await store.getCity(me.cityId);
-    if (params[0] === 'releve') return statementView(me, city);
+    if (params[0] === 'releve') return guideStatementView(me, city, params[1]);
     if (params[0] === 'repasse' && params[1]) return payoutView(me, city, params[1]);
     return closedView(me, city);
   }
@@ -64,7 +65,7 @@ export async function guideView(params, ctx) {
   me.bcHtml = broadcastBanners(bcs);
   const city = await store.getCity(me.cityId);
   if (params[0] === 'sejour') return stayView(me, city, params[1]);
-  if (params[0] === 'releve') return statementView(me, city);
+  if (params[0] === 'releve') return guideStatementView(me, city, params[1]);
   if (params[0] === 'repasse') return payoutView(me, city, params[1]);
   if (params[0] === 'indicacao') return referralView(me, city);
   if (params[0] === 'cracha') return badgeView(me, city);
@@ -1090,50 +1091,6 @@ async function qrView(me, city) {
 }
 
 // Relevé du guide : chaque transaction, déclaré ≠ encaissé, parts 80/20 seulement sur l'encaissé, reversement.
-async function statementView(me, city) {
-  const lang = getLang();
-  const [visits, partners, payouts, adjustments] = await Promise.all([
-    store.listVisits({ guideId: me.id }), store.publicPartners(city.id), store.listPayouts(me.id), store.listAdjustments(me.id),
-  ]);
-  const cur = (n) => (n == null ? '—' : cents(n, city.currency, lang));
-  const pname = (id) => partners.find((p) => p.id === id)?.name || '?';
-  const payout = (id) => payouts.find((p) => p.id === id);
-  const short = (iso) => new Intl.DateTimeFormat(locale(lang), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: city.timezone }).format(new Date(iso));
-  const cashed = (v) => ['received', 'payout_pending', 'paid'].includes(v.status);
-  return {
-    html: `
-      <a class="ios-back no-print" href="#/"><span aria-hidden="true">‹</span> ${t('guide.back')}</a>
-      <div class="ios-head"><h1 class="ios-title">${t('guide.statement.title')}</h1></div>
-      <div class="card">
-        <p class="hint">${t('guide.statement.hint', { pct: me.weeklyPayout ? 75 : 80 })}</p>
-        ${visits.length ? `<div class="table-wrap"><table>
-          <tr><th>ID</th><th>${t('report.col.date')}</th><th>${t('guide.col.partner')}</th><th>${t('report.col.people')}</th><th>${t('guide.col.declared')}</th><th>${t('guide.col.cashed')}</th><th>Kombrio</th><th>${t('guide.col.share')}</th><th>${t('report.col.status')}</th><th>${t('guide.col.payout')}</th></tr>
-          ${visits.map((v) => {
-            const po = v.payoutId && payout(v.payoutId);
-            return `<tr><td style="white-space:nowrap">${esc(store.visitRef(v))}</td><td>${short(v.at)}</td><td>${esc(pname(v.partnerId))}</td><td>${v.peopleServed}</td>
-              <td>${cur(v.declaredCents)}</td><td>${cashed(v) ? cur(v.receivedCents) : cur(v.declaredCents == null ? null : 0)}</td>
-              <td>${cashed(v) ? cur(v.kombrioCents) : '—'}</td><td>${cashed(v) ? `<b>${cur(v.guideCents)}</b>` : '—'}</td>
-              <td>${statusBadge(v)}</td><td>${po && po.status === 'paid' ? `${short(po.paidAt || po.at)} · ${esc(po.reference || '')}` : po ? t('status.payout_pending') : '—'}</td></tr>`;
-          }).join('')}
-        </table></div>` : `<p class="hint">${t('guide.stay.visits.none')}</p>`}
-      </div>
-      ${adjustments.length ? `<div class="card">
-        <h2>${t('guide.adj.title')}</h2>
-        <p class="hint">${t('guide.adj.hint')}</p>
-        <div class="table-wrap"><table>
-          <tr><th>ID</th><th>${t('report.col.date')}</th><th>${t('guide.col.diff')}</th><th>${t('guide.col.share')}</th><th>${t('guide.col.reason')}</th><th>${t('guide.col.payout')}</th></tr>
-          ${adjustments.map((a) => {
-            const v = visits.find((x) => x.id === a.visitId);
-            const po = a.payoutId && payout(a.payoutId);
-            return `<tr><td style="white-space:nowrap">${esc(store.adjNum(a.num))}<div class="hint">${esc(store.txNum(v?.num))}</div></td><td>${short(a.createdAt)}</td>
-              <td>${cur(a.deltaCents)}</td><td><b>${cur(a.guideDelta)}</b></td><td>${esc(a.reason)}</td>
-              <td>${po && po.status === 'paid' ? `${short(po.paidAt || po.at)} · ${esc(po.reference || '')}` : po ? t('status.payout_pending') : '—'}</td></tr>`;
-          }).join('')}
-        </table></div>
-      </div>` : ''}`,
-  };
-}
-
 // Crachá du guide (v35) : badge au format carte de crédit (54 × 85,6 mm), recto et verso, à imprimer.
 // Le QR mène à la page publique de vérification avec un code secret propre au badge (renouvelable si perdu).
 async function badgeView(me, city) {
@@ -1173,7 +1130,7 @@ async function badgeView(me, city) {
       <div class="bd-foot">kombrio</div>
     </div>`;
   return {
-    html: `${back}
+    html: `<style media="print">@page { size: 54mm 85.6mm; margin: 0; } body { background: #fff; } body * { visibility: hidden; } .badge-sheet, .badge-sheet * { visibility: visible; } .badge-sheet { position: absolute; left: 0; top: 0; margin: 0; display: block; } .bdg { border: 0; border-radius: 0; page-break-after: always; break-after: page; }</style>${back}
       <div class="ios-head no-print"><h1 class="ios-title">${t('bdg.title')}</h1><p class="hint">${t('bdg.intro')}</p></div>
       <form class="card no-print" id="bdg-name">
         <h2>1. ${t('bdg.name.title')}</h2>

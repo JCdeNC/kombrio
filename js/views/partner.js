@@ -15,6 +15,7 @@ import { startCard, mountStartCard, partnerSteps } from './start.js';
 import { blackoutCard, mountBlackoutCard, blackoutToday } from './blackouts.js';
 import { plansView, canUse, lockHtml } from './plans.js';
 import { planBlock, planPayView } from './plan-pay.js';
+import { partnerStatementView, dossierView } from './statements.js';
 import { companyEntryCard, companyView, groupInviteView } from './company.js';
 import { signupRefBanner, partnerAccountantView } from './accountants.js';
 import { rulesCard, mountRulesCard, boostCard, mountBoostCard, loyalCard, mountLoyalCard } from './boosts.js';
@@ -295,6 +296,8 @@ async function partnerViewCore([token, action, visitId], ctx) {
   if (action === 'empresa') return companyView(space, visitId || '', ctx);   // v120 : Minha empresa
   if (action === 'regras') return rulesWizardView(space, ctx);   // v124 : assistente da comissão
   if (action === 'simulador' || action === 'comissao') { space.sub = action === 'comissao' ? visitId || '' : 'sim'; return spaceView(space, 'comissao'); }   // v126 : espaço Comissão
+  if (action === 'extrato') return partnerStatementView(space, visitId);   // v171
+  if (action === 'dossie') return dossierView(token, visitId, `p/${token}/dossie`, `#/p/${encodeURIComponent(token)}/config/relatorios`);
   if (action === 'relatorio') return reportPage(space, visitId);
   if (action === 'mes') return monthPage(space, visitId, space.closings);
   if (action === 'demonstrativo') return docPage(space, visitId, space.closings, `#/p/${encodeURIComponent(token)}/pagamentos`);
@@ -1113,7 +1116,7 @@ export function spaceView(space, tab = 'painel') {
         <button class="btn ghost no-print" id="print">${t('partner.qr.print')}</button>
       </div>`;
   const setReport = `<div class="card no-print" id="repcard"><h2>${t('report.card')}</h2><p class="hint">${t('report.card.hint')}</p>
-        <a class="btn secondary" href="${base}/relatorio">${t('report.open')}</a></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn" href="${base}/extrato">${t('st.open')}</a><a class="btn secondary" href="${base}/dossie">${t('st.dossier')}</a><a class="btn ghost" href="${base}/relatorio">${t('report.open')}</a></div></div>
       <p class="hint no-print">${t('partner.linked', { name: partner.name })} <a href="#" id="unlink">${t('partner.unlink')}</a></p>`;
 
   // Les groupes de « Pendentes agora » (moins de 16 h) ne sont pas répétés dans « Visitas a tratar ».
@@ -1781,8 +1784,9 @@ export async function reportView([reportToken, month, sub]) {
   // Document A vu par le comptable : #/r/<lien>/demonstrativo/<AAAA-MM>[.v<n>]
   if (month === 'demonstrativo') return docPage(data, sub, await store.partnerClosings(reportToken), `#/r/${encodeURIComponent(reportToken)}`);
   if (month === 'inss') return inssPage(data.partner, data.city, reportToken, false, `#/r/${encodeURIComponent(reportToken)}`);
+  if (month === 'dossie') return dossierView(reportToken, sub, `r/${reportToken}/dossie`, `#/r/${encodeURIComponent(reportToken)}`);   // v171
   const block = reportBlock(data, month, `r/${reportToken}`, await store.reportFeatures(reportToken));
-  return { html: `<p class="hint no-print">${t('report.readonly')}</p>${block.html}<div class="card no-print"><h2>${t('pinss.card')}</h2><p class="hint">${t('pinss.card.hint')}</p><a class="btn secondary small" href="#/r/${encodeURIComponent(reportToken)}/inss">${t('pinss.open')}</a></div>`, mount: block.mount };
+  return { html: `<p class="hint no-print">${t('report.readonly')}</p><p class="no-print"><a class="btn" href="#/r/${encodeURIComponent(reportToken)}/dossie">${t('st.dossier')}</a></p>${block.html}<div class="card no-print"><h2>${t('pinss.card')}</h2><p class="hint">${t('pinss.card.hint')}</p><a class="btn secondary small" href="#/r/${encodeURIComponent(reportToken)}/inss">${t('pinss.open')}</a></div>`, mount: block.mount };
 }
 
 /* ---------- Étape 2 du plan : « Mon mois » en 3 gestes + Document A (v54) ---------- */
