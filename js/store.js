@@ -734,6 +734,20 @@ export async function staffReinvite(managerToken, staffId) {
 export async function staffRevoke(managerToken, staffId) {
   return check(await sb.rpc('staff_revoke', { p_manager_token: managerToken, p_staff: staffId }));
 }
+// v166 : les trois offres (admin). null tant que le script 099 n'est pas lancé.
+export async function adminPlans() {
+  try {
+    const [p, v, s] = await Promise.all([sb.from('plans').select('*').order('position'), sb.from('plan_versions').select('*').order('from_at', { ascending: false }),
+      sb.from('plan_subscriptions').select('*').is('ended_at', null)]);
+    if (p.error || !p.data || !p.data.length) return null;
+    const ex = (r) => (r.extra_shop_cents == null ? null : Number(r.extra_shop_cents));
+    return { plans: p.data.map((r) => ({ code: r.code, priceCents: Number(r.price_cents), included: r.included_shops, extraCents: ex(r), features: r.features || [] })),
+      versions: (v.data || []).map((r) => ({ plan: r.plan, priceCents: Number(r.price_cents), included: r.included_shops, from: r.from_at })),
+      subs: (s.data || []).map((r) => ({ partnerId: r.partner_id, groupId: r.group_id, plan: r.plan, priceCents: Number(r.price_cents), since: r.started_at })) };
+  } catch { return null; }
+}
+export const adminPlanSave = (code, price, incl, extra, features) => rpcOk('admin_plan_save', { p_code: code, p_price_cents: price, p_included: incl, p_extra_cents: extra, p_features: features });
+export const adminPlanAssign = (kind, id, plan, price) => rpcOk('admin_plan_assign', { p_partner: kind === 'partner' ? id : null, p_group: kind === 'group' ? id : null, p_plan: plan, p_price_cents: price });
 // v164 : réactiver une personne en pause ; lieux gardés par un téléphone ; lojas choisies par le responsável.
 export async function staffReactivate(managerToken, staffId) {
   return check(await sb.rpc('staff_reactivate', { p_manager_token: managerToken, p_staff: staffId }));
