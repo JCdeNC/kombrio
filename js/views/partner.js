@@ -897,7 +897,10 @@ export function spaceView(space, tab = 'painel') {
   const toPay = visits.filter((v) => v.status === 'declared');
   const extraDue = adjustments.filter((a) => a.partnerStatus === 'extra_due');
   const payCents = toPay.reduce((s, v) => s + (v.dueCents || 0), 0) + extraDue.reduce((s, a) => s + a.deltaCents, 0);
-  const late = toPay.length ? Math.max(...toPay.map((v) => ageDays(v.declaredAt))) : 0;
+  // v165 : échéance 7 jours après la déclaration ; jours de retard comptés après l'échéance.
+  const lt = space.mode2Terms && space.mode2Terms.late;
+  const late = !toPay.length ? 0 : lt ? Math.max(lt.days, 0) : Math.max(0, ...toPay.map((v) => ageDays(v.declaredAt) - 7));
+  const dueTxt = lt && lt.due && late < 1 ? t('pd.k.due', { date: fmtDay(lt.due, lang) }) : t('pd.k.due7');
   const lastPay = payments[0];
   const rejected = lastPay && lastPay.status === 'rejected' && toPay.length ? lastPay : null;
   const inMonth = visits.filter((v) => monthOf(v.at, city.timezone) === month && v.status !== 'cancelled' && store.isMainVisit(v));
@@ -909,8 +912,8 @@ export function spaceView(space, tab = 'painel') {
   // Bandeaux : suspension, retards (J+7, J+15), paiement refusé, bienvenue.
   let banner = '';
   if (partner.status === 'paused') banner = `<div class="notice bad"><b>${t('pd.susp.title')}</b><br>${t('pd.susp.text', { amount: c(payCents) })}</div>`;
-  else if (late >= 15) banner = `<div class="notice bad"><b>${t('pd.late15.title')}</b><br>${t('pd.late15.text', { amount: c(payCents) })}</div>`;
-  else if (late >= 7) banner = `<div class="notice warn"><b>${t('pd.late7.title', { n: late })}</b><br>${t('pd.late7.text', { amount: c(payCents) })}</div>`;
+  else if (lt && lt.open && late >= lt.show) banner = `<div class="notice bad"><b>${t('pd.late15.title')}</b><br>${t('pd.late15.text', { amount: c(payCents), date: fmtDay(lt.suspendOn, lang) })}</div>`;
+  else if (late >= 1) banner = `<div class="notice warn"><b>${t('pd.late7.title', { n: late })}</b><br>${t('pd.late7.text', { amount: c(payCents) })}${lt && lt.open ? ` ${t('pd.late7.show', { date: fmtDay(lt.showOn, lang) })}` : ''}</div>`;
   if (rejected) banner += `<div class="notice bad"><b>${t('pd.rejected.title', { num: rejected.num })}</b><br>${esc(rejected.note || '')} ${t('pd.rejected.text')}</div>`;
   if (fresh) banner += `<div class="notice">${t('pd.welcome')}</div>`;
   // v91 : bienvenue pendant 14 jours après la validation par Kombrio (dans la langue de l'app).
@@ -1000,7 +1003,7 @@ export function spaceView(space, tab = 'painel') {
       <div class="pd-kpi"><span>${t('pd.k.visits')}</span><b>${now.n}${delta(now.n, before.n)}</b><em>${t('pd.k.people', { n: now.people })}</em></div>
       <div class="pd-kpi"><span>${t('pd.k.bills')}</span><b>${c(now.bills)}${delta(now.bills, before.bills)}</b><em>${t('dash.vs', { month: esc(monthLabel(prevMonth, lang)) })}</em></div>
       <div class="pd-kpi"><span>${t('dash.k.com')}</span><b>${c(now.com)}${delta(now.com, before.com)}</b><em>${t('pd.k.rate', { rate: rateLbl })}</em></div>
-      <div class="pd-kpi ${late >= 15 || partner.status === 'paused' ? 'bad' : payCents > 0 ? 'warn' : ''}"><span>${t('pd.k.topay')}</span><b>${c(payCents)}</b><em>${payCents > 0 ? (late >= 7 ? t('pd.k.late', { n: late }) : t('pd.k.due')) : t('pd.k.nothing')}</em></div>
+      <div class="pd-kpi ${late >= 15 || partner.status === 'paused' ? 'bad' : payCents > 0 ? 'warn' : ''}"><span>${t('pd.k.topay')}</span><b>${c(payCents)}</b><em>${payCents > 0 ? (late >= 1 ? t('pd.k.late', { n: late }) : dueTxt) : t('pd.k.nothing')}</em></div>
     </div>`;
   const chartCard = `<div class="card"><h2 style="margin:0">${t('dash.6m')}</h2>
       ${barChart(months6.map((m) => { const x = stat(m); return { label: shortMonth(m, lang), value: x.com, text: `${c(x.com)} · ${t('dash.visits', { n: x.n })}` }; }))}</div>`;
@@ -1119,7 +1122,7 @@ export function spaceView(space, tab = 'painel') {
   const payHero = heroCents > 0
     ? `<div class="pay-hero${late >= 15 || partner.status === 'paused' ? ' bad' : ''}"><span class="pay-hero-l">${grpPay ? t('hero.topay.group', { name: grpPay.group.name }) : t('hero.topay')}</span>
         <b class="pay-hero-n">${c(heroCents)}</b>
-        <span class="pay-hero-l">${late >= 7 ? t('hero.late', { n: late }) : t('hero.line', { n: heroList.length })}${verifLine ? ` · ${verifLine}` : ''}</span>
+        <span class="pay-hero-l">${late >= 1 ? t('hero.late', { n: late }) : `${t('hero.line', { n: heroList.length })} · ${dueTxt}`}${verifLine ? ` · ${verifLine}` : ''}</span>
         ${heroList.length ? `<a class="btn pay-hero-btn" href="${base}/pagar">${t('hero.pay')}</a>` : ''}</div>`
     : `<div class="card ios-ok"><span class="ios-ok-ico" aria-hidden="true">✓</span><span><b>${t('hero.ok')}</b><small>${verifLine || t('hero.ok.hint')}</small></span></div>`;
   const oldToDeclare = toDeclare.filter((v) => !inPending(v));

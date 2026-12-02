@@ -1241,6 +1241,12 @@ async function partners({ partnerList, cityList, city }) {
       <div style="flex:1 1 220px"><h2 style="margin:0 0 4px">${t('admin.m2.title')}</h2><p class="hint" style="margin:0">${t('admin.m2.hint')}</p></div>
       <div class="field" style="margin:0"><label>${t('admin.part.fees.rate')}</label><input name="rate" inputmode="decimal" style="width:90px" value="${pct(m2.rate)}"></div>
       <button class="btn small">${t('common.save')}</button></form>`;
+  const lateS = await store.getLateSettings();   // v165
+  const lateCard = !lateS ? '' : `<form class="card row" id="late-set" style="align-items:flex-end;gap:8px">
+      <div style="flex:1 1 220px"><h2 style="margin:0 0 4px">${t('admin.late.title')}</h2><p class="hint" style="margin:0">${t('admin.late.hint')}</p></div>
+      <label class="row" style="gap:6px;align-items:center"><input type="checkbox" name="open" style="width:auto"${lateS.open ? ' checked' : ''}> ${t('admin.late.open')}</label>
+      ${['pay', 'warn', 'show', 'suspend'].map((k) => `<div class="field" style="margin:0"><label>${t(`admin.late.${k}`)}</label><input name="${k}" type="number" min="1" max="180" style="width:90px" value="${lateS[k]}"></div>`).join('')}
+      <button class="btn small">${t('common.save')}</button></form>`;
   const trialCard = !trial ? '' : `<form class="card row" id="trial-set" style="align-items:flex-end;gap:8px">
       <div style="flex:1 1 220px"><h2 style="margin:0 0 4px">${t('admin.trial.title')}</h2><p class="hint" style="margin:0">${t('admin.trial.hint', { n: partnerList.filter((p) => p.trialStart).length, max: trial.max })}</p></div>
       <label class="row" style="gap:6px;align-items:center"><input type="checkbox" name="open" style="width:auto"${trial.open ? ' checked' : ''}> ${t('admin.trial.open')}</label>
@@ -1251,7 +1257,7 @@ async function partners({ partnerList, cityList, city }) {
   const feeRate = () => (m2 ? m2.rate : 0.05);
   const feeOwn = (p) => p.mode2FeeCapCents != null;
   return {
-    html: `${groupsCard}${shareCard}${m2Card}${trialCard}<div class="card">
+    html: `${groupsCard}${shareCard}${m2Card}${trialCard}${lateCard}<div class="card">
       <h2>${t('admin.part.title')}</h2>
       <button type="button" class="btn ghost small" id="suspend-late">${t('admin.part.late')}</button>
       <ul class="list">${[...partnerList].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')).map((p) => `<li>
@@ -1339,6 +1345,14 @@ async function partners({ partnerList, cityList, city }) {
         const rate = Number(String(md.rate.value).trim().replace(',', '.')) / 100;
         if (!(rate >= 0 && rate <= 0.5)) { notify(tRaw('admin.part.fees.err')); return; }
         const ok = await store.setMode2Defaults(Math.round(rate * 10000) / 10000).catch(() => false);
+        if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic')); };
+      const lf = root.querySelector('#late-set');   // v165
+      if (lf) lf.onsubmit = async (e) => { e.preventDefault();
+        const el = lf.elements;
+        const x = { open: el.open.checked, pay: Number(el.pay.value), warn: Number(el.warn.value), show: Number(el.show.value), suspend: Number(el.suspend.value) };
+        if (!(x.warn < x.show && x.show < x.suspend)) { notify(tRaw('admin.late.err')); return; }
+        if (x.open && !lateS.open && !confirm(tRaw('admin.late.confirm'))) return;
+        const ok = await store.setLateSettings(x).catch(() => false);
         if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic')); };
       const tf = root.querySelector('#trial-set');   // v160
       if (tf) tf.onsubmit = async (e) => { e.preventDefault();

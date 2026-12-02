@@ -606,6 +606,13 @@ export async function stayLoyalPlaces(token) {
   return error ? [] : (data || []).map((x) => ({ partnerId: x.partner_id, name: x.name, until: x.until }));
 }
 // Pour le guide connecté : horaires turbo, paliers et parts non commissionnées des partenaires de sa ville ([] sans le script 074).
+// v165 : établissements dont le paiement est en retard (guides validés seulement ; jamais les touristes).
+export async function guideLatePartners() { try { return check(await sb.rpc('guide_late_partners')) || []; } catch { return []; } }
+export async function getLateSettings() {
+  try { const r = check(await sb.from('admin_settings').select('late_open, late_pay_days, late_warn_days, late_show_days, late_suspend_days').eq('id', 1).maybeSingle());
+    return r ? { open: !!r.late_open, pay: r.late_pay_days, warn: r.late_warn_days, show: r.late_show_days, suspend: r.late_suspend_days } : null; } catch { return null; }
+}
+export async function setLateSettings(x) { return check(await sb.rpc('admin_set_late', { p_open: x.open, p_pay: x.pay, p_warn: x.warn, p_show: x.show, p_suspend: x.suspend })); }
 export async function guideIncentives(cityId) {
   const { data, error } = await sb.rpc('guide_incentives', { p_city: cityId });
   return error ? [] : (data || []).map((x) => ({ partnerId: x.partner_id, model: x.model, rate: x.rate == null ? null : Number(x.rate), ppCents: num(x.pp_cents),
@@ -773,6 +780,7 @@ export async function setPartnerCommission(partnerId, { model, rate, perPersonCe
 }
 // v157 : conditions du mode « guide présent » qui s'appliquent à un établissement (valeur propre ou valeur générale).
 export const toMode2Terms = (m) => (m ? { rate: Number(m.rate), capCents: m.cap_cents == null ? null : Number(m.cap_cents), rateOwn: !!m.rate_own, capOwn: !!m.cap_own,
+  late: m.late ? { open: !!m.late.open, due: m.late.due || '', days: Number(m.late.days) || 0, showOn: m.late.show_on || '', suspendOn: m.late.suspend_on || '', warn: Number(m.late.warn) || 7, show: Number(m.late.show) || 15, payDays: Number(m.late.pay_days) || 7 } : null,   // v165
   trial: m.trial ? { state: m.trial.state, until: m.trial.until || '', left: Number(m.trial.left) || 0, days: Number(m.trial.days) || 0, activateBy: m.trial.activate_by || '' } : null } : null);   // v160 : gratuité
 // v157 : valeur générale des frais du mode 2 (Admin › Partenaires).
 export async function getMode2Defaults() {

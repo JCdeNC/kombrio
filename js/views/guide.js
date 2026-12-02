@@ -267,7 +267,7 @@ function guideTabs(me, tab, counts = {}) {
   items.splice(2, 0, { href: '#/qr', label: t('g.tab.qr'), short: t('g.tab.qr'), icon: 'qr', on: tab === 'qr', center: true });
   return appTabs(items);
 }
-const LATE_DAYS = 7;
+const LATE_DAYS = 8;   // v165 : échéance 7 jours après la déclaration, en retard à partir du 8e
 const ageDays = (iso) => (iso ? Math.floor((Date.now() - new Date(iso)) / 864e5) : 0);
 const gDoneKey = (id) => `kb-gtodo-${id}`;
 const readDone = (k) => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch { return new Set(); } };
@@ -286,7 +286,7 @@ function tracker(v) {
     if (i < n) { c = 'on'; mark = '✓'; } else if (i === n) { c = dev || 'now'; mark = '…'; if (dev) { mark = '!'; label = t(late ? 'g.trk.late' : 'g.trk.disputed'); } }
     return `<span class="st ${c}" title="${esc(tRaw(`g.trk.${k}.hint`))}"><span class="c">${mark}</span>${label}</span>`;
   }).join('');
-  const msg = late ? `<div class="g-dev bad">${t('g.dev.late', { n: ageDays(v.declaredAt) })}</div>`
+  const msg = late ? `<div class="g-dev bad">${t('g.dev.late', { n: ageDays(v.declaredAt) - 7 })}</div>`
     : v.status === 'disputed' ? `<div class="g-dev wrn">${t('g.dev.disputed')}${v.statusNote ? ` (${esc(v.statusNote)})` : ''}</div>` : '';
   return `<div class="g-trk">${steps}</div>${msg}`;
 }
@@ -300,7 +300,8 @@ async function loadGuide(me, city) {
     store.listPixVerifications(me.id), store.publicPartners(city.id), store.listMyAlerts()]);
   const linked = await store.myLinkedStays();   // v100 : groupes d'une agence ou d'un TC auxquels on est rattaché
   const incentives = await store.guideIncentives(city.id).catch(() => []);   // v123 : turbos, paliers, parts non commissionnées
-  return { stays, visits, adjustments, payouts, pixChecks, partners, alerts, linked, incentives };
+  const latePartners = await store.guideLatePartners();   // v165 : paiements en retard (tous les guides validés)
+  return { stays, visits, adjustments, payouts, pixChecks, partners, alerts, linked, incentives, latePartners };
 }
 
 async function dashboardView(me, city, tab = 'inicio', focus = '') {
@@ -486,6 +487,8 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const pName = (id) => (partners.find((p) => p.id === id) || {}).name || '';
   const valOf = (x, rate, pp) => (pp ? tRaw('bst.g.pp', { amount: cur(pp) }) : rate ? `${Math.round(rate * 1000) / 10} %` : '');
   const incList = (d.incentives || []).filter((x) => pName(x.partnerId)).sort((a, b) => pName(a.partnerId).localeCompare(pName(b.partnerId)));
+  const lateCard = (d.latePartners || []).length ? `<div class="card"><h2 style="margin:0 0 4px">${t('g.late.title')}</h2><p class="hint">${t('g.late.hint')}</p>
+      <ul class="list">${d.latePartners.map((p) => `<li class="spread"><span><b>${esc(p.name)}</b>${p.area ? ` <span class="hint">· ${esc(p.area)}</span>` : ''}</span><span class="badge warn">${t('g.late.badge')}</span></li>`).join('')}</ul></div>` : '';
   const incCard = incList.length ? `<div class="card bst-gcard"><h2 style="margin:0 0 4px">${t('bst.g.title')}</h2><p class="hint">${t('bst.g.hint')}</p>
       <ul class="list">${incList.map((x) => `<li><b>${esc(pName(x.partnerId))}</b> <span class="hint">· ${t('bst.g.base', { value: esc(valOf(x, x.model === 'per_person' ? null : x.rate, x.model === 'per_person' ? x.ppCents : null)) })}</span>
         ${x.boosts.map((b) => `<div class="bst-line"><span class="badge ok">${esc(valOf(x, b.rate, b.ppCents))}</span> ${esc(boostWhen(b, lang))}${b.note ? ` <span class="hint">· ${esc(b.note)}</span>` : ''}</div>`).join('')}
@@ -578,7 +581,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const recent = visits.slice(0, 5);
   const body = {
     inicio: `${photoNag(me)}${heroG}${guideBento}${campHtml}${newsList}${left ? todoCard : ''}${refRow}${startHtml || installCard('guide')}`,
-    clientes: focus === 'novo' ? `<div class="ios-sub">${newStayForm}</div>` : `<div class="pd-cols"><div class="pd-side">${staysCard(stays, true)}${linkedCard}</div><div class="pd-side">${blackCard}${incCard}${offersCard}</div></div>`,
+    clientes: focus === 'novo' ? `<div class="ios-sub">${newStayForm}</div>` : `<div class="pd-cols"><div class="pd-side">${staysCard(stays, true)}${linkedCard}</div><div class="pd-side">${lateCard}${blackCard}${incCard}${offersCard}</div></div>`,
     ganhos: `${heroStatic}<div class="pd-cols"><div class="pd-side"><div class="card g-card"><div class="spread"><h2 style="margin:0">${t('g.all')}</h2>
         ${infoTip(t('guide.sum.note', { pct }))}</div>${filters}<div id="g-list">${visits.length ? visits.map(txRow).join('') : `<p class="hint">${t('g.tx.none')}</p>`}</div>
         ${visits.length ? `<p class="hint" style="margin:8px 0 0">${t('gh.tap')}</p>` : ''}</div></div>
@@ -1300,7 +1303,8 @@ function photoNag(me) {
 // v140 (lot F) : « Meus lugares » — le guide coche ses établissements préférés (avec un petit mot) ; ils passent en tête sur la
 // page de ses clients, et sa page publique (lien + QR) les montre avant le voyage. Rien de payé ni d'enregistré par ce lien.
 async function placesView(me, city) {
-  const [partners, favs] = await Promise.all([store.publicPartners(me.cityId), store.myFavorites()]);
+  const [partners, favs, lateList] = await Promise.all([store.publicPartners(me.cityId), store.myFavorites(), store.guideLatePartners()]);
+  const isLate = new Set(lateList.map((x) => x.id));
   if (favs === null) return { html: `${iosBack('#/', 'g.tab.inicio')}<div class="notice warn">${t('pick.unavailable')}</div>` };
   const fav = {}; favs.forEach((f) => { fav[f.partner_id] = f.note || ''; });
   const list = [...partners].sort((a, b) => ((b.id in fav) - (a.id in fav)) || a.name.localeCompare(b.name));
@@ -1317,7 +1321,7 @@ async function placesView(me, city) {
           <button type="button" class="btn ghost small" id="pk-renew">${t('pick.share.renew')}</button></div></div>` : `<div class="notice">${t('pick.share.later')}</div>`}
       <div class="card"><h2>${t('pick.list.title', { n: favs.length })}</h2>
         ${list.length ? `<ul class="list">${list.map((p) => `<li class="pick-row"><input type="checkbox" data-pk="${esc(p.id)}"${p.id in fav ? ' checked' : ''} aria-label="${esc(p.name)}">
-          <div class="pick-body"><b>${esc(p.name)}</b><div class="hint">${t(`ptype.${p.type}`)}${p.area ? ` · ${esc(p.area)}` : ''}${p.offer ? ` · ${esc(p.offer)}` : ''}</div>
+          <div class="pick-body"><b>${esc(p.name)}</b>${isLate.has(p.id) ? ` <span class="badge warn">${t('g.late.badge')}</span>` : ''}<div class="hint">${t(`ptype.${p.type}`)}${p.area ? ` · ${esc(p.area)}` : ''}${p.offer ? ` · ${esc(p.offer)}` : ''}</div>
           <input data-note="${esc(p.id)}" maxlength="140" placeholder="${esc(tRaw('pick.note.ph'))}" value="${esc(fav[p.id] || '')}"${p.id in fav ? '' : ' hidden'}></div></li>`).join('')}</ul>`
           : `<p class="hint">${t('pick.none')}</p>`}</div>`,
     mount(root, ctx) {
