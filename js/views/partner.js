@@ -14,6 +14,7 @@ import { installCard, mountInstallCard, installEnv } from './install.js';
 import { startCard, mountStartCard, partnerSteps } from './start.js';
 import { blackoutCard, mountBlackoutCard, blackoutToday } from './blackouts.js';
 import { plansView, canUse, lockHtml } from './plans.js';
+import { planBlock, planPayView } from './plan-pay.js';
 import { companyEntryCard, companyView, groupInviteView } from './company.js';
 import { signupRefBanner, partnerAccountantView } from './accountants.js';
 import { rulesCard, mountRulesCard, boostCard, mountBoostCard, loyalCard, mountLoyalCard } from './boosts.js';
@@ -254,6 +255,7 @@ async function partnerViewCore([token, action, visitId], ctx) {
   // v167 : fin des 30 jours — le gérant choisit son offre avant d'entrer (l'équipe continue à scanner).
   const mp = space.mode2Terms && space.mode2Terms.plan;
   if (space.role === 'manager' && mp && mp.must) return plansView(space, ctx, true);
+  space.invoices = space.role === 'manager' && mp && mp.open ? await store.partnerInvoices(token) : [];   // v169
   // v117 : avisos de Kombrio — aviso légal à confirmer avant tout (gérant, équipe, caisse), bandeaux sur l'accueil.
   const bcs = await store.partnerBroadcasts(token);
   const gate = broadcastGate(bcs, (id) => store.partnerBroadcastMark(token, id, true));
@@ -289,7 +291,7 @@ async function partnerViewCore([token, action, visitId], ctx) {
   if (action === 'contador') return partnerAccountantView(space, ctx);   // v144 (lot J)
   if (action === 'campanhas') return partnerCampaignsView(space, ctx);   // v142 (lot H)   // v134 : relatório do mês (dossier Pierim)
   if (action === 'grupo' && space.group) return canUse(space, 'consolidation') || space.group.group.payMode === 'single' ? groupView(space) : lockPage(space, t('aj.grupo'), 'config', 'pd.tab.config', 'business');
-  if (action === 'plano') return plansView(space, ctx);   // v167
+  if (action === 'plano') return visitId ? planPayView(space, visitId, ctx) : plansView(space, ctx);   // v167, v169
   if (action === 'empresa') return companyView(space, visitId || '', ctx);   // v120 : Minha empresa
   if (action === 'regras') return rulesWizardView(space, ctx);   // v124 : assistente da comissão
   if (action === 'simulador' || action === 'comissao') { space.sub = action === 'comissao' ? visitId || '' : 'sim'; return spaceView(space, 'comissao'); }   // v126 : espaço Comissão
@@ -1200,7 +1202,7 @@ export function spaceView(space, tab = 'painel') {
   const body = {
     painel: `${trialHtml(space.mode2Terms && space.mode2Terms.trial, lang)}${pendingCard({ city, visits, key })}${payHero}${partnerBento}${declareRow}${kpis2}${adjustmentsCard(adjustments, city, lang)}${startHtml}`,
     visitas: visitsCard(t('pd.all'), visits, true),
-    pagamentos: `${payHero}<a class="card ios-row no-print" href="${base}/importar"><span style="flex:1;min-width:0"><b>${t('aj.import')}</b><br><small class="hint">${t('imp.row.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a><div class="pd-cols"><div class="pd-side">${payHistory}${chartCard}</div><div class="pd-side">${docsCard}${inssCard}${adjustmentsCard(adjustments, city, lang)}</div></div>`,
+    pagamentos: `${payHero}${planBlock(space, c, lang)}<a class="card ios-row no-print" href="${base}/importar"><span style="flex:1;min-width:0"><b>${t('aj.import')}</b><br><small class="hint">${t('imp.row.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a><div class="pd-cols"><div class="pd-side">${payHistory}${chartCard}</div><div class="pd-side">${docsCard}${inssCard}${adjustmentsCard(adjustments, city, lang)}</div></div>`,
     equipe: teamHtml(space),
     config: { oferta: setOffer, d1: setJ1, qr: setQr, relatorios: setReport }[gsub] || ajustesList,
     comissao: (() => {   // v126 → v128 : espace « Comissão » en liste, une page par réglage
@@ -1230,7 +1232,7 @@ export function spaceView(space, tab = 'painel') {
   const subHead = tab === 'equipe' ? [`${base}/config`, 'ios.back.settings', 'aj.equipe']
     : tab === 'comissao' ? (SUBT[csub] ? [`${base}/comissao`, 'aj.comissao', SUBT[csub]] : [`${base}/config`, 'ios.back.settings', 'aj.comissao'])
     : tab === 'config' && SUBT[gsub] ? [`${base}/config`, 'ios.back.settings', SUBT[gsub]] : null;
-  const counts = { painel: 0, visitas: toDeclare.length, pagamentos: toPay.length + extraDue.length, config: 0 };
+  const counts = { painel: 0, visitas: toDeclare.length, pagamentos: toPay.length + extraDue.length + (space.invoices || []).filter((i) => i.status === 'open').length, config: 0 };
   // v87 : pastilles sur ordinateur, barre fixée en bas sur téléphone (icône + mot court).
   const PD_ICONS = { painel: 'home', visitas: 'list', pagamentos: 'card', config: 'gear' };
   const onTab = ['equipe', 'comissao'].includes(tab) ? 'config' : tab;

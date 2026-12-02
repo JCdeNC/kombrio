@@ -736,6 +736,15 @@ export async function staffRevoke(managerToken, staffId) {
 }
 // v167 : « Meu plano » (gérant).
 export async function reportFeatures(tok) { try { return check(await sb.rpc('report_features', { p_report_token: tok })); } catch { return null; } }
+// v169 : mensualités (Pix séparé des commissions).
+export async function partnerInvoices(tok) { try { return check(await sb.rpc('partner_invoices', { p_manager_token: tok })) || []; } catch { return []; } }
+export const partnerInvoiceSubmit = (tok, id, ref, receipt) => rpcOk('partner_invoice_submit', { p_manager_token: tok, p_invoice: id, p_pix_ref: ref || null, p_receipt: receipt });
+export async function adminInvoices() {
+  try { return check(await sb.from('plan_invoices').select('*').order('created_at', { ascending: false }).limit(300)).map((r) => ({ id: r.id, num: r.num, payerId: r.payer_id, month: r.month, plan: r.plan,
+    cents: Number(r.amount_cents), due: r.due_on, status: r.status, pixRef: r.pix_ref || '', receipt: r.status === 'submitted' ? r.receipt : null, submittedAt: r.submitted_at, paidAt: r.paid_at, note: r.note || '', nfse: r.nfse_number || '' })); } catch { return []; }
+}
+export const adminInvoiceDecide = (id, action, cents, text) => rpcOk('admin_invoice_decide', { p_invoice: id, p_action: action, p_cents: cents, p_text: text || null });
+export async function countInvoicesTodo() { try { const { count, error } = await sb.from('plan_invoices').select('id', { count: 'exact', head: true }).eq('status', 'submitted'); return error ? 0 : count || 0; } catch { return 0; } }
 export const partnerPlans = (tok) => rpcOk('partner_plans', { p_manager_token: tok });
 export const partnerChoosePlan = (tok, code) => rpcOk('partner_choose_plan', { p_manager_token: tok, p_code: code });
 export async function getPlansOpen() { try { const r = check(await sb.from('admin_settings').select('plans_open').eq('id', 1).maybeSingle()); return r ? !!r.plans_open : null; } catch { return null; } }

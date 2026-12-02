@@ -36,6 +36,7 @@ export async function plansView(space, ctx, gate = false) {
     : `<div class="ios-head"><h1 class="ios-title">${t('mp.title')}</h1></div>`;
   return {
     html: `${back}${intro}
+      ${d.overdue ? `<div class="notice bad">${t('mp.overdue')}</div>` : ''}
       ${tr && tr.state === 'active' ? `<div class="notice">${t('mp.trial', { date: fmtDay(tr.until, lang) })}</div>` : ''}
       ${locked ? `<div class="notice">${t('mp.locked', { group: g ? g.name : '' })}</div>` : ''}
       ${c && c.next_on ? `<div class="notice warn">${c.next_plan ? t('mp.next', { plan: tRaw(`plan.${c.next_plan}`), date: fmtDay(c.next_on, lang) }) : t('mp.next.none', { date: fmtDay(c.next_on, lang) })}</div>` : ''}
