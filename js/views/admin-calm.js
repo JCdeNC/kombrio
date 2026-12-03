@@ -59,7 +59,7 @@ export function dateRow(x, open) {
     <div class="sc-bub">${why(x) ? `<p>${why(x)}</p>` : ''}<p class="sc-mut">${done ? t('sc.doneon', { d: day(x.done_at || x.due) }) : when(x.due)}</p>
       ${done ? '' : `<p class="sc-acts">${href ? `<a class="btn small" href="${esc(href)}">${t(FILING[x.code] ? 'sc.start' : 'sc.open')}</a>` : ''}${x.id && !FILING[x.code] && n <= 7 ? `<button type="button" class="btn small ghost" data-sc-done="${x.id}" data-due="${esc(x.due)}">${t('sc.mark')}</button>` : ''}</p>`}</div></details>`;
 }
-export const fold = (title, rows, n, open) => (rows ? `<details class="sc-fold"${open ? ' open' : ''}><summary>${title}${n === '' ? '' : `<span>${n}</span>`}</summary>${rows}</details>` : '');
+export const fold = (title, rows, n, open) => (rows ? `<details class="sc-fold"${open ? ' open' : ''}><summary><b>${title}</b>${n === '' ? '' : `<span>${n}</span>`}</summary>${rows}</details>` : '');
 function split(d, started) {
   const todo = d.list.filter((x) => x.status !== 'done'); const later = todo.filter((x) => !started && LATER.includes(x.code) && x.status !== 'late');
   return { now: todo.filter((x) => !later.includes(x)), later, done: d.list.filter((x) => x.status === 'done') };
@@ -196,4 +196,25 @@ export async function calmCompany() {
       ${fold(t('sc.c.points'), pts.map((x) => `<details class="sc-row"><summary><b>${esc(x.title)}</b><i aria-hidden="true"></i></summary><div class="sc-bub">${x.detail ? `<p>${esc(x.detail)}</p>` : ''}<p class="sc-acts"><a class="btn small" href="#/pilotage">${t('sc.open')}</a></p></div></details>`).join(''), pts.length)}
       ${fold(t('sc.c.more'), [['dte', '#/comunicacoes'], ['cal', '#/agenda'], ['provas', '#/provas'], ['cofre', '#/cofre'], ['regles', '#/regles'], ['ltda', '#/ltda'], ['pilot', '#/pilotage']].map(([k, h]) => go(k, h)).join(''), 7)}`,
   };
+}
+
+/* ---------- Argent, Réseau, Réglages (v193) ---------- */
+const PATHS = { in: '<path d="M12 4v13M6 11l6 6 6-6M4 21h16"/>', out: '<path d="M12 20V7M6 13l6-6 6 6M4 3h16"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', shop: '<path d="M4 9h16v11H4zM3 9l2-5h14l2 5M9 20v-6h6v6"/>', people: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M19 15a7 7 0 0 1 3 6"/>', key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/>', tag: '<path d="M3 12V4h8l10 10-8 8Z"/><path d="M7.5 8h.01"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', map: '<path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/>', book: '<path d="M5 4h14v17l-7-4-7 4Z"/>', gift: '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7c-5 0-5-5-2-5 2 0 2 5 2 5s0-5 2-5c3 0 3 5-2 5"/>' };
+const pic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${PATHS[n]}</svg>`;
+const bigTile = (k, icon, color, n) => `<a class="sc-tile sc-${color}" href="#/${k}">${pic(icon)}<b>${t(`sc.tile.${k}`)}</b><small>${n ? t(n === 1 ? 'sc.do1' : 'sc.don', { n }) : t('sc.calm')}</small></a>`;
+const more = (k, n) => `<details class="sc-row"><summary>${n ? `<span class="sc-n">${n}</span>` : ''}<b>${t(`admin.tab.${k}`)}</b><i aria-hidden="true"></i></summary><div class="sc-bub"><p>${t(`admin.desc.${k}`)}</p><p class="sc-acts"><a class="btn small" href="#/${k}">${t('sc.open')}</a></p></div></details>`;
+const section = (title, keys, todo, open) => fold(title, keys.map((k) => more(k, todo[k])).join(''), '', open);
+const head = (n, okTitle, okText) => `<div class="sc-hero is-${n ? 'warn' : 'ok'}"><h1>${n ? t(n === 1 ? 'sc.h.one' : 'sc.h.many', { n }) : t(okTitle)}</h1><p>${t(n ? 'sc.h.todo.d' : okText)}</p></div>`;
+const total = (todo, keys) => keys.reduce((n, k) => n + (todo[k] || 0), 0);
+// Argent : ce qui entre, ce qui sort. L'INSS garde sa date dans les échéances, il n'allume pas le bandeau.
+export async function calmMoneyIn({ todo = {} }) {
+  const n = total(todo, ['payments', 'payouts', 'pix', 'transactions']);
+  return { bare: true, html: `${head(n, 'sc.money.ok', 'sc.money.ok.d')}<div class="sc-tiles">${bigTile('payments', 'in', 'green', todo.payments)}${bigTile('payouts', 'out', 'yellow', todo.payouts)}${bigTile('transactions', 'list', 'blue', todo.transactions)}${bigTile('pix', 'key', 'violet', todo.pix)}</div>${section(t('sc.also'), ['inss'], todo, true)}` };
+}
+export async function calmNetwork({ todo = {}, partnerList = [], guides = [] }) {
+  const n = total(todo, ['partners', 'validations', 'accountants']); const g = guides.filter((x) => x.status === 'validated').length; const p = partnerList.filter((x) => x.status === 'active').length;
+  return { bare: true, html: `${head(n, 'sc.net.ok', 'sc.net.ok.d')}<div class="sc-tiles sc-two"><a class="sc-tile sc-green" href="#/partners">${pic('shop')}<b>${t('sc.tile.partners')}</b><small>${t(p === 1 ? 'sc.act1' : 'sc.actn', { n: p })}</small></a><a class="sc-tile sc-yellow" href="#/validations">${pic('people')}<b>${t('sc.tile.validations')}</b><small>${t(g === 1 ? 'sc.act1' : 'sc.actn', { n: g })}</small></a><a class="sc-tile sc-blue" href="#/origins">${pic('map')}<b>${t('sc.tile.origins')}</b><small>${t('sc.tile.origins.d')}</small></a><a class="sc-tile sc-violet" href="#/referral">${pic('gift')}<b>${t('sc.tile.referral')}</b><small>${t('sc.tile.referral.d')}</small></a></div>${section(t('sc.also'), ['accountants'], todo, true)}` };
+}
+export async function calmSettings({ todo = {} }) {
+  return { bare: true, html: `${head(todo.plans || 0, 'sc.set.ok', 'sc.set.ok.d')}<div class="sc-tiles">${bigTile('plans', 'tag', 'green', todo.plans)}<a class="sc-tile sc-yellow" href="#/trends">${pic('chart')}<b>${t('sc.tile.trends')}</b><small>${t('sc.tile.trends.d')}</small></a><a class="sc-tile sc-blue" href="#/cities">${pic('map')}<b>${t('sc.tile.cities')}</b><small>${t('sc.tile.cities.d')}</small></a><a class="sc-tile sc-violet" href="#/journal">${pic('book')}<b>${t('sc.tile.journal')}</b><small>${t('sc.tile.journal.d')}</small></a></div>` };
 }

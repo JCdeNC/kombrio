@@ -7,11 +7,11 @@ import { esc, cents } from '../util.js';
 
 export const SECTIONS = [
   { k: 'home', icon: 'home', tabs: ['dashboard', 'alertas', 'avisos'] },
-  { k: 'money', icon: 'money', tabs: ['payments', 'payouts', 'pix', 'inss', 'transactions'] },
-  { k: 'network', icon: 'people', tabs: ['partners', 'validations', 'accountants', 'origins', 'referral'] },
+  { k: 'money', icon: 'money', tabs: ['dinheiro', 'payments', 'payouts'], more: { transactions: 'dinheiro', pix: 'dinheiro', inss: 'dinheiro' } },
+  { k: 'network', icon: 'people', tabs: ['rede', 'partners', 'validations'], more: { accountants: 'rede', origins: 'rede', referral: 'rede' } },
   { k: 'company', icon: 'company', tabs: ['societe', 'documentos', 'prazos', 'financas', 'empresa'],   // v189 : version calme ; « more » = pages détaillées, rangées sous leur page simple
     more: { agenda: 'prazos', declaracoes: 'prazos', factures: 'financas', simples: 'financas', optim: 'financas', compta: 'financas', cofre: 'documentos', provas: 'documentos', veille: 'empresa', comunicacoes: 'empresa', regles: 'empresa', ltda: 'empresa', pilotage: 'empresa' } },
-  { k: 'manage', icon: 'gear', tabs: ['plans', 'trends', 'cities', 'journal'] },
+  { k: 'manage', icon: 'gear', tabs: ['ajustes'], more: { plans: 'ajustes', trends: 'ajustes', cities: 'ajustes', journal: 'ajustes' } },
 ];
 export const TABS = SECTIONS.reduce((l, s) => l.concat(s.tabs, Object.keys(s.more || {})), []);
 export const parentOf = (tab) => { const s = SECTIONS.find((x) => x.more && x.more[tab]); return s ? s.more[tab] : ''; };
@@ -31,8 +31,9 @@ const href = (k) => (k === 'dashboard' ? '#/' : `#/${k}`);
 const count = (n) => (n ? `<span class="adb" aria-label="${esc(tRaw('admin.todo.hint'))} : ${n}">${n > 99 ? '99+' : n}</span>` : '');
 export const sectionOf = (tab) => SECTIONS.find((s) => s.tabs.indexOf(tab) >= 0 || (s.more && s.more[tab])) || SECTIONS[0];
 // Rubrique touchée : sa première page qui a quelque chose à faire, sinon sa première page (l'Accueil reste l'Accueil).
-const entry = (s, todo) => (s.k === 'home' || s.k === 'company' ? s.tabs[0] : s.tabs.find((k) => todo[k]) || s.tabs[0]);
-const sum = (s, todo) => s.tabs.reduce((n, k) => n + (todo[k] || 0), 0);
+// v193 : chaque rubrique s'ouvre sur sa page simple.
+const entry = (s) => s.tabs[0];
+const sum = (s, todo) => s.tabs.concat(Object.keys(s.more || {})).reduce((n, k) => n + (k === 'agenda' ? 0 : todo[k] || 0), 0);
 
 export function adminShell({ tab, todo, email, html, bare }) {
   const cur = sectionOf(tab); const up = parentOf(tab);
@@ -129,4 +130,25 @@ export function mountAdminShell(root, ctx, { data, visitRef, logout }) {
     const box = el.closest('li, tr, details') || el;
     box.scrollIntoView({ block: 'center' }); box.classList.add('adm-hit'); setTimeout(() => box.classList.remove('adm-hit'), 2600);
   }, 60);
+}
+
+// v193 : sur les pages détaillées, chaque carte devient un volet. La première est ouverte ; ce qu'on ouvre reste ouvert après un enregistrement.
+// Les cartes sont déplacées, pas recréées : leurs boutons et formulaires gardent leurs gestes. À appeler après le mount de la page.
+export function foldCards(root, tab, waiting) {
+  const main = root.querySelector('.adm-main'); if (!main) return;
+  const cards = Array.prototype.filter.call(main.querySelectorAll('.card'), (c) => { const p = c.parentNode; return c.tagName !== 'DETAILS' && c.tagName !== 'A' && !c.closest('details, .overlay') && (p === main || /pf-cols|pd-cols|adm-home/.test(p.className) || (p.parentNode && /pf-cols|adm-home/.test(p.parentNode.className))) && c.querySelector('h2'); });
+  if (cards.length < 2) return;
+  const key = `kb-fold-${tab}`; let saved = null; try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) { saved = null; }
+  cards.forEach((c, i) => {
+    const h = c.querySelector('h2'); const d = document.createElement('details'); d.className = 'sc-fold kb-fold'; const s = document.createElement('summary');
+    const name = document.createElement('b'); name.innerHTML = h.innerHTML; s.appendChild(name);
+    const head = h.parentNode; const badge = head !== c && !name.querySelector('.badge') ? head.querySelector('.badge') : null; if (badge) s.appendChild(badge.cloneNode(true));
+    d.appendChild(s); c.parentNode.insertBefore(d, c); d.appendChild(c); h.classList.add('kb-h');
+    if (c.id) d.setAttribute('data-for', c.id);
+    const id = `${i}:${name.textContent.replace(/\d+/g, '').trim().slice(0, 40)}`;
+    d.open = saved && id in saved ? saved[id] : i === 0;
+    // Quelque chose attend : les cartes qui portent une action restent ouvertes, rien d'urgent n'est caché. Une alerte rouge non plus.
+    if ((waiting && c.querySelector('li .btn:not(.ghost), tr .btn:not(.ghost), li form .btn')) || c.querySelector('.notice.bad, .badge.bad')) d.open = true;
+    d.addEventListener('toggle', () => { try { const o = JSON.parse(sessionStorage.getItem(key) || '{}'); o[id] = d.open; sessionStorage.setItem(key, JSON.stringify(o)); } catch (e) { /* rien */ } });
+  });
 }

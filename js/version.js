@@ -1,3 +1,3 @@
 // Numéro de version affiché en bas de chaque page. À augmenter à chaque changement.
-export const VERSION = 'v192';
+export const VERSION = 'v193';
 export const VERSION_DATE = '03/12/2026';

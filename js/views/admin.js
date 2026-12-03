@@ -15,7 +15,7 @@ import { trendsAdmin } from './admin-trends.js';
 import { originsAdmin } from './admin-origins.js';
 import { optimAdmin, reviewsCard } from './admin-optim.js';
 import { filingsAdmin } from './admin-filings.js';
-import { dateRow, daysTo, fold, heroHtml, mountDone, calmHome, calmDocs, calmDates, calmMoney, calmCompany } from './admin-calm.js';
+import { calmMoneyIn, calmNetwork, calmSettings, dateRow, daysTo, fold, heroHtml, mountDone, calmHome, calmDocs, calmDates, calmMoney, calmCompany } from './admin-calm.js';
 import { proofsAdmin } from './admin-proofs.js';
 import { watchAdmin } from './admin-watch.js';
 import { billingAdmin, saveFile } from './admin-billing.js';
@@ -28,7 +28,7 @@ import { contadorInviteView, contadorView, contadoresAdmin } from './contador.js
 import { comptaAdmin } from './admin-compta.js';
 import { plansAdmin } from './admin-plans.js';
 
-import { TABS, PRIORITY, adminShell, mountAdminShell } from './admin-nav.js';
+import { TABS, PRIORITY, adminShell, mountAdminShell, foldCards } from './admin-nav.js';
 
 export async function adminView([tab = 'dashboard', ...rest]) {
   if (store.inRecovery() && await store.hasSession()) return resetView();
@@ -50,15 +50,17 @@ export async function adminView([tab = 'dashboard', ...rest]) {
   const todo = todoCounts(data);
   data.todo = todo;
   data.rest = rest;   // v152 : sous-pages (#/compta/banque…)
-  const view = await ({ dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: calmHome, documentos: calmDocs, prazos: calmDates, financas: calmMoney, empresa: calmCompany, pilotage: companyAdmin, simples: simplesAdmin, factures: billingAdmin, declaracoes: filingsAdmin, veille: watchAdmin, provas: proofsAdmin, optim: optimAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: ltdaAdmin, compta: comptaAdmin })[tab](data);
+  const view = await ({ dinheiro: calmMoneyIn, rede: calmNetwork, ajustes: calmSettings, dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: calmHome, documentos: calmDocs, prazos: calmDates, financas: calmMoney, empresa: calmCompany, pilotage: companyAdmin, simples: simplesAdmin, factures: billingAdmin, declaracoes: filingsAdmin, veille: watchAdmin, provas: proofsAdmin, optim: optimAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: ltdaAdmin, compta: comptaAdmin })[tab](data);
   return {
     html: adminShell({ tab, todo, email: me.email, html: view.html, bare: view.bare }),
     mount(root, ctx) {
       mountAdminShell(root, ctx, { data, visitRef: store.visitRef, logout: async () => { await store.signOut(); ctx.go(''); } });
       if (view.mount) view.mount(root, ctx);
+      if (!view.bare && !CALM.includes(tab) && !(['partners', 'validations'].includes(tab) && rest.length)) foldCards(root, tab, tab !== 'inss' && !!todo[tab]);
     },
   };
 }
+const CALM = ['dashboard', 'dinheiro', 'rede', 'ajustes', 'societe', 'documentos', 'prazos', 'financas', 'empresa'];
 
 function mountLogout(root, ctx) {
   root.querySelector('#logout').onclick = async () => { await store.signOut(); ctx.go(''); };
@@ -276,7 +278,7 @@ export async function dashboard({ guides, partnerList, visits, adjustments, cur,
       <div class="sc-tiles sc-quick no-print">${go4.map(([k, c, l]) => `<a class="sc-tile sc-${c}" href="#/${k}"><b>${t(l)}</b></a>`).join('')}</div>
       ${leadsCard}
       ${fold(t('sc.soon'), dates.filter((x) => !hot.includes(x)).map((x) => dateRow(x)).join(''), dates.length - hot.length, true)}
-      <details class="sc-fold"><summary>${t('admin.figures')}</summary>
+      <details class="sc-fold"><summary><b>${t('admin.figures')}</b></summary>
       <div class="stats">
         <div class="stat"><b>${live.filter(store.isMainVisit).length}</b><span>${t('admin.stat.visits')}</span></div>
         <div class="stat"><b>${live.filter((v) => IN(v, 'zero')).length}</b><span>${t('admin.stat.zero')}</span></div>
@@ -295,10 +297,10 @@ export async function dashboard({ guides, partnerList, visits, adjustments, cur,
       <div class="card">
         <p>${t('admin.stat.people', { guides: plural('admin.stat.guides', guides.filter((g) => g.status === 'validated').length), pending: guides.filter(toVerify).length, partners: plural('admin.stat.partners', partnerList.length) })}</p>
       </div></details>
-      <details class="sc-fold"><summary>${t('dash.6m.admin')}</summary><div class="card">
+      <details class="sc-fold"><summary><b>${t('dash.6m.admin')}</b></summary><div class="card">
         ${barChart(months6.map((m) => { const l = live.filter((v) => monthKeyOf(v.at, tz) === m);
           return { label: shortMonth(m, lang), value: sumOf(l, 'declaredCents'), text: `${cur(sumOf(l, 'declaredCents'), cityId)} · Kombrio ${cur(sumOf(l.filter((v) => IN(v, 'received', 'payout_pending', 'paid')), 'kombrioCents'), cityId)} · ${t('dash.visits', { n: l.filter(store.isMainVisit).length })}` }; }))}</div></details>
-      <details class="sc-fold"><summary>${t('dash.rank.title')}</summary><div class="card"><div class="spread">
+      <details class="sc-fold"><summary><b>${t('dash.rank.title')}</b></summary><div class="card"><div class="spread">
         <span class="row" style="gap:6px"><select id="rank-role" style="width:auto" aria-label="${esc(tRaw('admin.role.filter'))}">${['', 'guide', 'tc', 'agency'].map((k) => `<option value="${k}">${k ? t(`role.${k}`) : t('admin.role.all')}</option>`).join('')}</select>
         <select id="rank-period" style="width:auto">${['month', '3m', 'all'].map((k) => `<option value="${k}">${t(`dash.rank.${k}`)}</option>`).join('')}</select></span></div>
         <p class="hint">${t('dash.rank.hint')}</p>
