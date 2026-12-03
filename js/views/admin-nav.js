@@ -9,10 +9,12 @@ export const SECTIONS = [
   { k: 'home', icon: 'home', tabs: ['dashboard', 'alertas', 'avisos'] },
   { k: 'money', icon: 'money', tabs: ['payments', 'payouts', 'pix', 'inss', 'transactions'] },
   { k: 'network', icon: 'people', tabs: ['partners', 'validations', 'accountants', 'origins', 'referral'] },
-  { k: 'company', icon: 'company', tabs: ['societe', 'agenda', 'factures', 'simples', 'declaracoes', 'veille', 'provas', 'optim', 'compta', 'cofre', 'comunicacoes', 'regles', 'ltda'] },   // v180 : cible KOMBRIO ADMIN
+  { k: 'company', icon: 'company', tabs: ['societe', 'documentos', 'prazos', 'financas', 'empresa'],   // v189 : version calme ; « more » = pages détaillées, rangées sous leur page simple
+    more: { agenda: 'prazos', declaracoes: 'prazos', factures: 'financas', simples: 'financas', optim: 'financas', compta: 'financas', cofre: 'documentos', provas: 'documentos', veille: 'empresa', comunicacoes: 'empresa', regles: 'empresa', ltda: 'empresa', pilotage: 'empresa' } },
   { k: 'manage', icon: 'gear', tabs: ['plans', 'trends', 'cities', 'journal'] },
 ];
-export const TABS = SECTIONS.reduce((l, s) => l.concat(s.tabs), []);
+export const TABS = SECTIONS.reduce((l, s) => l.concat(s.tabs, Object.keys(s.more || {})), []);
+export const parentOf = (tab) => { const s = SECTIONS.find((x) => x.more && x.more[tab]); return s ? s.more[tab] : ''; };
 // Ordre de « À faire maintenant » : ce qui bloque l'argent ou une personne d'abord.
 export const PRIORITY = ['alertas', 'payments', 'payouts', 'pix', 'transactions', 'partners', 'validations', 'plans', 'accountants', 'inss', 'agenda'];
 
@@ -27,14 +29,14 @@ const I = {
 const svg = (n) => `<svg class="adi" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${I[n] || ''}</svg>`;
 const href = (k) => (k === 'dashboard' ? '#/' : `#/${k}`);
 const count = (n) => (n ? `<span class="adb" aria-label="${esc(tRaw('admin.todo.hint'))} : ${n}">${n > 99 ? '99+' : n}</span>` : '');
-export const sectionOf = (tab) => SECTIONS.find((s) => s.tabs.indexOf(tab) >= 0) || SECTIONS[0];
+export const sectionOf = (tab) => SECTIONS.find((s) => s.tabs.indexOf(tab) >= 0 || (s.more && s.more[tab])) || SECTIONS[0];
 // Rubrique touchée : sa première page qui a quelque chose à faire, sinon sa première page (l'Accueil reste l'Accueil).
-const entry = (s, todo) => (s.k === 'home' ? s.tabs[0] : s.tabs.find((k) => todo[k]) || s.tabs[0]);
+const entry = (s, todo) => (s.k === 'home' || s.k === 'company' ? s.tabs[0] : s.tabs.find((k) => todo[k]) || s.tabs[0]);
 const sum = (s, todo) => s.tabs.reduce((n, k) => n + (todo[k] || 0), 0);
 
-export function adminShell({ tab, todo, email, html }) {
-  const cur = sectionOf(tab);
-  const page = (k, cls) => `<a href="${href(k)}" class="${cls}${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}><span>${t(`admin.tab.${k}`)}</span>${count(todo[k])}</a>`;
+export function adminShell({ tab, todo, email, html, bare }) {
+  const cur = sectionOf(tab); const up = parentOf(tab);
+  const page = (k, cls) => `<a href="${href(k)}" class="${cls}${k === tab || k === up ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}><span>${t(`admin.tab.${k}`)}</span>${count(todo[k])}</a>`;
   return `<div class="adm">
     <aside class="adm-side no-print">
       <button type="button" class="adm-find" data-adm-find>${svg('find')}<span>${t('admin.find')}</span><kbd>/</kbd></button>
@@ -44,7 +46,7 @@ export function adminShell({ tab, todo, email, html }) {
       <div class="adm-me"><span class="hint">${esc(email)}</span><button type="button" class="btn ghost small" data-logout>${t('common.logout')}</button></div>
     </aside>
     <div class="adm-main">
-      <div class="adm-head"><div><p class="adm-crumb">${t(`admin.sec.${cur.k}`)}</p><h1>${t(`admin.tab.${tab}`)}</h1><p class="hint adm-desc">${t(`admin.desc.${tab}`)}</p></div>
+      <div class="adm-head${bare ? ' adm-bare' : ''}"><div>${up ? `<a class="sc-back" href="#/${up}">← ${t(`admin.tab.${up}`)}</a>` : `<p class="adm-crumb">${t(`admin.sec.${cur.k}`)}</p>`}<h1>${t(`admin.tab.${tab}`)}</h1><p class="hint adm-desc">${t(`admin.desc.${tab}`)}</p></div>
         <button type="button" class="adm-find-m no-print" data-adm-find aria-label="${esc(tRaw('admin.find'))}">${svg('find')}</button></div>
       <nav class="adm-sub no-print" aria-label="${esc(tRaw(`admin.sec.${cur.k}`))}">${cur.tabs.map((k) => page(k, 'adm-pill')).join('')}</nav>
       ${html}

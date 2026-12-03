@@ -32,7 +32,7 @@ export async function proofsAdmin() {
     html: `<div class="card"><h2>${t('pr.sum')}</h2><p class="row" style="gap:6px;flex-wrap:wrap"><span class="badge ok">${t('pr.c.ok', { n: n('ok') })}</span><span class="badge warn">${t('pr.c.warn', { n: n('warn') })}</span><span class="badge bad">${t('pr.c.bad', { n: n('bad') })}</span><span class="badge">${t('pr.c.grey', { n: n('grey') })}</span></p><p class="hint">${t('pr.hint')}</p></div>
       <div class="pf-cols"><div>${AREAS.slice(0, 3).map(sec).join('')}</div><div>${AREAS.slice(3).map(sec).join('')}<details class="card"><summary><b>${t('pr.add')}</b></summary>${form({})}</details></div></div>`,
     mount(root, ctx) {
-      root.querySelectorAll('.pr-f').forEach((f) => { f.onsubmit = async (e) => { e.preventDefault(); const p = {}; Array.prototype.forEach.call(f.elements, (x) => { if (x.name) p[x.name] = x.value.trim(); });
+      root.querySelectorAll('.pr-f').forEach((f) => { f.onsubmit = async (e) => { e.preventDefault(); const p = {}; Array.prototype.forEach.call(f.elements, (x) => { if (x.name && x.value.trim()) p[x.name] = x.value.trim(); });
         const b = f.querySelector('button'); b.disabled = true; const r = await store.adminProofSave(f.dataset.c || null, p).catch(() => null);
         if (r && r.ok) { ctx.refresh(tRaw('common.saved')); return; } b.disabled = false; notify(tRaw(r && ERR.includes(r.reason) ? `pr.err.${r.reason}` : 'err.generic')); }; });
     },

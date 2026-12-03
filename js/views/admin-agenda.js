@@ -4,6 +4,7 @@ import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, fmtDay, notify, fmtTaxId } from '../util.js';
 import * as store from '../store.js';
 
+const AUTO = ['ctrl_restauration'];   // fait chaque dimanche par GitHub : jamais une tâche pour JC
 const CATS = ['impots', 'inss', 'pix', 'controle', 'societe'];
 const brl = (n) => cents(Number(n) || 0, 'BRL', getLang());
 const pick = (x, k) => (getLang() === 'pt' ? x[`${k}_pt`] : x[`${k}_fr`]) || x[`${k}_fr`] || '';
@@ -179,5 +180,6 @@ export async function agendaAdmin() {
 // Pastille de l'onglet : en retard + à faire dans les 3 jours.
 export function agendaTodo(ag) {
   if (!ag) return 0;
-  return (ag.items || []).filter((x) => ['late', 'soon'].includes(x.status)).length + (ag.overdue || []).length;
+  const mine = (x) => !AUTO.includes(x.code);
+  return (ag.items || []).filter((x) => ['late', 'soon'].includes(x.status) && mine(x)).length + (ag.overdue || []).filter(mine).length;
 }

@@ -24,6 +24,7 @@ function sheet(x) {
 export async function filingsAdmin({ rest = [] }) {
   const cur = new Date().toISOString().slice(0, 7); const pm = (() => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); })();
   const m = /^\d{4}-\d{2}$/.test(rest[0] || '') ? rest[0] : pm < '2026-12' ? '2026-12' : pm;
+  const one = ['pgdas', 'defis', 'esocial', 'dctfweb', 'darf', 'reinf', 'mit'].includes(rest[1]) ? rest[1] : '';
   const d = await store.adminFilings(m);
   if (!d) return { html: `<div class="card"><div class="notice warn">${t('de.noscript')}</div></div>` };
   const inp = (n, l, type = 'text', extra = '') => `<div class="field"><label>${t(l)}</label><input name="${n}" type="${type}" ${extra}></div>`;
@@ -49,7 +50,7 @@ export async function filingsAdmin({ rest = [] }) {
       ${f && d.docs.length && st !== 'not_required' ? `<details><summary class="hint">${t('de.proof')}</summary><form class="row de-form" data-k="${x.kind}" data-p="${x.period}" data-a="proof" style="gap:6px;margin-top:6px"><select name="vault" style="flex:1;min-width:0">${d.docs.map((v) => `<option value="${v.id}">${esc(v.title)}</option>`).join('')}</select><button class="btn small ghost">${t('common.save')}</button></form></details>` : ''}
       ${f && f.events.length ? `<details><summary class="hint">${t('fa.history', { n: f.events.length })}${x.older ? ` · ${t('de.older', { n: x.older })}` : ''}</summary>${f.events.map((e) => `<p class="hint">${fmtMoment(e.at, getLang())} · ${t(`de.a.${e.event}`)}${e.data.ref || e.data.note ? ` · ${esc(e.data.ref || e.data.note)}` : ''}</p>`).join('')}</details>` : ''}</div>`; };
   return {
-    html: `<p class="hint">${t('de.hint')}</p><div class="row" style="margin-bottom:12px"><div class="field" style="margin:0"><label>${t('sn.c.month')}</label><input type="month" id="de-m" value="${m}" min="2026-12" max="${cur}"></div></div>${d.list.map(card).join('')}`,
+    html: `<p class="hint">${t('de.hint')}</p><div class="row" style="margin-bottom:12px"><div class="field" style="margin:0"><label>${t('sn.c.month')}</label><input type="month" id="de-m" value="${m}" min="2026-12" max="${cur}"></div></div>${d.list.filter((x) => !one || x.kind === one).map(card).join('')}${one ? `<p class="sc-foot"><a href="#/declaracoes/${m}">${t('sc.allfil')}</a></p>` : ''}`,
     mount(root, ctx) {
       root.querySelector('#de-m').onchange = (e) => { if (e.target.value) ctx.go(`declaracoes/${e.target.value}`); };
       const run = async (k, p, a, data, b) => { b.disabled = true; const r = await store.adminFilingAction(k, String(p).slice(0, 10), a, data).catch(() => null); if (r && r.ok) { ctx.refresh(tRaw('common.saved')); return; } b.disabled = false; notify(tRaw(r && ERR.includes(r.reason) ? `de.err.${r.reason}` : 'err.generic')); };

@@ -15,6 +15,7 @@ import { trendsAdmin } from './admin-trends.js';
 import { originsAdmin } from './admin-origins.js';
 import { optimAdmin, reviewsCard } from './admin-optim.js';
 import { filingsAdmin } from './admin-filings.js';
+import { calmHome, calmDocs, calmDates, calmMoney, calmCompany } from './admin-calm.js';
 import { proofsAdmin } from './admin-proofs.js';
 import { watchAdmin } from './admin-watch.js';
 import { billingAdmin, saveFile } from './admin-billing.js';
@@ -49,9 +50,9 @@ export async function adminView([tab = 'dashboard', ...rest]) {
   const todo = todoCounts(data);
   data.todo = todo;
   data.rest = rest;   // v152 : sous-pages (#/compta/banque…)
-  const view = await ({ dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: companyAdmin, simples: simplesAdmin, factures: billingAdmin, declaracoes: filingsAdmin, veille: watchAdmin, provas: proofsAdmin, optim: optimAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: ltdaAdmin, compta: comptaAdmin })[tab](data);
+  const view = await ({ dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: calmHome, documentos: calmDocs, prazos: calmDates, financas: calmMoney, empresa: calmCompany, pilotage: companyAdmin, simples: simplesAdmin, factures: billingAdmin, declaracoes: filingsAdmin, veille: watchAdmin, provas: proofsAdmin, optim: optimAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: ltdaAdmin, compta: comptaAdmin })[tab](data);
   return {
-    html: adminShell({ tab, todo, email: me.email, html: view.html }),
+    html: adminShell({ tab, todo, email: me.email, html: view.html, bare: view.bare }),
     mount(root, ctx) {
       mountAdminShell(root, ctx, { data, visitRef: store.visitRef, logout: async () => { await store.signOut(); ctx.go(''); } });
       if (view.mount) view.mount(root, ctx);
