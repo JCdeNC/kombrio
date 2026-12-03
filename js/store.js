@@ -899,6 +899,10 @@ export const adminNfManual = (payout, partner) => rpcOk('admin_nf_manual', { p_p
 export async function partnerInvoiceXml(token, month) { const { data, error } = await sb.rpc('partner_invoice_xml', { p_token: token, p_month: `${String(month).slice(0, 7)}-01` }); return error ? null : data; }
 // v184 (script 113) : déclarations.
 export async function adminFilings(month) { const { data, error } = await sb.rpc('admin_filings', { p_month: `${month}-01` }); return error ? null : data; }
+export async function adminWatch() { const { data, error } = await sb.rpc('admin_watch'); return error ? null : data; }   // v187
+export const adminWatchRun = (step) => rpcOk('admin_watch_run', { p_step: step });
+export const adminWatchItem = (id, action, kinds, rule, note) => rpcOk('admin_watch_item', { p_id: id, p_action: action, p_kinds: kinds, p_rule: rule || null, p_note: note || null });
+export const adminDueRule = (id, action, data) => rpcOk('admin_due_rule', { p_id: id, p_action: action, p: data || {} });
 export const adminFilingAction = (kind, period, action, data) => rpcOk('admin_filing_action', { p_kind: kind, p_period: period, p_action: action, p: data || {} });
 // v183 (script 114) : optimisation, bénéfices, avis du comptable.
 export async function adminOptim() { const { data, error } = await sb.rpc('admin_optim'); return error ? null : data; }

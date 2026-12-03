@@ -1453,3 +1453,4 @@ body.has-adm main { max-width: 1240px; }
 
 /* v184 */
 .de-steps { list-style: none; display: flex; flex-wrap: wrap; padding: 0; margin: 0 0 8px; } .de-steps li { margin: 0 8px 6px 0; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); font-size: .84rem; } .de-steps li.ok { background: var(--ok-bg); border-color: transparent; color: var(--ok); }
+.list li a.ve-l, a.ve-l { display: inline; padding: 0; text-decoration: underline; }

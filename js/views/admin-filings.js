@@ -10,7 +10,7 @@ const ym = (d) => new Intl.DateTimeFormat(getLang() === 'pt' ? 'pt-BR' : 'fr-FR'
 const money = (x) => (/^\s*0*([.,]0*)?\s*$/.test(x) && String(x).trim() !== '' ? 0 : parseCents(/,\d{1,2}\s*$/.test(x) ? String(x).replace(/\./g, '') : x));
 const LINKS = { pgdas: 'https://www8.receita.fazenda.gov.br/SimplesNacional/', defis: 'https://www8.receita.fazenda.gov.br/SimplesNacional/', esocial: 'https://www.gov.br/esocial/pt-br', dctfweb: 'https://servicos.receitafederal.gov.br/', darf: 'https://servicos.receitafederal.gov.br/' };
 const STEPS = { pgdas: ['prepared', 'transmitted', 'accepted', 'guide', 'paid', 'reconciled', 'confirmed'], dctfweb: ['prepared', 'transmitted', 'accepted', 'guide', 'paid', 'reconciled', 'confirmed'], darf: ['prepared', 'transmitted', 'accepted', 'guide', 'paid', 'reconciled', 'confirmed'], esocial: ['prepared', 'transmitted', 'closed'], defis: ['prepared', 'transmitted', 'closed'] };
-const ERR = ['values', 'before', 'future', 'status', 'not_ended', 'note', 'always', 'proof', 'line', 'ref', 'sm', 'moved'];
+const ERR = ['values', 'before', 'future', 'status', 'not_ended', 'note', 'always', 'proof', 'line', 'ref', 'sm', 'moved', 'hold'];
 
 function sheet(x) {
   const s = (x.filing && x.filing.status !== 'not_required' && x.filing.snapshot) || x.sheet || {}; const li = (a, b) => `<li class="spread"><span>${a}</span><b>${b}</b></li>`;
