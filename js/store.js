@@ -889,6 +889,14 @@ export async function adminSimples() { const { data, error } = await sb.rpc('adm
 export const adminSimplesFiling = (x) => rpcOk('admin_simples_filing', { p_month: x.m, p_rev: x.rev, p_das: x.das, p_anexo: x.anexo || null, p_declared: x.on, p_receipt: x.rec, p_paid: x.pay, p_pay_ref: x.pref || null });
 export const adminProlaborePaid = (x) => rpcOk('admin_prolabore_paid', { p_id: x.id || null, p_competence: x.comp || null, p_paid: x.on || null, p_gross: x.gross || null, p_esocial: x.es || null, p_ref: x.ref || null, p_cancel: x.cancel || null });
 export const simplesCompare = (rev, min, target) => rpcOk('simples_compare', { p_rev: rev, p_min: min, p_target: target });
+// v182 (script 112) : facturation de Kombrio.
+export async function adminBilling(month, prepare) { const { data, error } = await sb.rpc('admin_billing', { p_month: `${month}-01`, p_prepare: !!prepare }); return error ? null : data; }
+export const adminInvoiceAction = (id, action, note) => rpcOk('admin_invoice_action', { p_id: id, p_action: action, p_note: note || null });
+export const adminInvoiceXml = (id, xml, pdf, note) => rpcOk('admin_invoice_xml', { p_id: id, p_xml: xml, p_pdf: pdf, p_force_note: note });
+export const adminInvoiceFile = (id) => rpcOk('admin_invoice_file', { p_id: id });
+export const adminFiscalService = (x) => rpcOk('admin_fiscal_service', { p_code: x.code, p_desc: x.desc, p_ctrib: x.ct || null, p_nbs: x.nbs, p_tributos: x.tr, p_note: x.note, p_valid: !!x.ok });
+export const adminNfManual = (payout, partner) => rpcOk('admin_nf_manual', { p_payout: payout, p_partner: partner });
+export async function partnerInvoiceXml(token, month) { const { data, error } = await sb.rpc('partner_invoice_xml', { p_token: token, p_month: `${String(month).slice(0, 7)}-01` }); return error ? null : data; }
 export const adminVaultAdd = (x) => rpcOk('admin_vault_add', { p: x });
 export const adminVaultArchive = (id, on) => rpcOk('admin_vault_archive', { p_id: id, p_on: on });
 export async function vaultUpload(category, sha, file) {
@@ -957,7 +965,7 @@ export async function attachPayoutNf(payoutId, partnerId, number, file) {
 export async function payoutNfFile(payoutId, partnerId) { return check(await sb.rpc('payout_nf_file', { p_payout: payoutId, p_partner: partnerId })); }
 export async function payoutNfLines(payoutIds) {
   if (!payoutIds.length) return [];
-  try { return check(await sb.from('payout_lines').select('payout_id,partner_id,tax_kind,gross_cents,nf_number,nf_at').in('payout_id', payoutIds)); } catch { return []; }
+  try { return check(await sb.from('payout_lines').select('*').in('payout_id', payoutIds)); } catch { return []; }
 }
 export async function setMyTaxIds(cpf, cnpj) { return check(await sb.rpc('set_my_tax_ids', { p_cpf: cpf || null, p_cnpj: cnpj || null })); }
 export async function setMyPixKey(key, type, holder) { return check(await sb.rpc('set_my_pix_key', { p_key: key, p_type: type, p_holder: holder })); }

@@ -13,6 +13,7 @@ import { inssAdmin } from './admin-inss.js';
 import { agendaAdmin, agendaTodo, agendaLabel } from './admin-agenda.js';
 import { trendsAdmin } from './admin-trends.js';
 import { originsAdmin } from './admin-origins.js';
+import { billingAdmin, saveFile } from './admin-billing.js';
 import { simplesAdmin } from './admin-simples.js';
 import { companyAdmin, vaultAdmin, rulesAdmin, dteAdmin } from './admin-company.js';
 import { bankBadge, bankImportHtml, mountBankImport, confirmWithBank } from './pix-check.js';
@@ -44,7 +45,7 @@ export async function adminView([tab = 'dashboard', ...rest]) {
   const todo = todoCounts(data);
   data.todo = todo;
   data.rest = rest;   // v152 : sous-pages (#/compta/banque…)
-  const view = await ({ dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: companyAdmin, simples: simplesAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: contadoresAdmin, compta: comptaAdmin })[tab](data);
+  const view = await ({ dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: companyAdmin, simples: simplesAdmin, factures: billingAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: contadoresAdmin, compta: comptaAdmin })[tab](data);
   return {
     html: adminShell({ tab, todo, email: me.email, html: view.html }),
     mount(root, ctx) {
@@ -521,25 +522,7 @@ function receiptCell(pay) {
 // Paiements reçus des partenaires : l'admin saisit le montant réellement reçu (doit être égal au total déclaré).
 async function payments({ paymentList, visits, partner, cur, city }) {
   const lang = getLang();
-  // v97 : Document B — la NFS-e de Kombrio de chaque partenaire pour un mois (par défaut : le mois précédent).
-  const prevMonth = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
-  let docMonth = prevMonth;
-  try { docMonth = sessionStorage.getItem('kb-docb-month') || prevMonth; } catch { /* rien */ }
-  const docRows = await store.adminDocumentB(docMonth).catch(() => null);
-  const mLabel = new Intl.DateTimeFormat(lang === 'pt' ? 'pt-BR' : 'fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${docMonth}-15T12:00:00Z`));
-  const svc = (r) => `Intermediação de negócios: remuneração da Kombrio sobre as comissões de indicação de ${r.name}, competência ${docMonth.slice(5, 7)}/${docMonth.slice(0, 4)}.`;
-  const docBCard = `<div class="card" id="docb"><h2>${t('docb.title')}</h2><p class="hint">${t('docb.hint')}</p>
-    <div class="row" style="align-items:flex-end;gap:8px;margin-bottom:8px"><div class="field" style="margin:0"><label>${t('docb.month')}</label><input type="month" id="docb-month" value="${esc(docMonth)}"></div></div>
-    ${docRows === null ? `<div class="notice warn">${t('docb.notinstalled')}</div>` : docRows.length ? `<ul class="list">${docRows.map((r) => `<li>
-      <div class="spread"><b>${esc(r.name)}</b><b>${cur(Number(r.kombrio_cents))}</b></div>
-      <div class="hint">${t('docb.tomador')} : ${r.tax_id ? esc(fmtTaxId(r.tax_id)) : `<b>${t('admin.missing')}</b>`}${r.address ? ` · ${esc(r.address)}` : ''}${r.manager_email ? ` · ${esc(r.manager_email)}` : ''}</div>
-      <div class="hint">${t('docb.service')} : ${esc(svc(r))} <a href="#" data-copy="${esc(svc(r))}">${t('docb.copy')}</a> · <a href="#" data-copy="${(Number(r.kombrio_cents) / 100).toFixed(2).replace('.', ',')}">${t('docb.copyvalue')}</a></div>
-      ${r.nfse_number ? `<div class="notice ok" style="margin:6px 0">${t('docb.done', { number: esc(r.nfse_number), amount: cur(Number(r.nfse_amount)) })}${r.has_file ? ` <a href="#" data-docb-file="${esc(r.partner_id)}">${t('docb.view')}</a>` : ''}</div>` : ''}
-      <form class="docb-form row" data-id="${esc(r.partner_id)}" data-cents="${Number(r.kombrio_cents)}" style="align-items:flex-end;gap:6px;margin-top:6px">
-        <div class="field" style="margin:0;flex:1"><label>${t('docb.number')}</label><input name="number" maxlength="40" value="${esc(r.nfse_number || '')}" required></div>
-        <div class="field" style="margin:0"><label>${t('docb.pdf')}</label><input name="file" type="file" accept="application/pdf,image/*"></div>
-        <button class="btn small ${r.nfse_number ? 'ghost' : ''}">${t(r.nfse_number ? 'docb.update' : 'docb.save')}</button></form></li>`).join('')}</ul>`
-      : `<p class="hint">${t('docb.none', { month: esc(mLabel) })}</p>`}</div>`;
+  const docBCard = `<a class="card ios-row" href="#/factures"><span style="flex:1;min-width:0"><b>${t('admin.tab.factures')}</b><br><small class="hint">${t('admin.desc.factures')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a>`;   // v182
   const open = paymentList.filter((y) => y.status === 'submitted');
   const chk = open.length ? await store.adminPixCheck() : null;   // v176 (script 109)
   const done = paymentList.filter((y) => y.status !== 'submitted').slice(0, 30);
@@ -581,29 +564,9 @@ async function payments({ paymentList, visits, partner, cur, city }) {
     ${docBCard}`,
     mount(root, ctx) {
       mountBankImport(root, ctx);
-      const dm = root.querySelector('#docb-month');
-      if (dm) dm.onchange = () => { try { sessionStorage.setItem('kb-docb-month', dm.value); } catch { /* rien */ } ctx.refresh(); };
       root.querySelectorAll('[data-copy]').forEach((a) => { a.onclick = async (e) => {
         e.preventDefault();
         try { await navigator.clipboard.writeText(a.dataset.copy); notify(tRaw('docb.copied')); } catch { prompt('', a.dataset.copy); }
-      }; });
-      root.querySelectorAll('[data-docb-file]').forEach((a) => { a.onclick = async (e) => {
-        e.preventDefault();
-        const f = await store.partnerNfseFile(null, docMonth, a.dataset.docbFile).catch(() => null);
-        const ff = f && f.data ? f : null;
-        if (!ff) { notify(tRaw('err.generic')); return; }
-        const w = window.open(); if (w) w.document.write(ff.type === 'application/pdf' ? `<iframe src="${ff.data}" style="border:0;width:100%;height:100vh"></iframe>` : `<img src="${ff.data}" style="max-width:100%">`);
-      }; });
-      root.querySelectorAll('form.docb-form').forEach((f) => { f.onsubmit = async (e) => {
-        e.preventDefault();
-        const file = f.file.files[0]; let data = null;
-        if (file) {
-          if (file.size > 2000000 && !file.type.startsWith('image/')) { notify(tRaw('nf.err.big')); return; }
-          data = file.type.startsWith('image/') ? { name: file.name, type: 'image/jpeg', data: await photoToJpeg(file, 1600, 0.8) }
-            : { name: file.name, type: file.type, data: await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(file); }) };
-        }
-        const r = await store.adminSetPartnerNfse(f.dataset.id, docMonth, f.number.value.trim(), Number(f.dataset.cents), data).catch(() => null);
-        if (r && r.ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
       }; });
       root.querySelectorAll('form.verify').forEach((f) => {
         f.onsubmit = async (e) => {
@@ -769,7 +732,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
   // v96 : NFS-e des guides payés en CNPJ (une par partenaire) : le virement attend qu'elles soient toutes là.
   const nfAll = await store.payoutNfLines(running.map((p) => p.id));
   const nfOf = (id) => nfAll.filter((l) => l.payout_id === id && l.tax_kind === 'cnpj' && Number(l.gross_cents) > 0);
-  const nfMissing = (id) => nfOf(id).filter((l) => !l.nf_at).length;
+  const nfMissing = (id) => nfOf(id).filter((l) => !l.nf_at || l.nf_check === null).length;
   // v152 : le guide confirme sa clé Pix dans son app avant le virement ; bouton WhatsApp pour le lui demander.
   const keyBlock = (p) => {
     if (!p.keyCheck) return '';
@@ -785,7 +748,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
     const ls = nfOf(p.id); if (!ls.length) return '';
     const miss = nfMissing(p.id);
     return `<div class="notice ${miss ? 'warn' : 'ok'}" style="margin:8px 0 0"><b>${t(miss ? 'admin.nf.missing' : 'admin.nf.ok', { n: miss, total: ls.length })}</b>
-      ${ls.map((l) => `<div class="hint">${esc(partner(l.partner_id)?.name || '?')} · ${l.nf_at ? `NFS-e nº ${esc(l.nf_number || '')} <a href="#" data-nf-po="${esc(p.id)}" data-nf-pa="${esc(l.partner_id)}">${t('admin.nf.view')}</a>` : `<b>${t('admin.nf.none')}</b>`}</div>`).join('')}</div>`;
+      ${ls.map((l) => `<div class="hint">${esc(partner(l.partner_id)?.name || '?')} · ${l.nf_at ? `NFS-e nº ${esc(l.nf_number || '')} <a href="#" data-nf-po="${esc(p.id)}" data-nf-pa="${esc(l.partner_id)}">${t('admin.nf.view')}</a> ${l.nf_check === 'xml_ok' ? `<span class="badge ok">${t('fa.nf.xml')}</span>` : l.nf_check === 'manual' ? `<span class="badge ok">${t('fa.nf.manual')}</span>` : l.nf_check === null ? `<button type="button" class="btn small" data-nf-ok="${esc(p.id)}" data-pa="${esc(l.partner_id)}">${t('fa.nf.check')}</button>` : ''}` : `<b>${t('admin.nf.none')}</b>`}</div>`).join('')}</div>`;
   };
   return {
     html: `<div class="card" id="j1"><h2>${t('admin.j1.title')}</h2><p class="hint">…</p></div>
@@ -935,10 +898,16 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         };
       });
       mountReceipts(root, { input: (f) => f.ref || f.e2e, expect: (f) => (f.dataset.cents ? Number(f.dataset.cents) : null) });
+      root.querySelectorAll('[data-nf-ok]').forEach((b) => { b.onclick = async () => {   // v182 : note PDF vérifiée à l'œil
+        if (!window.confirm(tRaw('fa.nf.q'))) return;
+        const r = await store.adminNfManual(b.dataset.nfOk, b.dataset.pa).catch(() => null);
+        if (r && r.ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
+      }; });
       root.querySelectorAll('[data-nf-po]').forEach((a) => { a.onclick = async (e) => {
         e.preventDefault();
         const f = await store.payoutNfFile(a.dataset.nfPo, a.dataset.nfPa).catch(() => null);
         if (!f || !f.data) { notify(tRaw('err.generic')); return; }
+        if (/xml/i.test(`${f.type} ${f.name}`)) { saveFile(f.name || 'nfse.xml', f.data); return; }
         const w = window.open(); if (w) w.document.write(f.type === 'application/pdf' ? `<iframe src="${f.data}" style="border:0;width:100%;height:100vh"></iframe>` : `<img src="${f.data}" style="max-width:100%">`);
       }; });
       root.querySelectorAll('[data-rcpt-show]').forEach((a) => { a.onclick = async (e) => {

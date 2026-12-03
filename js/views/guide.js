@@ -753,8 +753,9 @@ async function payoutView(me, city, payoutId) {
   // v96 : guide payé en CNPJ : une NFS-e par partenaire (tomador), à joindre pour que le virement parte.
   const nfLines = (s.lines || []).filter((l) => l.tax_kind === 'cnpj' && l.gross_cents > 0);
   const nfMissing = nfLines.filter((l) => !l.has_nf).length;
+  const nfWait = (l) => l.has_nf && l.nf_check === null;   // v182 : note reçue, pas encore contrôlée
   const nfCards = nfLines.map((l) => `<div class="card no-print"><div class="spread"><h2 style="margin:0">${t('nf.title', { partner: esc(l.partner) })}</h2>
-      <span class="badge ${l.has_nf ? 'ok' : 'warn'}">${t(l.has_nf ? 'nf.ok' : 'nf.todo')}</span></div>
+      <span class="badge ${l.has_nf && !nfWait(l) ? 'ok' : 'warn'}">${t(nfWait(l) ? 'nf.wait' : l.has_nf ? 'nf.ok' : 'nf.todo')}</span></div>
       <div class="table-wrap"><table>
         <tr><td>${t('nf.tomador')}</td><td>${esc(l.partner)} · CNPJ/CPF ${esc(l.partner_tax_id ? fmtTaxId(l.partner_tax_id) : '—')}${l.partner_address ? `<div class="hint">${esc(l.partner_address)}</div>` : ''}</td></tr>
         <tr><td>${t('nf.prestador')}</td><td>${esc(s.guide.name)} · CNPJ ${esc(fmtId(s.guide.cnpj || s.guide.tax_id))}</td></tr>
@@ -765,7 +766,7 @@ async function payoutView(me, city, payoutId) {
           <a href="#" data-nf-view="${esc(l.partner_id)}">${t('nf.view')}</a></p>` : ''}
       <form class="nf-form" data-partner="${esc(l.partner_id)}" style="margin-top:8px">
         <div class="grid2"><div class="field"><label>${t('nf.number')}</label><input name="number" maxlength="40" value="${esc(l.nf_number || '')}" required></div>
-          <div class="field"><label>${t('nf.file')}</label><input name="file" type="file" accept="image/*,application/pdf" ${l.has_nf ? '' : 'required'}></div></div>
+          <div class="field"><label>${t('nf.file')}</label><input name="file" type="file" accept=".xml,text/xml,application/xml,image/*,application/pdf" ${l.has_nf ? '' : 'required'}></div></div><p class="hint">${t('nf.xmlhint')}</p>
         <button class="btn ${l.has_nf ? 'ghost' : ''} small">${t(l.has_nf ? 'nf.replace' : 'nf.send')}</button></form></div>`).join('');
   const html = `
     <a class="ios-back no-print" href="#/ganhos"><span aria-hidden="true">‹</span> ${t('guide.back')}</a>
@@ -844,13 +845,14 @@ async function payoutView(me, city, payoutId) {
           } else data = await store.payoutNfFile(P.id, f.dataset.partner);
           const r = await store.attachPayoutNf(P.id, f.dataset.partner, number, data);
           if (r && r.ok) ctx.refresh(tRaw(r.missing ? 'nf.saved.more' : 'nf.saved.all', { n: r.missing }));
-          else { b.disabled = false; notify(tRaw('err.generic')); }
+          else { b.disabled = false; notify(r && r.reason === 'check' ? `${tRaw('nf.err.check')}\n${r.problems.map((p) => `• ${tRaw(`nf.p.${p}`)}`).join('\n')}` : tRaw(r && r.reason === 'xml' ? 'nf.err.xml' : 'err.generic')); }
         } catch { b.disabled = false; notify(tRaw('err.generic')); }
       }; });
       root.querySelectorAll('[data-nf-view]').forEach((a) => { a.onclick = async (e) => {
         e.preventDefault();
         const f = await store.payoutNfFile(P.id, a.dataset.nfView).catch(() => null);
         if (!f || !f.data) { notify(tRaw('err.generic')); return; }
+        if (/xml/i.test(`${f.type} ${f.name}`)) { const l = document.createElement('a'); l.href = f.data; l.download = f.name || 'nfse.xml'; l.click(); return; }
         const w = window.open(); if (w) w.document.write(f.type === 'application/pdf' ? `<iframe src="${f.data}" style="border:0;width:100%;height:100vh"></iframe>` : `<img src="${f.data}" style="max-width:100%">`);
       }; });
     },

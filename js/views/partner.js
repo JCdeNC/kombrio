@@ -1040,6 +1040,7 @@ export function spaceView(space, tab = 'painel') {
           <span class="row" style="gap:6px">${k ? `<a class="btn secondary small" href="${base}/demonstrativo/${m}">${t('doc.open')}</a>` : ''}<button class="btn ghost small" data-close-month="${m}">${t(k ? 'dash.doc.update' : 'dash.doc.make')}</button></span></div></li>`; }).join('')}</ul>
       ${(space.nfse || []).length ? `<h3 style="margin-top:12px">${t('doc.b')}</h3><ul class="list">${space.nfse.slice(0, 6).map((n) => `<li><div class="spread">
           <span><b>${esc(monthLabel(String(n.month).slice(0, 7), lang))}</b><br><span class="hint">${t('docb.p.line', { number: esc(n.number), amount: c(Number(n.amount_cents)) })}</span></span>
+          <button type="button" class="btn ghost small" data-nfxml="${esc(String(n.month).slice(0, 7))}">XML</button>
           ${n.has_file ? `<button type="button" class="btn secondary small" data-nfse="${esc(String(n.month).slice(0, 7))}">${t('docb.view')}</button>` : ''}</div></li>`).join('')}</ul>`
         : `<div class="spread" style="margin-top:10px"><span><b>${t('doc.b')}</b><br><span class="hint">${t('doc.b.soon')}</span></span><span class="badge">${t('doc.b.badge')}</span></div>`}
       <p class="hint" style="margin-top:10px">${t('mes.s3.accountant')} <a href="${base}/relatorio">${t('report.share.title')}</a></p></div>`;
@@ -1267,6 +1268,11 @@ export function spaceView(space, tab = 'painel') {
       root.querySelectorAll('[data-goto]').forEach((a) => { a.onclick = (e) => {
         e.preventDefault(); const el = document.getElementById(a.dataset.goto); if (el) { el.scrollIntoView(true); window.scrollBy(0, -70); } }; });
       mountStartCard(root);
+      root.querySelectorAll('[data-nfxml]').forEach((b) => { b.onclick = async () => {   // v182
+        const x = await store.partnerInvoiceXml(key, b.dataset.nfxml);
+        if (!x || !x.xml) { notify(tRaw('docb.noxml')); return; }
+        const u = URL.createObjectURL(new Blob([x.xml], { type: 'application/xml' })); const l = document.createElement('a'); l.href = u; l.download = x.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+      }; });
       root.querySelectorAll('[data-nfse]').forEach((b) => { b.onclick = async () => {
         const f = await store.partnerNfseFile(key, b.dataset.nfse).catch(() => null);
         if (!f || !f.data) { notify(tRaw('err.generic')); return; }

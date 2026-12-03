@@ -956,4 +956,13 @@ export default {
   "gm.inv.title": "Einen Betrieb einladen",
   "gm.inv.hint": "Die Seite per WhatsApp an die Leitung senden",
   "gm.inv.wa": "Olá! Uso a Kombrio para registrar as comissões dos guias. Veja como funciona para o seu estabelecimento: {link}",
+  "nf.wait": "Erhalten, wird geprüft",
+  "nf.xmlhint": "Die XML-Datei wird sofort geprüft. PDF oder Foto prüft Kombrio.",
+  "nf.err.xml": "Die XML-Datei ist keine nationale NFS-e.",
+  "nf.err.check": "Die Rechnung stimmt nicht überein:",
+  "nf.p.value": "der Betrag",
+  "nf.p.prest": "Ihre CNPJ",
+  "nf.p.toma": "der Betrieb",
+  "nf.p.env": "keine Produktionsrechnung",
+  "nf.p.used": "Rechnung bereits verwendet",
 };

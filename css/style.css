@@ -1447,3 +1447,6 @@ body.has-adm main { max-width: 1240px; }
 
 /* v181 */
 .sn-steps { margin: 12px 0 0; padding-left: 20px; } .sn-steps li { margin-bottom: 4px; }
+
+/* v182 */
+.fa-copy { list-style: none; padding: 0; margin: 8px 0 0; } .fa-copy li { margin-bottom: 5px; overflow-wrap: anywhere; }

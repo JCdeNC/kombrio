@@ -980,4 +980,13 @@ export default {
   "gm.inv.title": "Invite an establishment",
   "gm.inv.hint": "Send the page to the manager on WhatsApp",
   "gm.inv.wa": "Olá! Uso a Kombrio para registrar as comissões dos guias. Veja como funciona para o seu estabelecimento: {link}",
+  "nf.wait": "Received, to be checked",
+  "nf.xmlhint": "The XML is checked right away. A PDF or photo is checked by Kombrio.",
+  "nf.err.xml": "The XML file is not a national NFS-e.",
+  "nf.err.check": "The invoice does not match:",
+  "nf.p.value": "the amount",
+  "nf.p.prest": "your CNPJ",
+  "nf.p.toma": "the establishment",
+  "nf.p.env": "it is not a production invoice",
+  "nf.p.used": "invoice already used",
 };

@@ -980,4 +980,13 @@ export default {
   "gm.inv.title": "Invitar a un establecimiento",
   "gm.inv.hint": "Enviar la página al gerente por WhatsApp",
   "gm.inv.wa": "Olá! Uso a Kombrio para registrar as comissões dos guias. Veja como funciona para o seu estabelecimento: {link}",
+  "nf.wait": "Recibida, por verificar",
+  "nf.xmlhint": "El XML se verifica al momento. Un PDF o una foto lo verifica Kombrio.",
+  "nf.err.xml": "El archivo XML no es una NFS-e nacional.",
+  "nf.err.check": "La nota no corresponde:",
+  "nf.p.value": "el importe",
+  "nf.p.prest": "su CNPJ",
+  "nf.p.toma": "el establecimiento",
+  "nf.p.env": "no es una nota de producción",
+  "nf.p.used": "nota ya utilizada",
 };
