@@ -142,7 +142,7 @@ export async function inssAdmin({ cityList, partnerList }) {
     <div class="pd-kpis" style="margin-top:12px">
       <div class="pd-kpi"><span>${t('inss.k.total')}</span><b>${brl(ov.inss_total_cents)}</b><em>${esc(ov.month)}</em></div>
       <div class="pd-kpi"><span>${t('inss.k.paid')}</span><b>${brl(ov.paid_total_cents)}</b><em>${t('inss.k.decls', { n: decls.length })}</em></div>
-      <div class="pd-kpi"><span>${t('inss.k.dctf')}</span><b>${fmtDay(ov.dctf_due, lang)}</b><em>eSocial + DCTFWeb</em></div>
+      <div class="pd-kpi"><span>${t('inss.k.dctf')}</span><b>${fmtDay(ov.dctf_due, lang)}</b><em>S-1200 · S-1210 · S-1299</em></div>
       <div class="pd-kpi"><span>${t('inss.k.darf')}</span><b>${fmtDay(ov.darf_due, lang)}</b><em>DARF</em></div>
     </div>
     ${(ov.missing || []).length ? `<div class="notice warn">${t('inss.missing', { n: ov.missing.length, names: ov.missing.map((m) => m.name).join(', ') })}</div>` : ''}

@@ -43,7 +43,7 @@ const COL = {
   declarante: ['Declarante', 'Déclarant'], declarante_cnpj: ['CNPJ declarante', 'CNPJ déclarant'], quem_declara: ['Quem declara', 'Qui déclare'],
   guias_n: ['Guias', 'Guides'], base_cents: ['Base', 'Base'], situacao: ['Situação', 'Statut'], esocial_recibo: ['Recibo eSocial', 'Reçu eSocial'],
   esocial_em: ['eSocial em', 'eSocial le'], dctfweb_recibo: ['Recibo DCTFWeb', 'Reçu DCTFWeb'], dctfweb_em: ['DCTFWeb em', 'DCTFWeb le'],
-  vencimento_dctfweb: ['Vencimento DCTFWeb', 'Échéance DCTFWeb'], vencimento_darf: ['Vencimento DARF', 'Échéance DARF'],
+  vencimento_dctfweb: ['Vencimento eSocial', 'Échéance eSocial'], vencimento_darf: ['Vencimento DARF', 'Échéance DARF'],
   darf_numero: ['DARF nº', 'DARF n°'], darf_total_cents: ['DARF total', 'DARF total'], darf_acrescimos_cents: ['Acréscimos', 'Majorations'],
   pago_em: ['Pago em', 'Payé le'], pago_como: ['Pago como', 'Payé par'], pago_ref: ['Ref. pagamento', 'Réf. paiement'],
   darf_arquivo: ['DARF anexado', 'DARF joint'], comprovante_arquivo: ['Comprovante anexado', 'Preuve jointe'], sha256: ['SHA-256', 'SHA-256'],
