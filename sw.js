@@ -1,7 +1,7 @@
 // Kombrio · service worker (v15) : installation propre sur Android et page « sem conexão » hors ligne.
 // Toujours le réseau d'abord : on ne sert une copie que s'il n'y a pas de connexion.
 // Les données (Supabase) et les autres sites ne passent jamais par ici.
-const CACHE = 'kombrio-v191';
+const CACHE = 'kombrio-v192';
 const BASE = new URL('./', self.location).href;
 const HORS = BASE + 'hors-ligne.html';
 
@@ -21,7 +21,9 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(r).catch(() => caches.match(HORS)));
     return;
   }
-  e.respondWith(fetch(r).then(res => {
+  // v192 : le code est toujours revérifié (GitHub laissait 10 minutes d'ancienne version, et parfois un mélange des deux).
+  const frais = /\.(js|css)$/.test(new URL(r.url).pathname);
+  e.respondWith((frais ? fetch(r, { cache: 'no-cache' }) : fetch(r)).then(res => {
     if (res.ok) { const copie = res.clone(); caches.open(CACHE).then(c => c.put(r, copie)); }
     return res;
   }).catch(() => caches.match(r)));

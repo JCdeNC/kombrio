@@ -213,3 +213,15 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { scope: new URL('../', import.meta.url).pathname }).catch(() => {});
   });
 }
+
+// v192 : au retour dans l'app (après 5 minutes ailleurs), une nouvelle version se charge seule — jamais si une saisie est en cours.
+let goneAt = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'hidden') { goneAt = Date.now(); return; }
+  if (!goneAt || Date.now() - goneAt < 5 * 60000) return;
+  try {
+    const m = /VERSION = '(v\d+)'/.exec(await (await fetch(new URL('./version.js', import.meta.url), { cache: 'no-store' })).text());
+    const busy = document.querySelector('.overlay, dialog[open]') || Array.prototype.some.call(document.querySelectorAll('input:not([type=hidden]), textarea'), (x) => (x.type === 'checkbox' || x.type === 'radio' ? x.checked !== x.defaultChecked : x.value !== x.defaultValue));
+    if (m && m[1] !== VERSION && !busy) location.reload();
+  } catch (e) { /* hors ligne : on garde la version ouverte */ }
+});
