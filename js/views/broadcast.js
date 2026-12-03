@@ -6,7 +6,9 @@ import { esc, fmtDay } from '../util.js';
 // Texte dans la langue de l'app, sinon en portugais.
 export const bcPick = (o, lang = getLang()) => String((o && (o[lang] || '').trim()) ? o[lang] : (o && o.pt) || '');
 // Texte simple → paragraphes (aucun HTML accepté).
-export const bcBody = (s) => esc(String(s || '').trim()).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+// v174 : seules les adresses https://…kombrio.com.br deviennent des liens.
+const bcLinks = (h) => h.replace(/https:\/\/(?:[a-z0-9-]+\.)?kombrio\.com\.br(?:\/[A-Za-z0-9/#_-]*)?(?![A-Za-z0-9.-]*[A-Za-z0-9])/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+export const bcBody = (s) => bcLinks(esc(String(s || '').trim())).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
 
 // Premier aviso légal pas encore confirmé → écran bloquant ; sinon null.
 export function broadcastGate(list, ack) {
