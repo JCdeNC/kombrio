@@ -247,6 +247,7 @@ export async function contadorInviteView(token) {
 
 /* ---------- Module « Contabilidade » (comptable connecté) ---------- */
 export async function contadorView([tab = 'resumo', from = '', to = ''], me, logout) {
+  if (tab === 'revisoes') return (await import('./admin-optim.js')).contadorReviewsView(me, logout);   // v183
   const info = await store.contadorMe();
   if (!info) {
     return { html: `<h1>${t('cl.title')}</h1><div class="notice bad">${t('cl.off', { email: me.email })}</div><button class="btn ghost" id="logout">${t('common.logout')}</button>`, mount: logout };
@@ -278,7 +279,7 @@ export async function contadorView([tab = 'resumo', from = '', to = ''], me, log
           ${period}
           <button type="button" class="btn secondary" id="ct-csv"${rows.length ? '' : ' disabled'}>${t('cl.csv')}</button>
         </div>
-        <p class="hint" style="margin-top:10px">${t(`cl.h.${kind}`)}</p>
+        <p class="hint" style="margin-top:10px">${t(`cl.h.${kind}`)}</p><p><a class="btn small" href="#/revisoes">${t('rv.title')}</a></p>
       </div>
       <div class="card">${err ? `<div class="notice bad">${t('err.generic')}</div>` : table(kind, rows, lang)}</div>
       <p class="hint">${t('cl.safety')}</p>`,

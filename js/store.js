@@ -900,6 +900,13 @@ export async function partnerInvoiceXml(token, month) { const { data, error } = 
 // v184 (script 113) : déclarations.
 export async function adminFilings(month) { const { data, error } = await sb.rpc('admin_filings', { p_month: `${month}-01` }); return error ? null : data; }
 export const adminFilingAction = (kind, period, action, data) => rpcOk('admin_filing_action', { p_kind: kind, p_period: period, p_action: action, p: data || {} });
+// v183 (script 114) : optimisation, bénéfices, avis du comptable.
+export async function adminOptim() { const { data, error } = await sb.rpc('admin_optim'); return error ? null : data; }
+export const adminProfit = (id, action, p) => rpcOk('admin_profit', { p_id: id, p_action: action, p: p || {} });
+export async function contadorReviews() { const { data, error } = await sb.from('contador_reviews').select('*').order('id', { ascending: false }); return error ? null : data; }
+export async function contadorPendencias() { const { data, error } = await sb.rpc('contador_pendencias'); return error ? null : data; }
+export const contadorRevisar = (topic, ref, verdict, msg) => rpcOk('contador_revisar', { p_topic: topic, p_ref: ref, p_verdict: verdict, p_message: msg });
+export const adminReviewAnswer = (id, a) => rpcOk('admin_review_answer', { p_id: id, p_answer: a });
 export const adminVaultAdd = (x) => rpcOk('admin_vault_add', { p: x });
 export const adminVaultArchive = (id, on) => rpcOk('admin_vault_archive', { p_id: id, p_on: on });
 export async function vaultUpload(category, sha, file) {

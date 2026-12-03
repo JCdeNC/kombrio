@@ -2,6 +2,7 @@
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, fmtDay, fmtMoment, notify, fmtTaxId } from '../util.js';
 import { agendaLabel } from './admin-agenda.js';
+import { alertList } from './admin-optim.js';
 import * as store from '../store.js';
 
 const L = () => getLang();
@@ -12,7 +13,7 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Pa
 
 /* ---------- Pilotage ---------- */
 const PILLARS = [['factura', '#/factures'], ['fiscal', '#/simples'], ['salario', '#/simples/prolabore']];
-const SPACES = [['agenda', '#/agenda'], ['cofre', '#/cofre'], ['otim', '#/simples/simulador'], ['contador', '#/ltda']];
+const SPACES = [['agenda', '#/agenda'], ['cofre', '#/cofre'], ['otim', '#/optim'], ['contador', '#/ltda']];
 const LINKS = [['Receita Federal', 'https://servicos.receitafederal.gov.br/'], ['NFS-e Nacional', 'https://www.nfse.gov.br/EmissorNacional'], ['Banco Inter', 'https://contadigital.inter.co/'],
   ['eSocial', 'https://www.gov.br/esocial/pt-br'], ['DCTFWeb', 'https://servicos.receitafederal.gov.br/'], ['PGDAS-D', 'https://www8.receita.fazenda.gov.br/SimplesNacional/']];
 const FACTS = ['razao_social', 'nome_fantasia', 'cnpj', 'constituicao', 'situacao', 'nire', 'inscricao_municipal', 'natureza', 'porte', 'capital', 'municipio', 'ibge', 'cnae', 'regime', 'ibs_cbs', 'alvara'];
@@ -21,6 +22,7 @@ const factLabel = (k) => (FACTS.includes(k) ? t(`so.f.${k}`) : esc(k));
 export async function companyAdmin({ agenda }) {
   const d = await store.adminCompany();
   if (!d) return noScript();
+  const opt = await store.adminOptim();   // v183
   const now = today();
   const next = agenda ? [...(agenda.overdue || []), ...(agenda.items || [])].filter((x) => x.kind === 'obligation' && ['impots', 'societe'].includes(x.category) && ['late', 'soon', 'todo'].includes(x.status)).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6) : [];
   const open = d.points.filter((p) => !p.closed_at); const closed = d.points.filter((p) => p.closed_at);
@@ -44,7 +46,7 @@ export async function companyAdmin({ agenda }) {
       <p class="hint" style="margin:4px 0 6px">${t('so.links')}</p>
       <div class="so-3 so-links">${LINKS.map(([n, u]) => `<a class="btn small secondary" href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>
       <div class="pf-cols"><div>
-        <div class="card"><h2>${t('so.alerts')}</h2>${alerts.length ? `<ul class="list">${alerts.map(([l, x, y]) => `<li><span class="badge ${l === 'grave' ? 'bad' : l === 'attention' ? 'warn' : ''}">${t(`so.l.${l}`)}</span> <b>${x}</b>${y && y[0] === '#' ? ` <a href="${y}">${t('ag.open')}</a>` : y ? `<div class="hint">${y}</div>` : ''}</li>`).join('')}</ul>` : `<p class="hint">${t('so.alerts.none')}</p>`}</div>
+        <div class="card"><h2>${t('so.alerts')}</h2>${alerts.length ? `<ul class="list">${alerts.map(([l, x, y]) => `<li><span class="badge ${l === 'grave' ? 'bad' : l === 'attention' ? 'warn' : ''}">${t(`so.l.${l}`)}</span> <b>${x}</b>${y && y[0] === '#' ? ` <a href="${y}">${t('ag.open')}</a>` : y ? `<div class="hint">${y}</div>` : ''}</li>`).join('')}</ul>` : opt && opt.alerts.length ? '' : `<p class="hint">${t('so.alerts.none')}</p>`}${opt && opt.alerts.length ? alertList(opt.alerts) : ''}</div>
         <div class="card"><div class="spread"><h2 style="margin:0">${t('so.next')}</h2><a class="btn ghost small" href="#/agenda">${t('admin.tab.agenda')}</a></div>
           ${next.length ? `<ul class="list">${next.map((x) => `<li class="spread"><span>${agendaLabel(x)}</span><span class="badge ${x.status === 'late' ? 'bad' : x.status === 'soon' ? 'warn' : ''}">${day(x.due)}</span></li>`).join('')}</ul>` : `<p class="hint">${t('so.next.none')}</p>`}</div>
         <div class="card" id="so-funds"><div class="spread"><h2 style="margin:0">${t('so.funds')}</h2><span class="badge ${d.funds.open ? 'ok' : 'warn'}">${t(d.funds.open ? 'so.funds.open' : 'so.funds.closed')}</span></div>
