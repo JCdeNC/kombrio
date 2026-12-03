@@ -60,7 +60,7 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0
 export function searchItems(data, visitRef) {
   const l = TABS.map((k) => ({ kind: 'page', name: tRaw(`admin.tab.${k}`), sub: tRaw(`admin.desc.${k}`), tab: k, words: `${tRaw(`admin.tab.${k}`)} ${tRaw(`admin.desc.${k}`)} ${tRaw(`admin.sec.${sectionOf(k).k}`)}` }));
   (data.partnerList || []).forEach((p) => l.push({ kind: 'partner', name: p.name, sub: [p.area, p.managerName].filter(Boolean).join(' · '), tab: `partners/${p.id}`, direct: true, words: `${p.name} ${p.area || ''} ${p.managerName || ''} ${p.managerEmail || ''} ${p.taxId || ''}` }));
-  (data.guides || []).forEach((g) => l.push({ kind: 'guide', name: g.name, sub: [g.code, g.email].filter(Boolean).join(' · '), tab: 'validations', words: `${g.name} ${g.badgeName || ''} ${g.code || ''} ${g.email || ''} ${g.phone || ''}` }));
+  (data.guides || []).forEach((g) => l.push({ kind: 'guide', name: g.name, sub: [g.code, g.email].filter(Boolean).join(' · '), tab: `validations/${g.id}`, direct: true, words: `${g.name} ${g.badgeName || ''} ${g.code || ''} ${g.email || ''} ${g.phone || ''}` }));
   (data.visits || []).slice(0, 2000).forEach((v) => { const r = visitRef(v); l.push({ kind: 'tx', name: r, sub: v.declaredCents != null ? cents(v.declaredCents, 'BRL', 'pt') : '', tab: 'transactions', words: `${r} ${v.code || ''} ${v.num || ''}`, find: r }); });
   return l.map((x) => ({ ...x, n: norm(x.words) }));
 }

@@ -259,7 +259,7 @@ export async function dashboard({ guides, partnerList, visits, adjustments, cur,
     inss: 'admin.do.declare', pix: 'admin.do.check', transactions: 'admin.do.solve', agenda: 'admin.do.see' };
   const inbox = PRIORITY.filter((k) => todo[k]).map((k) => `<li><div class="ad-row"><span class="ad-n">${todo[k]}</span>
       <span class="ios-lbl"><b>${t(`admin.tab.${k}`)}</b>${detail[k] ? `<small class="ios-sub-l">${detail[k]}</small>` : ''}</span>
-      <a class="btn small" href="#/${k}">${t(ACT[k] || 'admin.do.see')}</a></div></li>`);
+      <a class="btn small" href="#/${k === 'validations' ? 'validations/validar' : k}">${t(ACT[k] || 'admin.do.see')}</a></div></li>`);
   if (openLeads.length) inbox.push(`<li><div class="ad-row"><span class="ad-n">${openLeads.length}</span><span class="ios-lbl"><b>${t('lead.title')}</b><small class="ios-sub-l">${few(openLeads.map((l) => esc(l.name)))}</small></span>
       <a class="btn small" href="#" data-goto="lead-card">${t('admin.do.see')}</a></div></li>`);
   const todoCard = `<h2 class="ios-sec">${t('admin.today')}</h2>${inbox.length ? `<ul class="ios-list ad-inbox">${inbox.join('')}</ul>`
@@ -336,7 +336,10 @@ function openSheet(title, inner) {
 }
 const lastCheck = (cadChecks, gId) => cadChecks.find((c) => c.guideId === gId);
 
-async function validations({ guides, city, cadChecks, dups = [] }) {
+// v179 : #/validations = liste ; /validar = à valider (photos, comptes, doublons) ; /cadastur ; /encerrados ; /<id> = fiche.
+async function validations({ guides, city, cadChecks, dups = [], visits = [], cur, rest = [] }) {
+  const sub = rest[0] || '';
+  const one = guides.find((g) => g.id === sub) || null;
   const pending = guides.filter(toVerify);
   const lang = getLang();
   const today = new Date().toISOString().slice(0, 10);
@@ -374,8 +377,60 @@ async function validations({ guides, city, cadChecks, dups = [] }) {
         <ul class="hint" style="margin:6px 0">${d.guides.map((g) => `<li>${esc(g.name)} · ${esc(g.code || '—')} · ${esc(t(`dup.st.${g.status}`))}${g.is_test ? ' · test' : ''}</li>`).join('')}</ul>
         <div class="row" style="gap:6px"><input data-dup-note="${esc(d.kind)}|${esc(d.key)}" placeholder="${esc(tRaw('dup.note'))}" style="flex:1">
         <button class="btn ghost small" data-dup-ok="${esc(d.kind)}|${esc(d.key)}">${t('dup.ok')}</button></div></li>`).join('')}</ul></div>` : '';
-  return {
-    html: `${dupCard}${photoCard}<div class="card">
+  // --- Liste ---
+  const stOf = (g) => (g.status === 'refused' ? 'ref' : toVerify(g) ? 'pending' : isOn('guide', g) ? 'on' : 'off');
+  const people = guides.filter((g) => g.status !== 'closed');
+  const photoWait = (g) => g.photoStatus === 'pending' && g.photo;
+  const cadBad = (g) => expiring.indexOf(g) >= 0;
+  const flags = (g) => (['ref', 'off'].includes(stOf(g)) ? [] : [photoWait(g) ? 'admin.gf.photo' : '', cadBad(g) ? 'admin.gf.cad' : '', !g.pixKey ? 'admin.gf.nopix' : ''].filter(Boolean));
+  const stBadge = (g) => `<span class="badge ${{ pending: 'warn', on: 'ok', off: '', ref: 'bad' }[stOf(g)]}">${t(`admin.gf.st.${stOf(g)}`)}</span>`;
+  const nSt = (k) => people.filter((g) => stOf(g) === k).length;
+  const roleTag = (g) => t(`role.${g.actorKind || 'guide'}`);
+  const todoN = new Set([...pending, ...photos].map((g) => g.id)).size + dups.length;
+  const sorted = [...people].sort((a, b) => Number(stOf(b) === 'pending') - Number(stOf(a) === 'pending') || flags(b).length - flags(a).length || a.name.localeCompare(b.name));
+  const row = (g) => `<li data-st="${stOf(g)}" data-role="${esc(g.actorKind || 'guide')}" data-q="${esc(`${g.name} ${g.badgeName || ''} ${g.code || ''} ${g.email || ''} ${g.phone || ''} ${g.cpf || ''} ${g.cnpj || ''}`.toLowerCase())}"><a href="#/validations/${esc(g.id)}"><span class="ios-lbl"><b>${esc(g.name)}</b>
+      <small class="ios-sub-l">${[roleTag(g), esc(g.code || ''), esc(city(g.cityId)?.name || '')].filter(Boolean).join(' · ')}</small>
+      ${flags(g).length ? `<small class="ios-sub-l bad-t">${flags(g).map((k) => t(k)).join(' · ')}</small>` : ''}</span>${stBadge(g)}<span class="ios-chev" aria-hidden="true">›</span></a></li>`;
+  const closed = guides.filter((g) => g.status === 'closed');
+  const nTag = (n) => (n ? ` <span class="adb">${n}</span>` : '');
+  const subNav = `<nav class="adm-in no-print">${[['', 'admin.pf.tab', 0], ['validar', 'admin.gf.todo', todoN], ['cadastur', 'admin.gf.cadtab', expiring.length], ['encerrados', 'admin.gf.closed', 0]].map(([k, l, n]) => `<a href="#/validations${k ? `/${k}` : ''}" class="${!one && sub === k ? 'on' : ''}">${t(l)}${nTag(n)}</a>`).join('')}</nav>`;
+  const listHtml = `<div class="row adm-filter"><input type="search" id="gf-q" placeholder="${esc(tRaw('admin.gf.search'))}" aria-label="${esc(tRaw('admin.gf.search'))}">
+      <select id="gf-st" aria-label="${esc(tRaw('admin.col.status'))}"><option value="">${t('admin.pf.all', { n: people.length })}</option>${['pending', 'on', 'off', 'ref'].map((k) => `<option value="${k}">${t(`admin.gf.st.${k}`)} (${nSt(k)})</option>`).join('')}</select>
+      <select id="gf-role" aria-label="${esc(tRaw('admin.role.filter'))}"><option value="">${t('admin.role.all')}</option>${['guide', 'tc', 'agency'].map((k) => `<option value="${k}">${t(`role.${k}`)}</option>`).join('')}</select></div>
+    ${people.length ? `<ul class="ios-list" id="gf-list">${sorted.map(row).join('')}</ul>` : ''}<p class="hint" id="gf-none"${people.length ? ' hidden' : ''}>${t('admin.find.none')}</p>`;
+  // --- Fiche ---
+  const fiche = (g) => {
+    const vs = visits.filter((v) => v.guideId === g.id && v.status !== 'cancelled');
+    const last = vs.map((v) => v.at).sort().pop();
+    const money = (...st) => cur(sumOf(vs.filter((v) => st.includes(v.status)), 'guideCents'), g.cityId);
+    const ver = toVerify(g);
+    const steps = [['admin.gf.c.mail', g.status !== 'pending'], ['admin.gf.c.verified', !ver && g.status !== 'refused'], ['admin.gf.c.photo', ['ok', 'validated'].includes(g.photoStatus)], ['admin.gf.c.pix', g.pixStatus === 'verified'], ['admin.gf.c.first', vs.length > 0]];
+    const card = (title, inner) => `<div class="card"><h2>${title}</h2>${inner}</div>`;
+    const photo = g.photo && g.photo.startsWith('data:image/') ? `<img src="${esc(g.photo)}" alt="" class="gf-photo">` : '';
+    return `<a class="ios-back no-print" href="#/validations"><span aria-hidden="true">‹</span> ${t('admin.tab.validations')}</a>
+      <div class="card pf-top"><div class="spread"><h2 style="margin:0">${esc(g.name)} <span class="badge">${roleTag(g)}</span></h2>${['validated', 'suspended'].includes(g.status) ? activeToggle('guide', g) : stBadge(g)}</div>
+        <p class="hint" style="margin:4px 0 0">${[esc(g.code || ''), esc(g.email || ''), waLink(g.phone) ? `<a href="${waLink(g.phone)}" target="_blank" rel="noopener">${esc(g.phone)}</a>` : esc(g.phone || ''), esc(city(g.cityId)?.name || '')].filter(Boolean).join(' · ')}</p>
+        ${g.contactName ? `<p class="hint" style="margin:2px 0 0">${t('admin.val.contact')} : <b>${esc(g.contactName)}</b></p>` : ''}
+        <p class="hint" style="margin:2px 0 0">${t('admin.gf.stats', { n: vs.length, last: last ? fmtDay(last.slice(0, 10), lang) : '—', due: money('received'), paid: money('paid') })}</p>
+        ${steps.every(([, ok]) => ok) ? '' : `<ul class="pf-steps">${steps.map(([k, ok]) => `<li class="${ok ? 'ok' : ''}"><span aria-hidden="true">${ok ? '✓' : '○'}</span> ${t(k)}</li>`).join('')}</ul>`}</div>
+      <div class="pf-cols"><div>
+        ${card(t('admin.gf.check'), g.status === 'closed' ? `<p class="hint">${t('admin.gf.closed')}</p>` : ver ? `${(() => { const c = lastCheck(cadChecks, g.id); return c && c.validUntil >= today
+          // Cadastur déjà vérifié et valide : il ne reste qu'à valider.
+          ? `<p class="hint" style="margin:8px 0">${t('admin.cad.done', { date: fmtDay(c.checkedAt.slice(0, 10), lang), until: fmtDay(c.validUntil, lang) })}</p>
+             <button class="btn block" data-ok="${esc(g.id)}">${t('admin.val.accept')}</button>`
+          : cadBlock(g, true); })()}
+        <div class="row" style="margin-top:8px"><button class="btn ghost small" data-no="${esc(g.id)}">${t('admin.val.refuse')}</button></div>` : `<p class="hint" style="margin:0 0 6px">Cadastur ${esc(fmtCadastur(g.cadasturNumber || g.license))}${g.cadasturValidUntil ? ` · ${t('admin.cad.until.short', { date: fmtDay(g.cadasturValidUntil, lang) })}` : ''}</p>
+        <details class="pf-more"${cadBad(g) ? ' open' : ''}><summary>${t('admin.gf.cadnew')}</summary>${cadBlock(g)}</details>`)}
+        ${card(t('admin.gf.photocard'), `${photo || `<p class="hint">${t('admin.gf.nophoto')}</p>`}${photoWait(g) ? `<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn small" data-ph-ok="${esc(g.id)}">${t('ph.admin.ok')}</button>
+          <select data-ph-why="${esc(g.id)}" style="width:auto">${['not_face', 'blurry', 'hidden', 'other'].map((k) => `<option value="${k}">${t(`ph.why.${k}`)}</option>`).join('')}</select>
+          <button class="btn ghost small" data-ph-no="${esc(g.id)}">${t('ph.admin.no')}</button></div>` : ''}`)}
+      </div><div>
+        ${card(t('admin.gf.identity'), `<p class="hint" style="margin:0">CPF ${g.cpf ? esc(fmtTaxId(g.cpf)) : `<b>${t('admin.missing')}</b>`}${g.cnpj ? `<br>CNPJ ${esc(fmtTaxId(g.cnpj))} (${t('id.paid.short')})` : ''}<br>${t('admin.val.pix')} ${g.pixKey ? esc(g.pixKey) : `<b>${t('admin.missing')}</b>`}${g.pixHolder ? `<br>${t('su.pix.holder')} : <b>${esc(g.pixHolder)}</b>` : ''}</p>
+        <p class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0 0"><a class="btn small secondary" href="#/pix">${t('admin.tab.pix')}</a><a class="btn small secondary" href="#/payouts">${t('admin.tab.payouts')}</a></p>`)}
+        ${card(t('admin.gf.network'), `${termsLine('guide', g)}${g.status === 'validated' || g.status === 'suspended' ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${refToggle(g)}<button type="button" class="btn small ghost" data-close-guide="${esc(g.id)}" data-name="${esc(g.name)}">${t('admin.gclose.btn')}</button></div>` : ''}`)}
+      </div></div>`;
+  };
+  const toValidate = `${dupCard}${photoCard}<div class="card">
       <h2>${t('admin.val.title')}</h2>
       ${pending.length ? `<ul class="list">${pending.map((g) => `<li>
         <div class="spread"><b>${esc(g.name)}${g.actorKind && g.actorKind !== 'guide' ? ` <span class="badge warn">${t(`role.${g.actorKind}`)}</span>` : ''}</b><span class="hint">${g.status === 'validated' ? `<span class="badge ok">${t('admin.val.active')}</span>` : `<span class="badge">${t('admin.val.noemail')}</span>`} ${esc(city(g.cityId)?.name || '')}</span></div>
@@ -389,12 +444,21 @@ async function validations({ guides, city, cadChecks, dups = [] }) {
           : cadBlock(g, true); })()}
         <div class="row" style="margin-top:8px"><button class="btn ghost small" data-no="${esc(g.id)}">${t('admin.val.refuse')}</button></div></li>`).join('')}</ul>` : `<p class="hint">${t('admin.val.none')}</p>`}
       <p class="hint">${t('admin.val.hint')}</p>
-    </div>
-    ${expiring.length ? `<div class="card"><h2>${t('admin.cad.expiring')}</h2><ul class="list">${expiring.map((g) => `<li>
+    </div>`;
+  const inner = one ? fiche(one) : sub === 'validar' ? toValidate : sub === 'cadastur' ? (expiring.length ? `<div class="card"><h2>${t('admin.cad.expiring')}</h2><ul class="list">${expiring.map((g) => `<li>
       <div class="spread"><b>${esc(g.name)}</b><span class="badge ${g.cadasturValidUntil && g.cadasturValidUntil >= today ? 'warn' : 'bad'}">${g.cadasturValidUntil ? t('admin.cad.until.short', { date: fmtDay(g.cadasturValidUntil, lang) }) : t('admin.cad.never')}</span></div>
-      <div class="hint">${esc(city(g.cityId)?.licenseLabel || '')} ${esc(g.license || '')}</div>${cadBlock(g)}</li>`).join('')}</ul></div>` : ''}
-    ${activeCard(guides.filter((g) => ['validated', 'suspended'].includes(g.status)), 'guide')}${closedCard(guides.filter((g) => g.status === 'closed'))}`,
+      <div class="hint">${esc(city(g.cityId)?.licenseLabel || '')} ${esc(g.license || '')}</div>${cadBlock(g)}</li>`).join('')}</ul></div>` : `<p class="hint">${t('admin.gf.cadnone')}</p>`) : sub === 'encerrados' ? (closedCard(closed) || `<p class="hint">${t('admin.find.none')}</p>`) : listHtml;
+  return {
+    html: `${one ? '' : subNav}${inner}`,
     mount(root, ctx) {
+      const gq = root.querySelector('#gf-q'); const gst = root.querySelector('#gf-st'); const gro = root.querySelector('#gf-role');   // v179
+      if (gq) {
+        const strip = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const filter = () => { let n = 0; const q = strip(gq.value.trim());
+          root.querySelectorAll('#gf-list > li').forEach((li) => { const ok = (!gst.value || li.dataset.st === gst.value) && (!gro.value || li.dataset.role === gro.value) && strip(li.dataset.q).indexOf(q) >= 0; li.hidden = !ok; if (ok) n += 1; });
+          root.querySelector('#gf-none').hidden = n > 0; };
+        gq.oninput = filter; gst.onchange = filter; gro.onchange = filter;
+      }
       root.querySelectorAll('[data-dup-ok]').forEach((b) => { b.onclick = async () => {
         const [kind, key] = b.dataset.dupOk.split('|'); const note = (root.querySelector(`[data-dup-note="${b.dataset.dupOk}"]`) || {}).value || '';
         b.disabled = true;
@@ -1158,13 +1222,6 @@ function termsLine(kind, x) {
   const ok = x.termsVersion === want;
   return `<div class="hint"><span class="badge ${ok ? 'ok' : 'warn'}">${t(ok ? 'admin.terms.ok' : 'admin.terms.old', { v: x.termsVersion, date: x.termsAcceptedAt ? fmtDay(x.termsAcceptedAt.slice(0, 10), getLang()) : '?', want })}</span></div>`;
 }
-function activeCard(list, kind) {
-  if (!list.length) return '';
-  const sorted = [...list].sort((a, b) => Number(isOn(kind, a)) - Number(isOn(kind, b)) || a.name.localeCompare(b.name));
-  return `<div class="card"><h2>${t(kind === 'guide' ? 'admin.act.guides' : 'admin.act.partners')}</h2><p class="hint">${t(`admin.act.hint.${kind}`)}</p>
-    <ul class="list">${sorted.map((x) => `<li><div class="spread"><span><b>${esc(x.name)}</b>${x.code ? ` <span class="hint">${esc(x.code)}</span>` : ''}</span>
-      <span class="row" style="gap:6px;align-items:center">${kind === 'guide' ? refToggle(x) : ''}${activeToggle(kind, x)}${kind === 'guide' ? `<button type="button" class="btn small ghost" data-close-guide="${esc(x.id)}" data-name="${esc(x.name)}">${t('admin.gclose.btn')}</button>` : ''}</span></div>${termsLine(kind, x)}</li>`).join('')}</ul></div>`;
-}
 // v158 : guides partis (compte fermé) : photo effacée, historique d'argent gardé.
 function closedCard(list) {
   if (!list.length) return '';
@@ -1326,6 +1383,7 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
                 </div>`
               : `<button type="button" class="btn small" data-code="${esc(p.id)}">${t('admin.part.code.create')}</button>`}`}
 
+        ${p.managerName ? termsLine('partner', p) : ''}
         ${more(t('admin.part.manager'), `          <p class="hint" style="margin-top:8px">${t('admin.part.manager.hint')}</p>
           ${p.managerToken ? `<input readonly value="${esc(appLink('partner', `p/${p.managerToken}`))}" style="margin-bottom:8px">
           <div class="row">
