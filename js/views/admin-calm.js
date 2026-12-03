@@ -25,6 +25,8 @@ const KNOWN = ['dte_sn', 'kombrio_esocial', 'das', 'prolabore_dctf', 'prolabore_
 const FILING = { kombrio_esocial: 'esocial', das: 'pgdas', prolabore_dctf: 'dctfweb', prolabore_darf: 'darf', defis: 'defis', reinf: 'reinf' };
 // Sans objet tant que l'activité n'a pas commencé (verrou fermé) : repliées dans « Quand Kombrio démarrera ».
 const LATER = ['nfse_kombrio', 'fator_r', 'irrf_guides', 'prolabore_darf', 'reinf', 'fgts', 'informes'];
+// Bandeau d'accueil : jamais « tout va bien » si une information manque (n = -1).
+export const heroHtml = (n) => { const h = n < 0 ? ['warn', t('sc.h.blind'), t('sc.h.blind.d')] : n ? ['warn', t(n === 1 ? 'sc.h.one' : 'sc.h.many', { n }), t('sc.h.todo.d')] : ['ok', t('sc.h.ok'), t('sc.h.ok.d')]; return `<div class="sc-hero is-${h[0]}"><h1>${h[1]}</h1><p>${h[2]}</p><button type="button" class="sc-find no-print" data-adm-find aria-label="${esc(tRaw('admin.find'))}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></button></div>`; };
 const name = (x) => (KNOWN.includes(x.code) ? t(`sc.n.${x.code}`) : agendaLabel(x));
 const raw = (x) => (KNOWN.includes(x.code) ? tRaw(`sc.n.${x.code}`) : String((getLang() === 'pt' ? x.title_pt : x.title_fr) || ''));
 const why = (x) => (KNOWN.includes(x.code) ? t(`sc.w.${x.code}`) : esc((getLang() === 'pt' ? x.detail_pt : x.detail_fr) || ''));
@@ -57,7 +59,7 @@ export function dateRow(x, open) {
     <div class="sc-bub">${why(x) ? `<p>${why(x)}</p>` : ''}<p class="sc-mut">${done ? t('sc.doneon', { d: day(x.done_at || x.due) }) : when(x.due)}</p>
       ${done ? '' : `<p class="sc-acts">${href ? `<a class="btn small" href="${esc(href)}">${t(FILING[x.code] ? 'sc.start' : 'sc.open')}</a>` : ''}${x.id && !FILING[x.code] && n <= 7 ? `<button type="button" class="btn small ghost" data-sc-done="${x.id}" data-due="${esc(x.due)}">${t('sc.mark')}</button>` : ''}</p>`}</div></details>`;
 }
-const fold = (title, rows, n, open) => (rows ? `<details class="sc-fold"${open ? ' open' : ''}><summary>${title}${n === '' ? '' : `<span>${n}</span>`}</summary>${rows}</details>` : '');
+export const fold = (title, rows, n, open) => (rows ? `<details class="sc-fold"${open ? ' open' : ''}><summary>${title}${n === '' ? '' : `<span>${n}</span>`}</summary>${rows}</details>` : '');
 function split(d, started) {
   const todo = d.list.filter((x) => x.status !== 'done'); const later = todo.filter((x) => !started && LATER.includes(x.code) && x.status !== 'late');
   return { now: todo.filter((x) => !later.includes(x)), later, done: d.list.filter((x) => x.status === 'done') };
@@ -65,7 +67,7 @@ function split(d, started) {
 // Un pró-labore déjà noté : ses échéances redeviennent visibles même avant le démarrage (en cas de doute, on montre).
 const paidSelf = async () => { const x = await store.adminSimples().catch(() => null); return !x || (x.payments || []).some((y) => !y.cancelled_at); };
 function byMonth(list) { const g = []; list.forEach((x) => { const m = x.due.slice(0, 7); let k = g.find((y) => y.m === m); if (!k) { k = { m, l: [] }; g.push(k); } k.l.push(x); }); return g; }
-function mountDone(root, ctx) {
+export function mountDone(root, ctx) {
   root.querySelectorAll('[data-sc-done]').forEach((b) => { b.onclick = async () => { if (!window.confirm(tRaw('sc.mark.q'))) return; b.disabled = true; const r = await store.markObligation(Number(b.dataset.scDone), b.dataset.due, true, null, null).catch(() => null); if (r && r.ok !== false) ctx.refresh(tRaw('sc.bravo')); else { b.disabled = false; notify(tRaw('err.generic')); } }; });
 }
 
@@ -80,10 +82,9 @@ export async function calmHome({ agenda }) {
   const next = s.now[0]; const docs = c.docs.filter((v) => v.category !== 'constituicao' && !v.archived_at && !c.docs.some((z) => z.series === v.series && z.version > v.version));
   const news = w ? w.items.length : 0; const soonN = s.now.filter((x) => daysTo(x.due, t0) <= 31).length;
   const tile = (k, href, color, sub) => `<a class="sc-tile sc-${color}" href="${href}">${ico(k)}<b>${t(`sc.t.${k}`)}</b><small>${sub}</small></a>`;
-  const hello = blind ? ['warn', t('sc.h.blind'), t('sc.h.blind.d')] : n ? ['warn', t(n === 1 ? 'sc.h.one' : 'sc.h.many', { n }), t('sc.h.todo.d')] : ['ok', t('sc.h.ok'), t('sc.h.ok.d')];
   return {
     bare: true,
-    html: `<div class="sc-hero is-${hello[0]}"><h1>${hello[1]}</h1><p>${hello[2]}</p></div>
+    html: `${heroHtml(blind ? -1 : n)}
       ${next ? `<div class="sc-next"><div class="sc-cal"><span>${esc(new Intl.DateTimeFormat(loc(), { month: 'short', timeZone: 'UTC' }).format(noon(next.due)))}</span><b>${Number(next.due.slice(8, 10))}</b></div><div class="sc-nx"><small>${t('sc.nextis')}</small><b>${name(next)}</b><span>${when(next.due)}</span></div><a class="btn" href="${esc(stepHref(next) || '#/prazos')}">${t('sc.see')}</a></div>` : ''}
       ${grave.length ? `<div class="sc-card">${grave.map((g) => `<a class="sc-alert" href="${esc(g.h)}">${g.x}</a>`).join('')}</div>` : ''}
       <div class="sc-tiles">${tile('docs', '#/documentos', 'green', t(docs.length === 1 ? 'sc.docs1' : 'sc.docsn', { n: docs.length }))}${tile('dates', '#/prazos', 'yellow', soonN ? t(soonN === 1 ? 'sc.dates1' : 'sc.datesn', { n: soonN }) : t('sc.calm'))}${tile('money', '#/financas', 'blue', t(c.funds.open ? 'sc.live' : 'sc.calm'))}${tile('co', '#/empresa', 'violet', news ? t(news === 1 ? 'sc.news1' : 'sc.newsn', { n: news }) : t('sc.active'))}</div>

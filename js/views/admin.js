@@ -10,12 +10,12 @@ import { topicLabel, alertStatus } from './help.js';
 import { GUIDE_TERMS_VERSION } from './guide.js';
 import { TERMS_VERSION } from './partner.js';
 import { inssAdmin } from './admin-inss.js';
-import { agendaAdmin, agendaTodo, agendaLabel } from './admin-agenda.js';
+import { agendaAdmin, agendaTodo, isMine } from './admin-agenda.js';
 import { trendsAdmin } from './admin-trends.js';
 import { originsAdmin } from './admin-origins.js';
 import { optimAdmin, reviewsCard } from './admin-optim.js';
 import { filingsAdmin } from './admin-filings.js';
-import { calmHome, calmDocs, calmDates, calmMoney, calmCompany } from './admin-calm.js';
+import { dateRow, daysTo, fold, heroHtml, mountDone, calmHome, calmDocs, calmDates, calmMoney, calmCompany } from './admin-calm.js';
 import { proofsAdmin } from './admin-proofs.js';
 import { watchAdmin } from './admin-watch.js';
 import { billingAdmin, saveFile } from './admin-billing.js';
@@ -243,14 +243,10 @@ export async function dashboard({ guides, partnerList, visits, adjustments, cur,
         <br><span class="hint">${[l.phone, l.email].filter(Boolean).map(esc).join(' · ')} · ${esc(new Date(l.created_at).toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'fr-FR'))}</span>
         ${l.message ? `<br><span class="hint">${esc(l.message)}</span>` : ''}</span>
         <select data-lead="${esc(l.id)}" style="width:auto">${['new', 'contacted', 'won', 'lost'].map((k) => `<option value="${k}"${l.status === k ? ' selected' : ''}>${t(`lead.${k}`)}</option>`).join('')}</select></div></li>`).join('')}</ul></div>` : '';
-  // v85 : les 7 prochains jours de l'agenda (et les retards), en tête du tableau de bord.
-  const agToday = agenda?.today || new Date().toISOString().slice(0, 10);
-  const agEnd = new Date(`${agToday}T12:00:00Z`); agEnd.setUTCDate(agEnd.getUTCDate() + 7);
-  const agNext = agenda ? [...(agenda.overdue || []), ...(agenda.items || []).filter((x) => ['late', 'soon', 'todo'].includes(x.status) && x.due <= agEnd.toISOString().slice(0, 10))]
-    .sort((a, b) => a.due.localeCompare(b.due)) : [];
-  const agendaCard = agenda ? `<div class="card"><div class="spread"><h2 style="margin:0">${t('ag.dash')}</h2><a class="btn ghost small" href="#/agenda">${t('admin.tab.agenda')}</a></div>
-    ${agNext.length ? `<ul class="list">${agNext.slice(0, 8).map((x) => `<li class="ag-item ag-${esc(x.category)}"><div class="spread"><span><span class="ag-dot"></span>${agendaLabel(x)}</span>
-      <span class="badge ${x.status === 'late' ? 'bad' : x.status === 'soon' ? 'warn' : ''}">${fmtDay(x.due, lang)}</span></div></li>`).join('')}</ul>` : `<p class="hint" style="margin:0">${t('ag.dash.none')}</p>`}</div>` : '';
+  // v191 : les 14 prochains jours qui le concernent vraiment (ni les contrôles automatiques, ni ce qui n'a pas commencé).
+  const ags = agenda ? [...(agenda.overdue || []), ...(agenda.items || [])].filter((x) => ['late', 'soon', 'todo'].includes(x.status) && isMine(x, agenda) && daysTo(x.due) <= 14).sort((x, y) => x.due.localeCompare(y.due)) : [];
+  const dates = []; ags.forEach((x) => { if (!(x.code === 'dte_sn' && dates.some((y) => y.code === 'dte_sn'))) dates.push(x); });
+  const hot = dates.filter((x) => daysTo(x.due) <= 3);
   // v132 (refonte iOS, lot 7) : boîte « Aujourd'hui » — une ligne par tâche, les premiers éléments en clair et le bouton
   // d'action sur la même ligne (il ouvre l'onglet qui fait le geste : vérifier un Pix, lancer un virement, valider…).
   const pName = (id) => (partnerList.find((x) => x.id === id) || {}).name || '';
@@ -265,18 +261,22 @@ export async function dashboard({ guides, partnerList, visits, adjustments, cur,
   };
   const ACT = { alertas: 'admin.do.answer', payments: 'admin.do.verify', payouts: 'admin.do.payout', validations: 'admin.do.validate', partners: 'admin.do.validate',
     inss: 'admin.do.declare', pix: 'admin.do.check', transactions: 'admin.do.solve', agenda: 'admin.do.see' };
-  const inbox = PRIORITY.filter((k) => todo[k]).map((k) => `<li><div class="ad-row"><span class="ad-n">${todo[k]}</span>
-      <span class="ios-lbl"><b>${t(`admin.tab.${k}`)}</b>${detail[k] ? `<small class="ios-sub-l">${detail[k]}</small>` : ''}</span>
-      <a class="btn small" href="#/${k === 'validations' ? 'validations/validar' : k}">${t(ACT[k] || 'admin.do.see')}</a></div></li>`);
-  if (openLeads.length) inbox.push(`<li><div class="ad-row"><span class="ad-n">${openLeads.length}</span><span class="ios-lbl"><b>${t('lead.title')}</b><small class="ios-sub-l">${few(openLeads.map((l) => esc(l.name)))}</small></span>
-      <a class="btn small" href="#" data-goto="lead-card">${t('admin.do.see')}</a></div></li>`);
-  const todoCard = `<h2 class="ios-sec">${t('admin.today')}</h2>${inbox.length ? `<ul class="ios-list ad-inbox">${inbox.join('')}</ul>`
-    : `<div class="card ios-ok"><span class="ios-ok-ico" aria-hidden="true">✓</span><span><b>${t('admin.today.none')}</b></span></div>`}`;
+  // L'INSS d'un mois passé a sa date dans la liste des échéances : il ne compte ici que lorsqu'elle approche.
+  const keys = PRIORITY.filter((k) => todo[k] && k !== 'agenda' && (k !== 'inss' || !agenda || hot.some((x) => /^inss/.test(x.kind)) || !dates.some((x) => /^inss/.test(x.kind))));
+  const task = (k, n, label, det, href, act, goto) => `<details class="sc-row"><summary><span class="sc-n">${n}</span><b>${label}</b><i aria-hidden="true"></i></summary><div class="sc-bub"><p>${t(`sc.hw.${k}`)}</p>${det ? `<p class="sc-mut">${det}</p>` : ''}<p class="sc-acts"><a class="btn small" href="${href}"${goto ? ` data-goto="${goto}"` : ''}>${t(act)}</a></p></div></details>`;
+  const rows = keys.map((k) => task(k, todo[k], t(`sc.h.${k}`), detail[k], `#/${k === 'validations' ? 'validations/validar' : k}`, ACT[k] || 'admin.do.see'));
+  if (openLeads.length) rows.push(task('leads', openLeads.length, t('lead.title'), few(openLeads.map((l) => esc(l.name))), '#', 'admin.do.see', 'lead-card'));
+  const count = rows.length + hot.length;
+  const go4 = [['payments', 'green', 'admin.q.bank'], ['payouts', 'yellow', 'admin.q.payout'], ['origins', 'blue', 'admin.q.invite'], ['avisos', 'violet', 'admin.q.aviso']];
   return {
+    bare: true,
     html: `
-      <div class="adm-quick no-print">${[['payments', 'admin.q.bank'], ['payouts', 'admin.q.payout'], ['origins', 'admin.q.invite'], ['avisos', 'admin.q.aviso']].map(([k, l]) => `<a class="btn small secondary" href="#/${k}">${t(l)}</a>`).join('')}</div>
-      <div class="adm-home"><div>${todoCard}${leadsCard}</div><div>${agendaCard}</div></div>
-      <h2 class="ios-sec">${t('admin.figures')}</h2>
+      ${heroHtml(agenda ? count : -1)}
+      ${rows.length || hot.length ? `<div class="sc-fold sc-flatfold">${rows.join('')}${hot.map((x) => dateRow(x)).join('')}</div>` : ''}
+      <div class="sc-tiles sc-quick no-print">${go4.map(([k, c, l]) => `<a class="sc-tile sc-${c}" href="#/${k}"><b>${t(l)}</b></a>`).join('')}</div>
+      ${leadsCard}
+      ${fold(t('sc.soon'), dates.filter((x) => !hot.includes(x)).map((x) => dateRow(x)).join(''), dates.length - hot.length, true)}
+      <details class="sc-fold"><summary>${t('admin.figures')}</summary>
       <div class="stats">
         <div class="stat"><b>${live.filter(store.isMainVisit).length}</b><span>${t('admin.stat.visits')}</span></div>
         <div class="stat"><b>${live.filter((v) => IN(v, 'zero')).length}</b><span>${t('admin.stat.zero')}</span></div>
@@ -294,16 +294,17 @@ export async function dashboard({ guides, partnerList, visits, adjustments, cur,
       </div>
       <div class="card">
         <p>${t('admin.stat.people', { guides: plural('admin.stat.guides', guides.filter((g) => g.status === 'validated').length), pending: guides.filter(toVerify).length, partners: plural('admin.stat.partners', partnerList.length) })}</p>
-      </div>
-      <div class="card"><h2 style="margin:0">${t('dash.6m.admin')}</h2>
+      </div></details>
+      <details class="sc-fold"><summary>${t('dash.6m.admin')}</summary><div class="card">
         ${barChart(months6.map((m) => { const l = live.filter((v) => monthKeyOf(v.at, tz) === m);
-          return { label: shortMonth(m, lang), value: sumOf(l, 'declaredCents'), text: `${cur(sumOf(l, 'declaredCents'), cityId)} · Kombrio ${cur(sumOf(l.filter((v) => IN(v, 'received', 'payout_pending', 'paid')), 'kombrioCents'), cityId)} · ${t('dash.visits', { n: l.filter(store.isMainVisit).length })}` }; }))}</div>
-      <div class="card"><div class="spread"><h2 style="margin:0">${t('dash.rank.title')}</h2>
+          return { label: shortMonth(m, lang), value: sumOf(l, 'declaredCents'), text: `${cur(sumOf(l, 'declaredCents'), cityId)} · Kombrio ${cur(sumOf(l.filter((v) => IN(v, 'received', 'payout_pending', 'paid')), 'kombrioCents'), cityId)} · ${t('dash.visits', { n: l.filter(store.isMainVisit).length })}` }; }))}</div></details>
+      <details class="sc-fold"><summary>${t('dash.rank.title')}</summary><div class="card"><div class="spread">
         <span class="row" style="gap:6px"><select id="rank-role" style="width:auto" aria-label="${esc(tRaw('admin.role.filter'))}">${['', 'guide', 'tc', 'agency'].map((k) => `<option value="${k}">${k ? t(`role.${k}`) : t('admin.role.all')}</option>`).join('')}</select>
         <select id="rank-period" style="width:auto">${['month', '3m', 'all'].map((k) => `<option value="${k}">${t(`dash.rank.${k}`)}</option>`).join('')}</select></span></div>
         <p class="hint">${t('dash.rank.hint')}</p>
-        <div class="pd-cols"><div class="pd-side" id="rank-guides"></div><div class="pd-side" id="rank-partners"></div></div></div>`,
-    mount(root) {
+        <div class="pd-cols"><div class="pd-side" id="rank-guides"></div><div class="pd-side" id="rank-partners"></div></div></div></details>`,
+    mount(root, ctx) {
+      mountDone(root, ctx);
       root.querySelectorAll('[data-goto]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); const el = document.getElementById(a.dataset.goto); if (el) { el.scrollIntoView(true); window.scrollBy(0, -70); } }; });
       root.querySelectorAll('[data-lead]').forEach((x) => { x.onchange = async () => {
         try { await store.adminSetLead(x.dataset.lead, x.value); notify(tRaw('common.saved')); } catch { notify(tRaw('err.generic')); }
