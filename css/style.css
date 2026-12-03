@@ -1444,3 +1444,6 @@ body.has-adm main { max-width: 1240px; }
 .so-links { grid-template-columns: 1fr 1fr; margin-bottom: 16px; } .so-links .btn { margin: 0 !important; text-align: center; }
 .so-facts li > * { display: block; } .so-sha { overflow-wrap: anywhere; font-size: .8rem; }
 @media (min-width: 700px) { .so-3 { grid-template-columns: 1fr 1fr 1fr; } .so-2 { grid-template-columns: 1fr 1fr; } }
+
+/* v181 */
+.sn-steps { margin: 12px 0 0; padding-left: 20px; } .sn-steps li { margin-bottom: 4px; }

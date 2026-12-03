@@ -9,7 +9,7 @@ export const SECTIONS = [
   { k: 'home', icon: 'home', tabs: ['dashboard', 'alertas', 'avisos'] },
   { k: 'money', icon: 'money', tabs: ['payments', 'payouts', 'pix', 'inss', 'transactions'] },
   { k: 'network', icon: 'people', tabs: ['partners', 'validations', 'accountants', 'origins', 'referral'] },
-  { k: 'company', icon: 'company', tabs: ['societe', 'agenda', 'compta', 'cofre', 'comunicacoes', 'regles', 'ltda'] },   // v180 : cible KOMBRIO ADMIN
+  { k: 'company', icon: 'company', tabs: ['societe', 'agenda', 'simples', 'compta', 'cofre', 'comunicacoes', 'regles', 'ltda'] },   // v180 : cible KOMBRIO ADMIN
   { k: 'manage', icon: 'gear', tabs: ['plans', 'trends', 'cities', 'journal'] },
 ];
 export const TABS = SECTIONS.reduce((l, s) => l.concat(s.tabs), []);

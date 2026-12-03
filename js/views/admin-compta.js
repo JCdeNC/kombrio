@@ -540,54 +540,6 @@ async function frais(ov, accounts, lang) {
 
 /* ---------- v153 · Pilotage (Direction fiscale 2027 : rémunération progressive) ---------- */
 // Calculs à l'écran, avec les tables saisies dans la base (Simples, IRRF PF, teto INSS). Estimations, pas un avis fiscal.
-function simplesRate(rbt12, anexo, tables) {
-  const ts = tables.filter((x) => x.anexo === anexo);
-  if (!ts.length) return 0;
-  const vf = ts.map((x) => x.valid_from).filter((d) => d <= today()).sort().pop() || ts[0].valid_from;
-  const rows = ts.filter((x) => x.valid_from === vf).sort((a, b) => a.faixa - b.faixa);
-  const b = rows.find((x) => Number(x.up_to_cents) >= Math.max(rbt12, 1)) || rows[rows.length - 1];
-  return rbt12 > 0 ? Math.max(0, (rbt12 * Number(b.rate) - Number(b.deduction_cents)) / rbt12) : Number(b.rate);
-}
-function irpf(gross, inss, rule) {
-  if (!rule || !rule.brackets || gross <= 0) return 0;
-  const p = rule.params || {};
-  const base = gross - Math.max(inss || 0, Number(p.simplified_cents || 0));
-  if (base <= 0) return 0;
-  let tax = 0;
-  for (const b of rule.brackets) { if (b.up_to_cents == null || base <= Number(b.up_to_cents)) { tax = Math.max(0, Math.round(base * Number(b.rate)) - Number(b.deduction_cents || 0)); break; } }
-  const red = p.reducer;
-  if (red && tax > 0) {
-    if (red.full_up_to_cents != null && gross <= Number(red.full_up_to_cents)) tax = 0;
-    else if (red.partial_up_to_cents != null && gross <= Number(red.partial_up_to_cents)) tax = Math.max(0, tax - Math.max(0, Number(red.a_cents || 0) - Math.round(gross * Number(red.b || 0))));
-  }
-  return tax;
-}
-// Un mois : recette R, pró-labore P, dépenses E, RBT12 et FS12 (12 mois glissants) → DAS, INSS, IR, ce que JC touche.
-function monthCalc({ R, P, E = 0, rbt12, fs12, P0 }) {
-  const fr = rbt12 > 0 ? fs12 / rbt12 : 0;
-  const anexo = P0.anexo === 'III' || P0.anexo === 'V' ? P0.anexo : (fr >= 0.28 ? 'III' : 'V');
-  const das = P0.regime === 'simples' || !P0.regime ? Math.round(Math.max(R, 0) * simplesRate(rbt12, anexo, P0.simples)) : 0;
-  const inss = P > 0 ? Math.round(Math.min(P, P0.inss_teto_cents || P) * 0.11) : 0;
-  const ir = irpf(P, inss, P0.irrf_pf);
-  const profit = R - das - P - E;
-  return { R, P, das, inss, ir, fr, anexo, profit, net: P - inss - ir + Math.max(0, profit), cost: das + inss + ir };
-}
-// Phase et pró-labore conseillé pour une recette mensuelle stable R (règles de la Direction fiscale 2027).
-function advise(R, E, P0) {
-  const sm = Number(P0.salario_minimo_cents || 0);
-  const steady = (P) => monthCalc({ R, P, E, rbt12: 12 * R, fs12: 12 * P, P0 });
-  const options = [{ k: 'zero', P: 0 }, ...(sm ? [{ k: 'sm', P: sm }] : []), ...(sm && 0.28 * R > sm ? [{ k: 'fr28', P: Math.ceil(0.28 * R / 100) * 100 }] : [])]
-    .map((o) => ({ ...o, ...steady(o.P) }));
-  // Un pró-labore n'est possible que s'il est payé par la recette du mois (après dépenses et DAS) ; on garde l'option
-  // viable qui coûte le moins au total (DAS + INSS + IR), à coût égal la plus petite.
-  const zero = options[0];
-  const best = options.filter((o) => o.P === 0 || R - E - o.das >= o.P).reduce((a, b) => (b.cost < a.cost ? b : a), zero);
-  let phase = 1;
-  if (sm && best.k !== 'zero') phase = best.k === 'sm' && sm >= 0.28 * R ? 2 : 3;
-  return { phase, options, best };
-}
-
-let simIn = { gap: 3, start: 200000, growth: 10, horizon: 24 };
 async function pilotage(ov, accounts, lang) {
   const P0 = await store.accPilot().catch(() => null);
   if (!P0) return { html: `<div class="card"><div class="notice bad">${t('err.generic')}</div></div>` };
@@ -600,21 +552,8 @@ async function pilotage(ov, accounts, lang) {
   const dispo = Number(P0.banco_cents) - Number(P0.fundos_terceiros_cents) - Number(P0.dividas_fiscais_cents) - Number(P0.socio_a_reembolsar_cents);
   const divid = Math.max(0, Math.min(Number(P0.lucro_disponivel_cents) - Number(P0.reserve_cents || 0), dispo - Number(P0.reserve_cents || 0)));
   const sm = Number(P0.salario_minimo_cents || 0);
-  const adv = advise(avg3, Math.max(0, avgE), P0);
   const das = P0.das_mes || {};
-  // Simulation : n mois sans recette, puis une recette de départ qui grandit chaque mois ; 12 mois glissants pour le fator R.
-  const sim = []; const hR = []; const hP = [];
-  for (let i = 0; i < simIn.horizon; i++) {
-    const R = i < simIn.gap ? 0 : Math.round(simIn.start * (1 + simIn.growth / 100) ** (i - simIn.gap));
-    const a = advise(R, 0, P0); const P = a.best.P;
-    hR.push(R); hP.push(P);
-    const n = Math.min(hR.length - 1, 12); const pR = hR.slice(-1 - n, -1); const pP = hP.slice(-1 - n, -1);
-    const rbt12 = n === 0 ? R * 12 : Math.round(pR.reduce((x, y) => x + y, 0) / n * 12); const fs12 = n === 0 ? P * 12 : Math.round(pP.reduce((x, y) => x + y, 0) / n * 12);
-    const c = monthCalc({ R, P, rbt12, fs12, P0 });
-    sim.push({ i: i + 1, phase: R === 0 ? 1 : a.phase, ...c });
-  }
   const pct = (x) => `${(Math.round(x * 1000) / 10).toLocaleString(lang === 'pt' ? 'pt-BR' : 'fr-FR')} %`;
-  const optName = (k) => t(`pi.opt.${k}`);
   const html = `
     <div class="grid2">
       <div class="card"><h2>${t('pi.now')}</h2><ul class="list">
@@ -626,27 +565,11 @@ async function pilotage(ov, accounts, lang) {
         <li class="spread"><span>${t('pi.profit')}</span><b>${sign(P0.lucro_disponivel_cents)}</b></li>
         <li class="spread"><span>${t('pi.divid')}<br><span class="hint">${t('pi.divid.hint', { r: brl(P0.reserve_cents) })}</span></span><b>${brl(divid)}</b></li></ul></div>
       <div class="card"><h2>${t('pi.fr')}</h2><ul class="list">
-        <li class="spread"><span>${t('pi.fr.real')}<br><span class="hint">${t('pi.fr.realh', { f: brl(fol12), r: brl(rec12) })}</span></span><b>${rec12 > 0 ? pct(fol12 / rec12) : '—'}</b></li>
+        <li class="spread"><span>${t('pi.fr.real')}</span><b>${das.fator_r != null ? pct(das.fator_r) : '—'}</b></li>
         <li class="spread"><span>${t('pi.anexo')}</span><b>${esc(das.anexo || '—')}</b></li>
         <li class="spread"><span>${t('ac.das.est')}<br><span class="hint">${t('pi.das.hint')}</span></span><b>${brl(das.das_cents)}</b></li></ul></div>
     </div>
-    <div class="card"><h2>${t('pi.phase.title', { n: adv.phase })}</h2>
-      ${sm ? '' : `<div class="notice warn">${t('pi.nosm')}</div>`}
-      <p>${t(`pi.phase.${adv.phase}`, { sm: brl(sm) })}</p>
-      <p class="hint">${t('pi.basis', { r: brl(avg3) })}</p>
-      <div class="table-wrap"><table class="small"><tr><th>${t('pi.option')}</th><th class="num">${t('pi.pl')}</th><th>Anexo</th><th class="num">DAS</th><th class="num">INSS</th><th class="num">IR</th><th class="num">${t('pi.cost')}</th><th class="num">${t('pi.net')}</th></tr>
-        ${adv.options.map((o) => `<tr${o.k === adv.best.k ? ' style="font-weight:600"' : ''}><td>${optName(o.k)}${o.k === adv.best.k ? ` <span class="badge ok">${t('pi.best')}</span>` : ''}</td><td class="num">${brl(o.P)}</td><td>${o.anexo}</td><td class="num">${brl(o.das)}</td><td class="num">${brl(o.inss)}</td><td class="num">${brl(o.ir)}</td><td class="num">${brl(o.cost)}</td><td class="num">${brl(o.net)}</td></tr>`).join('')}</table></div>
-      <p class="hint">${t('pi.cost.hint')}</p></div>
-    <div class="card"><h2>${t('pi.sim')}</h2><p class="hint">${t('pi.sim.hint')}</p>
-      <form id="pi-sim" class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
-        <div class="field" style="margin:0"><label>${t('pi.sim.gap')}</label><input name="gap" type="number" min="0" max="24" value="${simIn.gap}" style="max-width:90px"></div>
-        <div class="field" style="margin:0"><label>${t('pi.sim.start')}</label><input name="start" inputmode="decimal" value="${(simIn.start / 100).toFixed(2).replace('.', ',')}" style="max-width:120px"></div>
-        <div class="field" style="margin:0"><label>${t('pi.sim.growth')}</label><input name="growth" type="number" min="-50" max="100" step="1" value="${simIn.growth}" style="max-width:90px"></div>
-        <div class="field" style="margin:0"><label>${t('pi.sim.horizon')}</label><input name="horizon" type="number" min="6" max="36" value="${simIn.horizon}" style="max-width:90px"></div>
-        <button class="btn small">${t('pi.sim.go')}</button></form>
-      <div class="table-wrap" style="margin-top:10px"><table class="small"><tr><th>${t('pi.sim.m')}</th><th>${t('pi.phase')}</th><th class="num">${t('pi.rev')}</th><th class="num">${t('pi.pl')}</th><th>Fator R</th><th>Anexo</th><th class="num">DAS</th><th class="num">INSS</th><th class="num">IR</th><th class="num">${t('pi.net')}</th></tr>
-        ${sim.map((x) => `<tr><td>${x.i}</td><td>${x.phase}</td><td class="num">${brl(x.R)}</td><td class="num">${brl(x.P)}</td><td>${x.R ? pct(x.fr) : '—'}</td><td>${x.R ? x.anexo : '—'}</td><td class="num">${brl(x.das)}</td><td class="num">${brl(x.inss)}</td><td class="num">${brl(x.ir)}</td><td class="num">${brl(x.net)}</td></tr>`).join('')}
-        <tr style="font-weight:600"><td colspan="6">${t('pi.sim.total')}</td><td class="num">${brl(sim.reduce((a, x) => a + x.das, 0))}</td><td class="num">${brl(sim.reduce((a, x) => a + x.inss, 0))}</td><td class="num">${brl(sim.reduce((a, x) => a + x.ir, 0))}</td><td class="num">${brl(sim.reduce((a, x) => a + x.net, 0))}</td></tr></table></div></div>
+    <div class="card"><h2>${t('pi.moved')}</h2><p class="hint">${t('pi.moved.hint')}</p><p class="row" style="gap:8px;flex-wrap:wrap"><a class="btn small" href="#/simples">${t('sn.t.calc')}</a><a class="btn small secondary" href="#/simples/simulador">${t('sn.t.simulador')}</a></p></div>
     <form class="card" id="pi-set"><h2>${t('pi.set')}</h2>
       <div class="grid2"><div class="field"><label>${t('pi.set.sm')}</label><input name="sm" inputmode="decimal" value="${sm ? (sm / 100).toFixed(2).replace('.', ',') : ''}" placeholder="0,00"><p class="hint">${t('pi.set.smh')}</p></div>
         <div class="field"><label>${t('pi.set.reserve')}</label><input name="reserve" inputmode="decimal" value="${(Number(P0.reserve_cents || 0) / 100).toFixed(2).replace('.', ',')}"><p class="hint">${t('pi.set.reserveh')}</p></div></div>
@@ -656,13 +579,6 @@ async function pilotage(ov, accounts, lang) {
   return {
     html,
     mount(root, ctx) {
-      const f = root.querySelector('#pi-sim');
-      f.onsubmit = (e) => {
-        e.preventDefault();
-        simIn = { gap: Math.max(0, Math.min(24, Number(f.gap.value) || 0)), start: parseCents(f.start.value) || 0,
-          growth: Math.max(-50, Math.min(100, Number(f.growth.value) || 0)), horizon: Math.max(6, Math.min(36, Number(f.horizon.value) || 24)) };
-        ctx.refresh();
-      };
       const st = root.querySelector('#pi-set');
       st.onsubmit = async (e) => {
         e.preventDefault();

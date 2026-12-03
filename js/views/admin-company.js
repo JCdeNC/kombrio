@@ -11,8 +11,8 @@ const fail = (r) => notify(tRaw(r && ['note', 'values', 'date', 'duplicate'].inc
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
 /* ---------- Pilotage ---------- */
-const PILLARS = [['factura', '#/payments'], ['fiscal', '#/compta'], ['salario', '#/compta']];
-const SPACES = [['agenda', '#/agenda'], ['cofre', '#/cofre'], ['otim', '#/compta'], ['contador', '#/ltda']];
+const PILLARS = [['factura', '#/payments'], ['fiscal', '#/simples'], ['salario', '#/simples/prolabore']];
+const SPACES = [['agenda', '#/agenda'], ['cofre', '#/cofre'], ['otim', '#/simples/simulador'], ['contador', '#/ltda']];
 const LINKS = [['Receita Federal', 'https://servicos.receitafederal.gov.br/'], ['NFS-e Nacional', 'https://www.nfse.gov.br/EmissorNacional'], ['Banco Inter', 'https://contadigital.inter.co/'],
   ['eSocial', 'https://www.gov.br/esocial/pt-br'], ['DCTFWeb', 'https://servicos.receitafederal.gov.br/'], ['PGDAS-D', 'https://www8.receita.fazenda.gov.br/SimplesNacional/']];
 const FACTS = ['razao_social', 'nome_fantasia', 'cnpj', 'constituicao', 'situacao', 'nire', 'inscricao_municipal', 'natureza', 'porte', 'capital', 'municipio', 'ibge', 'cnae', 'regime', 'ibs_cbs', 'alvara'];

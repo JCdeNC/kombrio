@@ -884,6 +884,11 @@ export const adminFactSave = (key, value, from, source, state) => rpcOk('admin_f
 export const adminPointSave = (id, title, detail, level, note) => rpcOk('admin_point_save', { p_id: id, p_title: title, p_detail: detail, p_level: level, p_close_note: note });
 export const adminRuleState = (code, state, note) => rpcOk('admin_rule_state', { p_code: code, p_state: state, p_note: note || null });
 export const adminDteSave = (id, subject, received, due, done, note) => rpcOk('admin_dte_save', { p_id: id, p_subject: subject, p_received: received, p_due: due, p_done: done, p_note: note || null });
+// v181 (script 111) : Simples Nacional.
+export async function adminSimples() { const { data, error } = await sb.rpc('admin_simples'); return error ? null : data; }
+export const adminSimplesFiling = (x) => rpcOk('admin_simples_filing', { p_month: x.m, p_rev: x.rev, p_das: x.das, p_anexo: x.anexo || null, p_declared: x.on, p_receipt: x.rec, p_paid: x.pay, p_pay_ref: x.pref || null });
+export const adminProlaborePaid = (x) => rpcOk('admin_prolabore_paid', { p_id: x.id || null, p_competence: x.comp || null, p_paid: x.on || null, p_gross: x.gross || null, p_esocial: x.es || null, p_ref: x.ref || null, p_cancel: x.cancel || null });
+export const simplesCompare = (rev, min, target) => rpcOk('simples_compare', { p_rev: rev, p_min: min, p_target: target });
 export const adminVaultAdd = (x) => rpcOk('admin_vault_add', { p: x });
 export const adminVaultArchive = (id, on) => rpcOk('admin_vault_archive', { p_id: id, p_on: on });
 export async function vaultUpload(category, sha, file) {
