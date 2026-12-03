@@ -48,7 +48,7 @@ const toPartner = (r) => r && ({
   id: r.id, cityId: r.city_id, type: r.type, name: r.name, area: r.area, offer: r.offer || '', token: r.token, status: r.status, taxId: r.tax_id,
   photo: r.photo || '', address: r.address || '', reportToken: r.report_token || '', managerToken: r.manager_token || '',
   lang: r.lang || 'pt', validatedAt: r.validated_at || '', rateTc: Number(r.rate_tc) || 0, rateAgency: Number(r.rate_agency) || 0, groupId: r.group_id || null, ownership: r.ownership === 'franchise' ? 'franchise' : 'own',
-  activationCode: r.activation_code || '', managerName: r.manager_name || '', managerEmail: r.manager_email || '',
+  isTest: !!r.is_test, activationCode: r.activation_code || '', managerName: r.manager_name || '', managerEmail: r.manager_email || '',
   managerPhone: r.manager_phone || '', commissionRate: r.commission_rate == null ? 0.1 : Number(r.commission_rate), termsVersion: r.terms_version || '', termsAcceptedAt: r.terms_accepted_at || '', termsSha: r.terms_sha256 || '', circleEnabled: !!r.circle_enabled, founderUntil: r.founder_until || '',
   // v66 : ancien QR caisse actif ou coupé ; photo de l'addition obligatoire (personnel) à partir de ce montant.
   counterEnabled: r.counter_enabled !== false, photoRequiredCents: r.photo_required_cents == null ? 30000 : Number(r.photo_required_cents),
@@ -418,7 +418,7 @@ export async function groupSpace(managerToken) {
   };
 }
 export async function submitGroupPayment(managerToken, { visitIds, method, pixRef, receipt }) {
-  return check(await sb.rpc('submit_group_payment', {
+  return lockCheck(await sb.rpc('submit_group_payment', {
     p_manager_token: managerToken, p_visits: visitIds, p_method: method, p_pix_ref: pixRef || null, p_receipt: receipt,
   }));
 }
@@ -859,7 +859,7 @@ export async function declareCommissions(managerToken, items) {
   return check(await sb.rpc('declare_commissions', { p_manager_token: managerToken, p_items: items }));
 }
 export async function submitPayment(managerToken, { visitIds, method, pixRef, receipt }) {
-  return check(await sb.rpc('submit_payment', {
+  return lockCheck(await sb.rpc('submit_payment', {
     p_manager_token: managerToken, p_visits: visitIds, p_method: method, p_pix_ref: pixRef || null, p_receipt: receipt,
   }));
 }
@@ -867,6 +867,34 @@ export async function submitPayment(managerToken, { visitIds, method, pixRef, re
 // Administrateur
 export async function listPayments() {
   return check(await sb.from('payments').select('*').order('submitted_at', { ascending: false })).map(toPayment);
+}
+// v180 (script 110) : verrou « fonds de tiers » — la base refuse avec « funds_locked ».
+function lockCheck(res) {
+  if (res.error && /funds_locked/.test(res.error.message || '')) return { ok: false, reason: 'funds', blocked: 'funds' };
+  return check(res);
+}
+export async function partnerFundsOpen(token) {
+  const { data, error } = await sb.rpc('partner_funds_open', { p_token: token });
+  return error ? true : data !== false;   // script 110 pas encore lancé : comme avant
+}
+export async function adminCompany() { const { data, error } = await sb.rpc('admin_company'); return error ? null : data; }
+export const adminSetFunds = (open, note) => rpcOk('admin_set_funds', { p_open: open, p_note: note });
+export const adminSetTest = (kind, id, on) => rpcOk('admin_set_test', { p_kind: kind, p_id: id, p_on: on });
+export const adminFactSave = (key, value, from, source, state) => rpcOk('admin_fact_save', { p_key: key, p_value: value, p_from: from, p_source: source || null, p_state: state });
+export const adminPointSave = (id, title, detail, level, note) => rpcOk('admin_point_save', { p_id: id, p_title: title, p_detail: detail, p_level: level, p_close_note: note });
+export const adminRuleState = (code, state, note) => rpcOk('admin_rule_state', { p_code: code, p_state: state, p_note: note || null });
+export const adminDteSave = (id, subject, received, due, done, note) => rpcOk('admin_dte_save', { p_id: id, p_subject: subject, p_received: received, p_due: due, p_done: done, p_note: note || null });
+export const adminVaultAdd = (x) => rpcOk('admin_vault_add', { p: x });
+export const adminVaultArchive = (id, on) => rpcOk('admin_vault_archive', { p_id: id, p_on: on });
+export async function vaultUpload(category, sha, file) {
+  const path = `${category}/${sha.slice(0, 16)}-${Date.now()}`;
+  const { error } = await sb.storage.from('cofre').upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' });
+  if (error) throw new Error('vault');
+  return path;
+}
+export async function vaultUrl(path, name) {
+  const { data, error } = await sb.storage.from('cofre').createSignedUrl(path, 60, { download: name });
+  return error ? null : data.signedUrl;
 }
 // v176 (script 109) : contrôle avec le relevé bancaire. Avant le script, l'ancienne fonction sert.
 export async function adminPixCheck() {
@@ -877,7 +905,7 @@ const missingFn = (error) => error && (error.code === 'PGRST202' || error.code =
 export async function verifyPaymentChecked(paymentId, receivedCents, pixRef, force) {
   const { data, error } = await sb.rpc('verify_payment_checked', { p_payment: paymentId, p_received_cents: receivedCents, p_pix_ref: pixRef || null, p_force: !!force });
   if (missingFn(error)) return verifyPayment(paymentId, receivedCents, pixRef);
-  return check({ data, error });
+  return lockCheck({ data, error });
 }
 export async function adminInvoicePaidChecked(id, cents, text, force) {
   const { data, error } = await sb.rpc('admin_invoice_paid_checked', { p_invoice: id, p_cents: cents, p_text: text || null, p_force: !!force });
@@ -989,7 +1017,7 @@ export async function settleAdjustment(adjustmentId, ref) {
 }
 // v72 : paiement rapide J+1 du guide présent — virement des seuls passages « guide présent » reçus ; liste des virements à faire.
 export async function startPayoutExpress(guideId) {
-  return check(await sb.rpc('start_payout_express', { p_guide: guideId }));
+  return lockCheck(await sb.rpc('start_payout_express', { p_guide: guideId }));
 }
 export async function expressPayoutsDue() {
   return check(await sb.rpc('express_payouts_due')) || [];
@@ -1001,7 +1029,7 @@ export function nextBusinessDay(day) {
   return d.toISOString().slice(0, 10);
 }
 export async function startPayout(guideId) {
-  return check(await sb.rpc('start_payout', { p_guide: guideId }));
+  return lockCheck(await sb.rpc('start_payout', { p_guide: guideId }));
 }
 // Récapitulatif INSS d'un mois (admin) : par partenaire et par guide, virements payés ce mois-là. month = 'AAAA-MM'.
 export async function adminInssReport(month) {

@@ -1523,7 +1523,7 @@ function groupView(space) {
   };
 }
 
-function payView({ partner, city, visits, key, group }) {
+async function payView({ partner, city, visits, key, group }) {
   const lang = getLang();
   const c = (n) => cents(n, city.currency, lang);
   // v95 : groupe à Pix unique : toutes les visites à payer des lojas du groupe, un seul Pix.
@@ -1537,6 +1537,8 @@ function payView({ partner, city, visits, key, group }) {
   if (grp) pre = null;
   const back = `#/p/${encodeURIComponent(key)}`;
   if (!todo.length) return { html: `${iosBack(back, 'ios.back.home')}<div class="notice">${t('partner.pay.nothing')}</div>` };
+  // v180 : verrou « fonds de tiers » fermé : pas de QR Pix ni d'envoi, les commissions restent enregistrées.
+  if (!(await store.partnerFundsOpen(key))) return { html: `${iosBack(back, 'ios.back.home')}<div class="notice warn">${t('pay.locked')}</div>` };
   // v127 (lot 1) : tout est coché d'office (décocher = visite contestée) ; 1. copier le Pix, 2. envoyer le comprovante.
   // Le comprovante lisible (ID E2E trouvé, montant juste) part tout seul ; sinon, le bouton « Enviar o pagamento » apparaît.
   return {

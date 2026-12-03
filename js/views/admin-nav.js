@@ -6,11 +6,11 @@ import { t, tRaw } from '../i18n.js';
 import { esc, cents } from '../util.js';
 
 export const SECTIONS = [
-  { k: 'home', icon: 'home', tabs: ['dashboard', 'agenda'] },
+  { k: 'home', icon: 'home', tabs: ['dashboard', 'alertas', 'avisos'] },
   { k: 'money', icon: 'money', tabs: ['payments', 'payouts', 'pix', 'inss', 'transactions'] },
   { k: 'network', icon: 'people', tabs: ['partners', 'validations', 'accountants', 'origins', 'referral'] },
-  { k: 'talk', icon: 'talk', tabs: ['alertas', 'avisos'] },
-  { k: 'manage', icon: 'gear', tabs: ['compta', 'plans', 'trends', 'cities', 'ltda', 'journal'] },
+  { k: 'company', icon: 'company', tabs: ['societe', 'agenda', 'compta', 'cofre', 'comunicacoes', 'regles', 'ltda'] },   // v180 : cible KOMBRIO ADMIN
+  { k: 'manage', icon: 'gear', tabs: ['plans', 'trends', 'cities', 'journal'] },
 ];
 export const TABS = SECTIONS.reduce((l, s) => l.concat(s.tabs), []);
 // Ordre de « À faire maintenant » : ce qui bloque l'argent ou une personne d'abord.
@@ -20,7 +20,7 @@ const I = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/>',
   money: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/>',
   people: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-  talk: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  company: '<path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M12 3 3 8h18Z"/>',
   gear: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   find: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',
 };
