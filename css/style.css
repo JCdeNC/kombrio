@@ -1414,3 +1414,20 @@ body.has-adm main { max-width: 1240px; }
 }
 @media print { .adm { display: block; } }
 @media (max-width: 560px) { .adm-main form.row { flex-wrap: wrap; } .adm-main form.row > .field { min-width: 150px; flex: 1 1 150px !important; } }
+
+/* v178 : établissements — liste courte et fiche par thèmes. */
+.adm-in { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.adm-in a { padding: 10px 2px; margin-right: 18px; font-size: .95rem; color: var(--muted); font-weight: 600; text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.adm-in a.on { color: var(--ink); border-color: var(--brand); }
+.adm-filter { margin-bottom: 12px; }
+.adm-filter input { flex: 1 1 200px; min-width: 0; margin-right: 8px; }
+.adm-filter select { width: auto; }
+#pf-list > li[hidden] { display: none; }
+#pf-list .badge { flex: none; margin-left: 10px; }
+.bad-t { color: var(--bad) !important; }
+.pf-steps { list-style: none; display: flex; flex-wrap: wrap; padding: 0; margin: 12px 0 0; }
+.pf-steps li { margin: 0 16px 4px 0; color: var(--muted); font-size: .92rem; }
+.pf-steps li.ok { color: var(--ok); }
+.pf-cols h3 { margin: 16px 0 6px; font-size: 1rem; } .pf-cols h2 + h3 { margin-top: 0; }
+.pf-more { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+@media (min-width: 1100px) { .pf-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; align-items: start; } }

@@ -1207,7 +1207,10 @@ function mountActive(root, ctx) {
   });
 }
 
-async function partners({ partnerList, cityList, city }) {
+// v178 : #/partners = liste courte ; #/partners/<id> = fiche ; #/partners/grupos, /regras, /novo = le reste.
+async function partners({ partnerList, cityList, city, visits = [], rest = [] }) {
+  const sub = rest[0] || '';
+  const one = partnerList.find((p) => p.id === sub) || null;
   // v95 : groupes d'établissements (Pix unique ou par loja).
   const groups = await store.listGroups();
   const actorShare = await store.getActorShare();   // v101
@@ -1251,19 +1254,57 @@ async function partners({ partnerList, cityList, city }) {
       <button class="btn small">${t('common.save')}</button></form>`;
   const feeRate = () => (m2 ? m2.rate : 0.05);
   const feeOwn = (p) => p.mode2FeeCapCents != null;
-  return {
-    html: `${groupsCard}${shareCard}${m2Card}${trialCard}${lateCard}<div class="card">
-      <h2>${t('admin.part.title')}</h2>
-      <button type="button" class="btn ghost small" id="suspend-late">${t('admin.part.late')}</button>
-      <ul class="list">${[...partnerList].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')).map((p) => `<li>
-        <div class="spread"><b>${esc(p.name)}${p.groupId ? ` <span class="badge">${esc(groupName(p.groupId))}${p.ownership === 'franchise' ? ` · ${t('admin.grp.own.franchise')}` : ''}</span>` : ''}</b>${activeToggle('partner', p)}</div>
-        ${groupPick(p)}
-        ${p.status === 'pending' ? `<div class="notice warn" style="margin:6px 0">${t('admin.part.pending.hint', { name: p.managerName || '', phone: p.managerPhone || '', email: p.managerEmail || '' })}</div>` : ''}
-        ${partnerPlus(p, new Date().toISOString().slice(0, 10))}
-        <div class="hint">${t(`ptype.${p.type}`)} · ${esc(p.area || '')} · ${esc(city(p.cityId)?.name || '')} · ${t('admin.part.lang', { lang: langName(p.lang) })}</div>
-        <div class="hint">${t('admin.part.taxid')} ${p.taxId ? esc(fmtTaxId(p.taxId)) : `<b>${t('admin.missing')}</b>`}</div>
-        ${p.offer ? `<div class="offer">${esc(p.offer)}</div>` : `<div class="hint">${t('admin.part.nooffer')}</div>`}
-        <details style="margin-top:8px"><summary>${t('admin.part.showcase')}</summary>
+  // --- Liste ---
+  const isBad = (p) => p.status === 'pending';
+  const flags = (p) => [p.status !== 'pending' && !p.managerName ? 'admin.pf.noaccess' : '', !p.taxId ? 'admin.pf.notax' : ''].filter(Boolean);
+  const rateLabel = (p) => (p.commissionModel === 'per_person' ? tRaw('rate.per_person', { amount: cents(p.perPersonCents, 'BRL', getLang()) }) : `${pct(p.commissionRate)} %`);
+  const stOf = (p) => (p.status === 'pending' ? 'pending' : isOn('partner', p) ? 'on' : 'off');
+  const stBadge = (p) => `<span class="badge ${{ pending: 'warn', on: 'ok', off: '' }[stOf(p)]}">${t(`admin.pf.st.${stOf(p)}`)}</span>`;
+  const sorted = [...partnerList].sort((a, b) => Number(isBad(b)) - Number(isBad(a)) || a.name.localeCompare(b.name));
+  const nSt = (k) => partnerList.filter((p) => stOf(p) === k).length;
+  const row = (p) => `<li data-st="${stOf(p)}" data-q="${esc(`${p.name} ${p.area || ''} ${p.managerName || ''} ${groupName(p.groupId)} ${p.taxId || ''}`.toLowerCase())}"><a href="#/partners/${esc(p.id)}"><span class="ios-lbl"><b>${esc(p.name)}</b>
+      <small class="ios-sub-l">${[t(`ptype.${p.type}`), esc(p.area || ''), esc(rateLabel(p)), p.groupId ? esc(groupName(p.groupId)) : ''].filter(Boolean).join(' · ')}</small>
+      ${flags(p).length ? `<small class="ios-sub-l bad-t">${flags(p).map((k) => t(k)).join(' · ')}</small>` : ''}</span>${stBadge(p)}<span class="ios-chev" aria-hidden="true">›</span></a></li>`;
+  const subNav = `<nav class="adm-in no-print">${[['', 'admin.pf.tab'], ['novo', 'admin.pf.new'], ['grupos', 'admin.pf.groups'], ['regras', 'admin.pf.rules']].map(([k, l]) => `<a href="#/partners${k ? `/${k}` : ''}" class="${!one && sub === k ? 'on' : ''}">${t(l)}</a>`).join('')}</nav>`;
+  const listHtml = `<div class="row adm-filter"><input type="search" id="pf-q" placeholder="${esc(tRaw('admin.pf.search'))}" aria-label="${esc(tRaw('admin.pf.search'))}">
+      <select id="pf-st" aria-label="${esc(tRaw('admin.col.status'))}"><option value="">${t('admin.pf.all', { n: partnerList.length })}</option>${['pending', 'on', 'off'].map((k) => `<option value="${k}">${t(`admin.pf.st.${k}`)} (${nSt(k)})</option>`).join('')}</select></div>
+    ${partnerList.length ? `<ul class="ios-list" id="pf-list">${sorted.map(row).join('')}</ul><p class="hint" id="pf-none" hidden>${t('admin.find.none')}</p>` : `<p class="hint">${t('admin.find.none')}</p>`}
+    <p style="margin-top:14px"><button type="button" class="btn ghost small" id="suspend-late">${t('admin.part.late')}</button></p>`;
+  // --- Fiche ---
+  const fiche = (p) => {
+    const vs = visits.filter((v) => v.partnerId === p.id && v.status !== 'cancelled' && store.isMainVisit(v));
+    const last = vs.map((v) => v.at).sort().pop();
+    const due = sumOf(visits.filter((v) => v.partnerId === p.id && IN(v, 'declared')), 'declaredCents');
+    const steps = [['admin.pf.c.valid', p.status !== 'pending'], ['admin.pf.c.tax', !!p.taxId], ['admin.pf.c.addr', !!p.address], ['admin.pf.c.access', !!p.managerName], ['admin.pf.c.first', vs.length > 0]];
+    const card = (title, inner) => `<div class="card"><h2>${title}</h2>${inner}</div>`;
+    const more = (label, inner) => `<details class="pf-more"><summary>${label}</summary>${inner}</details>`;
+    return `<a class="ios-back no-print" href="#/partners"><span aria-hidden="true">‹</span> ${t('admin.pf.list')}</a>
+      <div class="card pf-top"><div class="spread"><h2 style="margin:0">${esc(p.name)} ${p.groupId ? `<span class="badge">${esc(groupName(p.groupId))}${p.ownership === 'franchise' ? ` · ${t('admin.grp.own.franchise')}` : ''}</span>` : ''}</h2>${activeToggle('partner', p)}</div>
+        <p class="hint" style="margin:4px 0 0">${t(`ptype.${p.type}`)} · ${esc(p.area || '')} · ${esc(city(p.cityId)?.name || '')} · ${t('admin.part.lang', { lang: langName(p.lang) })}</p>
+        <p class="hint" style="margin:2px 0 0">${t('admin.pf.stats', { n: vs.length, last: last ? fmtDay(last.slice(0, 10), getLang()) : '—', due: cents(due, 'BRL', getLang()) })}</p>
+        ${p.status === 'pending' ? `<div class="notice warn" style="margin:10px 0 0">${t('admin.part.pending.hint', { name: p.managerName || '', phone: p.managerPhone || '', email: p.managerEmail || '' })}</div>` : ''}
+        ${steps.every(([, ok]) => ok) ? '' : `<ul class="pf-steps">${steps.map(([k, ok]) => `<li class="${ok ? 'ok' : ''}"><span aria-hidden="true">${ok ? '✓' : '○'}</span> ${t(k)}</li>`).join('')}</ul>`}</div>
+      <div class="pf-cols"><div>
+        ${card(t('admin.pf.money'), `<h3>${t('admin.part.model', { rate: rateLabel(p) })}</h3>
+          <form class="pmodel row" data-id="${esc(p.id)}" style="gap:8px;margin-top:8px;align-items:flex-end">
+            <div class="field" style="margin:0"><label>${t('admin.part.model.kind')}</label><select name="model">
+              <option value="percent"${p.commissionModel !== 'per_person' ? ' selected' : ''}>${t('partner.model.percent')}</option>
+              <option value="per_person"${p.commissionModel === 'per_person' ? ' selected' : ''}>${t('partner.model.per_person')}</option></select></div>
+            <div class="field" style="margin:0"><label>${t('admin.part.model.value')}</label><input name="val" inputmode="decimal" value="${esc(p.commissionModel === 'per_person' ? (p.perPersonCents / 100).toFixed(2).replace('.', ',') : String(Math.round(p.commissionRate * 100)))}" style="max-width:110px"></div>
+            <button class="btn small secondary">${t('common.save')}</button></form>
+          <p class="hint" style="margin:6px 0 0">${t('admin.part.model.hint')}</p>
+
+          <h3>${t('admin.part.fees', { rate: (feeRate() * 100).toLocaleString('pt-BR') })} · ${feeOwn(p) ? t('admin.part.fees.own', { cap: cents(p.mode2FeeCapCents, 'BRL', getLang()) }) : t('admin.part.fees.general')}</h3>
+          <form class="pfees row" data-id="${esc(p.id)}" style="gap:8px;margin-top:8px;align-items:flex-end">
+            <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" value="${p.mode2FeeCapCents != null ? esc((p.mode2FeeCapCents / 100).toFixed(2).replace('.', ',')) : ''}" style="max-width:120px"></div>
+            <button class="btn small secondary">${t('common.save')}</button></form>
+          <p class="hint" style="margin:6px 0 0">${t('admin.part.fees.hint')} ${t('admin.part.fees.empty')}</p>
+          ${trial ? `<button type="button" class="btn small ghost" style="margin-top:8px" data-trial-id="${esc(p.id)}" data-trial-until="${esc(p.trialUntil)}">${p.trialUntil ? t('admin.trial.until', { date: fmtDay(p.trialUntil, getLang()) }) : t('admin.trial.none')}</button>` : ''}
+
+        <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" class="pj1" data-id="${esc(p.id)}" style="width:auto"${p.j1Enabled ? ' checked' : ''}> ${t('admin.part.j1')}</label>
+`)}
+        ${card(t('admin.pf.card'), `<p class="hint" style="margin:0 0 6px">${t('admin.part.taxid')} ${p.taxId ? esc(fmtTaxId(p.taxId)) : `<b>${t('admin.missing')}</b>`}</p>
+        ${p.offer ? `<div class="offer">${esc(p.offer)}</div>` : `<p class="hint">${t('admin.part.nooffer')}</p>`}
           <form class="pdetails" data-id="${esc(p.id)}" style="margin-top:10px">
             <div class="row" style="align-items:flex-start">
               ${p.photo && p.photo.startsWith('data:image/') ? `<img class="thumb" src="${esc(p.photo)}" alt="">` : ''}
@@ -1272,8 +1313,9 @@ async function partners({ partnerList, cityList, city }) {
             <div class="field"><label>${t('admin.part.address')}</label><input name="address" value="${esc(p.address)}" placeholder="${t('admin.part.address.ph')}"></div>
             <button class="btn small">${t('admin.part.save')}</button>
           </form>
-        </details>
-        <details style="margin-top:8px" ${p.managerName ? '' : 'open'}><summary>${t('admin.part.access')}</summary>
+`)}
+      </div><div>
+        ${card(t('admin.pf.access'), `<h3>${t('admin.part.access')}</h3>
           ${p.managerName
             ? `<p class="hint" style="margin-top:8px">${t('admin.part.activated', { name: p.managerName, email: p.managerEmail, phone: p.managerPhone, terms: p.termsVersion, date: fmtMoment(p.termsAcceptedAt, getLang(), city(p.cityId)?.timezone) })}${p.termsSha ? `<br>${t('admin.part.sha', { sha: p.termsSha.slice(0, 16) })}` : ''}</p>`
             : `<p class="hint" style="margin-top:8px">${t('admin.part.access.hint')}</p>
@@ -1283,9 +1325,8 @@ async function partners({ partnerList, cityList, city }) {
                   <button type="button" class="btn ghost small" data-code="${esc(p.id)}">${t('admin.part.code.new')}</button>
                 </div>`
               : `<button type="button" class="btn small" data-code="${esc(p.id)}">${t('admin.part.code.create')}</button>`}`}
-        </details>
-        <details style="margin-top:8px"><summary>${t('admin.part.manager')}</summary>
-          <p class="hint" style="margin-top:8px">${t('admin.part.manager.hint')}</p>
+
+        ${more(t('admin.part.manager'), `          <p class="hint" style="margin-top:8px">${t('admin.part.manager.hint')}</p>
           ${p.managerToken ? `<input readonly value="${esc(appLink('partner', `p/${p.managerToken}`))}" style="margin-bottom:8px">
           <div class="row">
             <button type="button" class="btn small" data-copy="${esc(appLink('partner', `p/${p.managerToken}`))}">${t('report.share.copy')}</button>
@@ -1293,32 +1334,16 @@ async function partners({ partnerList, cityList, city }) {
             <a class="btn ghost small" target="_blank" rel="noopener" href="${esc(appLink('partner', `p/${p.managerToken}`))}">${t('admin.part.open')}</a>
           </div>` : ''}
           <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" data-renewm="${esc(p.id)}">${t('admin.part.manager.renew')}</button></div>
-        </details>
-        <details style="margin-top:8px"><summary>${t('admin.part.model', { rate: p.commissionModel === 'per_person' ? tRaw('rate.per_person', { amount: cents(p.perPersonCents, 'BRL', getLang()) }) : `${Math.round(p.commissionRate * 100)} %` })}</summary>
-          <form class="pmodel row" data-id="${esc(p.id)}" style="gap:8px;margin-top:8px;align-items:flex-end">
-            <div class="field" style="margin:0"><label>${t('admin.part.model.kind')}</label><select name="model">
-              <option value="percent"${p.commissionModel !== 'per_person' ? ' selected' : ''}>${t('partner.model.percent')}</option>
-              <option value="per_person"${p.commissionModel === 'per_person' ? ' selected' : ''}>${t('partner.model.per_person')}</option></select></div>
-            <div class="field" style="margin:0"><label>${t('admin.part.model.value')}</label><input name="val" inputmode="decimal" value="${esc(p.commissionModel === 'per_person' ? (p.perPersonCents / 100).toFixed(2).replace('.', ',') : String(Math.round(p.commissionRate * 100)))}" style="max-width:110px"></div>
-            <button class="btn small secondary">${t('common.save')}</button></form>
-          <p class="hint" style="margin:6px 0 0">${t('admin.part.model.hint')}</p>
-        </details>
-        <details style="margin-top:8px"><summary>${t('admin.part.fees', { rate: (feeRate() * 100).toLocaleString('pt-BR') })} · ${feeOwn(p) ? t('admin.part.fees.own', { cap: cents(p.mode2FeeCapCents, 'BRL', getLang()) }) : t('admin.part.fees.general')}</summary>
-          <form class="pfees row" data-id="${esc(p.id)}" style="gap:8px;margin-top:8px;align-items:flex-end">
-            <div class="field" style="margin:0"><label>${t('admin.part.fees.cap')}</label><input name="cap" inputmode="decimal" value="${p.mode2FeeCapCents != null ? esc((p.mode2FeeCapCents / 100).toFixed(2).replace('.', ',')) : ''}" style="max-width:120px"></div>
-            <button class="btn small secondary">${t('common.save')}</button></form>
-          <p class="hint" style="margin:6px 0 0">${t('admin.part.fees.hint')} ${t('admin.part.fees.empty')}</p>
-          ${trial ? `<button type="button" class="btn small ghost" style="margin-top:8px" data-trial-id="${esc(p.id)}" data-trial-until="${esc(p.trialUntil)}">${p.trialUntil ? t('admin.trial.until', { date: fmtDay(p.trialUntil, getLang()) }) : t('admin.trial.none')}</button>` : ''}
-        </details>
-        <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" class="pj1" data-id="${esc(p.id)}" style="width:auto"${p.j1Enabled ? ' checked' : ''}> ${t('admin.part.j1')}</label>
-        <details style="margin-top:8px"><summary>${t('admin.part.qr')}</summary>
-          <div class="qr">${qrSvg(appLink('partner', `p/${p.token}`))}</div>
+`)}
+        ${more(t('admin.part.qr'), `          <div class="qr">${qrSvg(appLink('partner', `p/${p.token}`))}</div>
           <div class="row">
             <button class="btn ghost small" data-renew="${esc(p.id)}">${t('admin.part.renew')}</button>
           </div>
-        </details></li>`).join('')}</ul>
-    </div>
-    <form class="card" id="add-partner">
+`)}`)}
+        ${card(t('admin.pf.network'), `${groupPick(p)}${partnerPlus(p, new Date().toISOString().slice(0, 10))}`)}
+      </div></div>`;
+  };
+  const inner = one ? fiche(one) : sub === 'novo' ? `    <form class="card" id="add-partner">
       <h2>${t('admin.part.add')}</h2>
       <div class="grid2">
         <div class="field"><label for="p-name">${t('admin.part.name')}</label><input id="p-name" name="name" required></div>
@@ -1331,7 +1356,9 @@ async function partners({ partnerList, cityList, city }) {
         <div class="field"><label for="p-offer">${t('admin.part.offer')}</label><input id="p-offer" name="offer" placeholder="${t('admin.part.offer.ph')}"></div>
       </div>
       <button class="btn block">${t('admin.part.create')}</button>
-    </form>`,
+    </form>` : sub === 'grupos' ? groupsCard : sub === 'regras' ? `${shareCard}${m2Card}${trialCard}${lateCard}` : listHtml;
+  return {
+    html: `${one ? '' : subNav}${inner}`,
     mount(root, ctx) {
       mountActive(root, ctx);
       mountPlus(root, ctx);
@@ -1381,7 +1408,7 @@ async function partners({ partnerList, cityList, city }) {
         try { await store.setPartnerOwnership(sel.dataset.pown, sel.value); ctx.refresh(tRaw('common.saved')); } catch { notify(tRaw('admin.grp.own.err')); } }; });
       root.querySelectorAll('[data-pgroup]').forEach((sel) => { sel.onchange = async () => {
         try { await store.setPartnerGroup(sel.dataset.pgroup, sel.value); ctx.refresh(tRaw('common.saved')); } catch { notify(tRaw('err.generic')); } }; });
-      maskTaxId(root.querySelector('#p-tax'));
+      if (root.querySelector('#p-tax')) maskTaxId(root.querySelector('#p-tax'));
       // v68 : modèle de commission (% de l'addition ou forfait par client), pour les prochains passages.
       root.querySelectorAll('.pmodel').forEach((form) => { form.onsubmit = async (e) => {
         e.preventDefault();
@@ -1415,16 +1442,26 @@ async function partners({ partnerList, cityList, city }) {
           } catch { notify(tRaw('err.generic')); }
         };
       });
-      root.querySelector('#add-partner').onsubmit = async (e) => {
+      const pq = root.querySelector('#pf-q'); const pst = root.querySelector('#pf-st');   // v178 : filtre de la liste
+      if (pq) {
+        const strip = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const filter = () => { let n = 0; const q = strip(pq.value.trim());
+          root.querySelectorAll('#pf-list > li').forEach((li) => { const ok = (!pst.value || li.dataset.st === pst.value) && strip(li.dataset.q).indexOf(q) >= 0; li.hidden = !ok; if (ok) n += 1; });
+          const none = root.querySelector('#pf-none'); if (none) none.hidden = n > 0; };
+        pq.oninput = filter; pst.onchange = filter;
+      }
+      const addF = root.querySelector('#add-partner');
+      if (addF) addF.onsubmit = async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
         if (!validTaxId(f.taxId)) { notify(tRaw('admin.part.err.taxid')); return; }
         try {
           await store.addPartner({ name: f.name.trim(), type: f.type, area: f.area.trim(), cityId: f.cityId, offer: f.offer.trim(), taxId: onlyDigits(f.taxId) });
-          ctx.refresh(tRaw('admin.part.created'));
+          ctx.go('partners', tRaw('admin.part.created'));
         } catch { notify(tRaw('err.generic')); }
       };
-      root.querySelector('#suspend-late').onclick = async () => {
+      const sl = root.querySelector('#suspend-late');
+      if (sl) sl.onclick = async () => {
         if (!confirm(tRaw('admin.part.late.confirm'))) return;
         try { const n = await store.suspendLatePartners(); ctx.refresh(tRaw('admin.part.late.done', { n })); } catch { notify(tRaw('err.generic')); }
       };
