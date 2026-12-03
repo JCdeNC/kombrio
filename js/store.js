@@ -897,6 +897,9 @@ export const adminInvoiceFile = (id) => rpcOk('admin_invoice_file', { p_id: id }
 export const adminFiscalService = (x) => rpcOk('admin_fiscal_service', { p_code: x.code, p_desc: x.desc, p_ctrib: x.ct || null, p_nbs: x.nbs, p_tributos: x.tr, p_note: x.note, p_valid: !!x.ok });
 export const adminNfManual = (payout, partner) => rpcOk('admin_nf_manual', { p_payout: payout, p_partner: partner });
 export async function partnerInvoiceXml(token, month) { const { data, error } = await sb.rpc('partner_invoice_xml', { p_token: token, p_month: `${String(month).slice(0, 7)}-01` }); return error ? null : data; }
+// v184 (script 113) : déclarations.
+export async function adminFilings(month) { const { data, error } = await sb.rpc('admin_filings', { p_month: `${month}-01` }); return error ? null : data; }
+export const adminFilingAction = (kind, period, action, data) => rpcOk('admin_filing_action', { p_kind: kind, p_period: period, p_action: action, p: data || {} });
 export const adminVaultAdd = (x) => rpcOk('admin_vault_add', { p: x });
 export const adminVaultArchive = (id, on) => rpcOk('admin_vault_archive', { p_id: id, p_on: on });
 export async function vaultUpload(category, sha, file) {

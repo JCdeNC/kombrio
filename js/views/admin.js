@@ -13,6 +13,7 @@ import { inssAdmin } from './admin-inss.js';
 import { agendaAdmin, agendaTodo, agendaLabel } from './admin-agenda.js';
 import { trendsAdmin } from './admin-trends.js';
 import { originsAdmin } from './admin-origins.js';
+import { filingsAdmin } from './admin-filings.js';
 import { billingAdmin, saveFile } from './admin-billing.js';
 import { simplesAdmin } from './admin-simples.js';
 import { companyAdmin, vaultAdmin, rulesAdmin, dteAdmin } from './admin-company.js';
@@ -45,7 +46,7 @@ export async function adminView([tab = 'dashboard', ...rest]) {
   const todo = todoCounts(data);
   data.todo = todo;
   data.rest = rest;   // v152 : sous-pages (#/compta/banque…)
-  const view = await ({ dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: companyAdmin, simples: simplesAdmin, factures: billingAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: contadoresAdmin, compta: comptaAdmin })[tab](data);
+  const view = await ({ dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: companyAdmin, simples: simplesAdmin, factures: billingAdmin, declaracoes: filingsAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: contadoresAdmin, compta: comptaAdmin })[tab](data);
   return {
     html: adminShell({ tab, todo, email: me.email, html: view.html }),
     mount(root, ctx) {
