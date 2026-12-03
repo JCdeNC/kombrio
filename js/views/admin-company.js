@@ -13,7 +13,7 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Pa
 
 /* ---------- Pilotage ---------- */
 const PILLARS = [['factura', '#/factures'], ['fiscal', '#/simples'], ['salario', '#/simples/prolabore']];
-const SPACES = [['agenda', '#/agenda'], ['veille', '#/veille'], ['cofre', '#/cofre'], ['dte', '#/comunicacoes'], ['otim', '#/optim'], ['contador', '#/ltda']];
+const SPACES = [['agenda', '#/agenda'], ['veille', '#/veille'], ['provas', '#/provas'], ['cofre', '#/cofre'], ['dte', '#/comunicacoes'], ['otim', '#/optim'], ['contador', '#/ltda']];
 const LINKS = [['Receita Federal', 'https://servicos.receitafederal.gov.br/'], ['NFS-e Nacional', 'https://www.nfse.gov.br/EmissorNacional'], ['Banco Inter', 'https://contadigital.inter.co/'],
   ['eSocial', 'https://www.gov.br/esocial/pt-br'], ['DCTFWeb', 'https://servicos.receitafederal.gov.br/'], ['PGDAS-D', 'https://www8.receita.fazenda.gov.br/SimplesNacional/']];
 const FACTS = ['razao_social', 'nome_fantasia', 'cnpj', 'constituicao', 'situacao', 'nire', 'inscricao_municipal', 'natureza', 'porte', 'capital', 'municipio', 'ibge', 'cnae', 'regime', 'ibs_cbs', 'alvara'];
@@ -83,7 +83,7 @@ export async function companyAdmin({ agenda }) {
 }
 
 /* ---------- Coffre ---------- */
-const CATS = ['constituicao', 'receita', 'jucerja', 'cnpj', 'contrato', 'simples', 'alvara', 'municipal', 'banco', 'certificado', 'nfse', 'esocial', 'dctfweb', 'pgdas', 'defis', 'prolabore', 'contabilidade', 'inpi', 'contratos', 'correspondencia'];
+const CATS = ['constituicao', 'receita', 'jucerja', 'cnpj', 'contrato', 'simples', 'alvara', 'municipal', 'banco', 'certificado', 'nfse', 'esocial', 'dctfweb', 'pgdas', 'defis', 'prolabore', 'contabilidade', 'inpi', 'contratos', 'correspondencia', 'certidao', 'reinf'];
 const hex = (b) => Array.prototype.map.call(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
 export async function vaultAdmin() {
   const d = await store.adminCompany();

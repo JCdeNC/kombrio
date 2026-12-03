@@ -903,6 +903,8 @@ export async function adminWatch() { const { data, error } = await sb.rpc('admin
 export const adminWatchRun = (step) => rpcOk('admin_watch_run', { p_step: step });
 export const adminWatchItem = (id, action, kinds, rule, note) => rpcOk('admin_watch_item', { p_id: id, p_action: action, p_kinds: kinds, p_rule: rule || null, p_note: note || null });
 export const adminDueRule = (id, action, data) => rpcOk('admin_due_rule', { p_id: id, p_action: action, p: data || {} });
+export async function adminProofs() { const { data, error } = await sb.rpc('admin_proofs'); return error ? null : data; }   // v188
+export const adminProofSave = (code, data) => rpcOk('admin_proof_save', { p_code: code, p: data });
 export const adminFilingAction = (kind, period, action, data) => rpcOk('admin_filing_action', { p_kind: kind, p_period: period, p_action: action, p: data || {} });
 // v183 (script 114) : optimisation, bénéfices, avis du comptable.
 export async function adminOptim() { const { data, error } = await sb.rpc('admin_optim'); return error ? null : data; }
