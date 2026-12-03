@@ -1,5 +1,6 @@
 // v166 : Admin › Planos — les trois offres (prix, établissements inclus, fonctions) et l'offre de chaque établissement ou groupe.
 // Rien n'est bloqué ni facturé à cette étape. Une offre déjà donnée garde son prix.
+import { bankBadge, bankImportHtml, mountBankImport, confirmWithBank } from './pix-check.js';
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, parseCents, fmtDay, notify } from '../util.js';
 import * as store from '../store.js';
@@ -20,6 +21,7 @@ export async function plansAdmin({ partnerList }) {
   const groups = await store.listGroups();
   const open = await store.getPlansOpen();   // v167
   const invs = await store.adminInvoices();   // v169
+  const chk = (invs || []).some((i) => i.status === 'submitted') ? await store.adminPixCheck() : null;   // v176
   const subOf = (k, id) => d.subs.find((s) => s[k] === id);
   const field = (code, name, label, value, w = 100) => `<div class="field" style="margin:0"><label>${t(label)}</label><input name="${name}" inputmode="decimal" style="width:${w}px" value="${esc(value)}"></div>`;
   const card = (p) => `<form class="card" data-plan="${esc(p.code)}"><h2 style="margin:0 0 8px">${t(`plan.${p.code}`)}</h2>
@@ -38,13 +40,13 @@ export async function plansAdmin({ partnerList }) {
   return {
     html: `<div class="notice">${t('plans.note')}</div>
       ${open == null ? '' : `<div class="card spread"><span><b>${t('plans.open.title')}</b><br><span class="hint">${t('plans.open.hint')}</span></span><button type="button" class="btn small ${open ? 'ghost' : ''}" id="plans-open">${t(open ? 'plans.open.off' : 'plans.open.on')}</button></div>`}
-      ${open || invs.length ? adminInvoicesHtml(invs, (id) => (partnerList.find((p) => p.id === id) || {}).name || '?') : ''}
+      ${open || invs.length ? `${invs.some((i) => i.status === 'submitted') ? bankImportHtml(chk) : ''}${adminInvoicesHtml(invs, (id) => (partnerList.find((p) => p.id === id) || {}).name || '?', (id) => bankBadge(chk && chk.invoices[id]))}` : ''}
       <div class="grid2">${d.plans.map(card).join('')}</div>
       ${groups.length ? `<div class="card"><h2>${t('plans.groups')}</h2><p class="hint">${t('plans.groups.hint')}</p><ul class="list">${groups.map((g) => row('group', g, subOf('groupId', g.id))).join('')}</ul></div>` : ''}
       <div class="card"><h2>${t('plans.partners')}</h2><p class="hint">${counts}</p><p class="hint">${t('plans.price.hint')}</p>
         ${partnerList.length ? `<ul class="list">${[...partnerList].sort((a, b) => a.name.localeCompare(b.name)).map((p) => row('partner', p, subOf('partnerId', p.id), p.groupId && p.ownership === 'own' && subOf('groupId', p.groupId))).join('')}</ul>` : ''}</div>`,
     mount(root, ctx) {
-      mountAdminInvoices(root, ctx);
+      mountAdminInvoices(root, ctx, confirmWithBank); mountBankImport(root, ctx);
       const po = root.querySelector('#plans-open');
       if (po) po.onclick = async () => {
         if (!open && !confirm(tRaw('plans.open.confirm'))) return;

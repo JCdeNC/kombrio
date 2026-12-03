@@ -13,6 +13,7 @@ import { inssAdmin } from './admin-inss.js';
 import { agendaAdmin, agendaTodo, agendaLabel } from './admin-agenda.js';
 import { trendsAdmin } from './admin-trends.js';
 import { originsAdmin } from './admin-origins.js';
+import { bankBadge, bankImportHtml, mountBankImport, confirmWithBank } from './pix-check.js';
 import { accountantsAdmin } from './accountants.js';
 import { avisosAdmin } from './admin-avisos.js';
 import { contadorInviteView, contadorView, contadoresAdmin } from './contador.js';
@@ -495,12 +496,14 @@ async function payments({ paymentList, visits, partner, cur, city }) {
         <button class="btn small ${r.nfse_number ? 'ghost' : ''}">${t(r.nfse_number ? 'docb.update' : 'docb.save')}</button></form></li>`).join('')}</ul>`
       : `<p class="hint">${t('docb.none', { month: esc(mLabel) })}</p>`}</div>`;
   const open = paymentList.filter((y) => y.status === 'submitted');
+  const chk = open.length ? await store.adminPixCheck() : null;   // v176 (script 109)
   const done = paymentList.filter((y) => y.status !== 'submitted').slice(0, 30);
   const covered = (y) => visits.filter((v) => v.paymentId === y.id);
   return {
     html: `<div class="card">
       <h2>${t('admin.pay.title')}</h2>
       <p class="hint">${t('admin.pay.hint2')}</p>
+      ${bankImportHtml(chk)}
       ${open.length ? `<ul class="list">${open.map((y) => {
         const p = partner(y.partnerId);
         // v95 : un Pix de groupe couvre plusieurs lojas : détail par loja.
@@ -513,6 +516,7 @@ async function payments({ paymentList, visits, partner, cur, city }) {
         <div class="spread"><b>${t('admin.pay.num', { num: y.num })} · ${y.groupId ? `${t('admin.grp.pix')} · ` : ''}${esc(p?.name)} → ${cur(y.cents, p?.cityId)}</b><span class="badge">${t(`method.${y.method}`)}</span></div>
         <div class="hint">${fmtMoment(y.submittedAt, lang, city(p?.cityId)?.timezone)}${y.pixRef ? ` · Pix ${esc(y.pixRef)}` : ''}</div>
         ${lines}
+        ${bankBadge(chk && chk.payments[y.id])}
         <div style="margin:8px 0">${receiptCell(y)}</div>
         <form class="verify row" data-id="${esc(y.id)}" style="align-items:flex-end">
           <div class="field" style="margin:0"><label>${t('admin.pay.received')}</label><input name="cents" inputmode="decimal" style="width:130px" placeholder="${(y.cents / 100).toFixed(2).replace('.', ',')}"></div>
@@ -531,6 +535,7 @@ async function payments({ paymentList, visits, partner, cur, city }) {
     </table></div></div>` : ''}
     ${docBCard}`,
     mount(root, ctx) {
+      mountBankImport(root, ctx);
       const dm = root.querySelector('#docb-month');
       if (dm) dm.onchange = () => { try { sessionStorage.setItem('kb-docb-month', dm.value); } catch { /* rien */ } ctx.refresh(); };
       root.querySelectorAll('[data-copy]').forEach((a) => { a.onclick = async (e) => {
@@ -561,7 +566,9 @@ async function payments({ paymentList, visits, partner, cur, city }) {
           const y = open.find((x) => x.id === f.dataset.id);
           const got = f.cents.value.trim() === '' ? y.cents : parseCents(f.cents.value);
           if (got == null) { notify(tRaw('admin.err.amount')); return; }
-          const r = await store.verifyPayment(y.id, got, f.ref.value.trim()).catch(() => null);
+          let cancelled = false;
+          const r = await confirmWithBank((force) => store.verifyPaymentChecked(y.id, got, f.ref.value.trim(), force)).then((x) => { cancelled = x === null; return x; }).catch(() => null);
+          if (cancelled) return;
           if (!r) { notify(tRaw('err.generic')); return; }
           if (!r.ok) { notify(tRaw(`admin.pay.err.${r.reason}`, { expected: cur(r.expected) })); return; }
           ctx.refresh(tRaw('admin.pay.confirmed'));

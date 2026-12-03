@@ -75,13 +75,14 @@ export function planPayView(space, id, ctx) {
 }
 
 // Admin › Offres : reçus d'abonnement à vérifier, à payer, historique.
-export function adminInvoicesHtml(list, name) {
+export function adminInvoicesHtml(list, name, bankOf = () => '') {
   const lang = getLang(), cur = (n) => cents(n, 'BRL', lang);
   const sub = list.filter((i) => i.status === 'submitted'), open = list.filter((i) => i.status === 'open'), done = list.filter((i) => ['paid', 'cancelled'].includes(i.status)).slice(0, 40);
   const head = (i) => `<div class="spread"><b>${t('pp.num', { num: i.num })} · ${esc(name(i.payerId))} · ${t(`plan.${i.plan}`)}</b><b>${cur(i.cents)}</b></div><div class="hint">${esc(monthLbl(i.month, lang))} · ${t('pp.due', { date: fmtDay(i.due, lang) })}</div>`;
   const cancel = (i) => `<form class="row" data-inv-cancel="${esc(i.id)}" style="gap:6px;margin-top:6px"><input name="tx" placeholder="${esc(tRaw('admin.pay.reason'))}" style="flex:1"><button class="btn ghost small">${t('pp.a.cancel')}</button></form>`;
   return `<div class="card"><h2>${t('pp.a.title')}</h2><p class="hint">${t('pp.a.hint')}</p>
       ${sub.length ? `<ul class="list">${sub.map((i) => `<li>${head(i)}<div class="hint">${fmtMoment(i.submittedAt, lang)}${i.pixRef ? ` · Pix ${esc(i.pixRef)}` : ''}</div>
+        ${bankOf(i.id)}
         ${i.receipt && i.receipt.data ? (String(i.receipt.type).startsWith('image/') ? `<img src="${esc(i.receipt.data)}" alt="" style="max-width:180px;margin:8px 0;border-radius:8px">` : `<a href="${esc(i.receipt.data)}" download="${esc(i.receipt.name || 'recibo')}">${esc(i.receipt.name || 'PDF')}</a>`) : ''}
         <form class="row" data-inv-ok="${esc(i.id)}" style="gap:6px;align-items:flex-end"><div class="field" style="margin:0"><label>${t('admin.pay.received')}</label><input name="cents" inputmode="decimal" style="width:120px" placeholder="${(i.cents / 100).toFixed(2).replace('.', ',')}"></div>
           <div class="field" style="margin:0;flex:1"><label>${t('admin.pay.pixref')}</label><input name="tx" value="${esc(i.pixRef || '')}"></div><button class="btn small">${t('admin.pay.confirm')}</button></form>
@@ -90,11 +91,14 @@ export function adminInvoicesHtml(list, name) {
       ${done.length ? `<details><summary>${t('pp.a.done', { n: done.length })}</summary><ul class="list">${done.map((i) => `<li>${head(i)}<div class="hint">${i.status === 'paid' ? t('pp.paid', { date: fmtDay(String(i.paidAt).slice(0, 10), lang) }) : `${t('pp.a.cancelled')} · ${esc(i.note || '')}`}</div>
         ${i.status === 'paid' ? `<form class="row" data-inv-nf="${esc(i.id)}" style="gap:6px"><input name="tx" placeholder="NFS-e" value="${esc(i.nfse)}" style="width:140px"><button class="btn ghost small">${t('common.save')}</button></form>` : ''}</li>`).join('')}</ul></details>` : ''}</div>`;
 }
-export function mountAdminInvoices(root, ctx) {
+export function mountAdminInvoices(root, ctx, confirmPix = null) {   // v176 : contrôle avec le relevé, fourni par l'Admin
   const bind = (attr, action, withCents) => root.querySelectorAll(`[${attr}]`).forEach((f) => { f.onsubmit = async (e) => { e.preventDefault();
     const n = withCents ? parseCents(f.cents.value) : null;
     if (withCents && n == null) { notify(tRaw('admin.err.amount')); return; }
-    const r = await store.adminInvoiceDecide(f.getAttribute(attr), action, n, f.tx.value.trim()).catch(() => null);
+    let cancelled = false;
+    const r = action === 'paid' && confirmPix ? await confirmPix((force) => store.adminInvoicePaidChecked(f.getAttribute(attr), n, f.tx.value.trim(), force)).then((x) => { cancelled = x === null; return x; }).catch(() => null)
+      : await store.adminInvoiceDecide(f.getAttribute(attr), action, n, f.tx.value.trim()).catch(() => null);
+    if (cancelled) return;
     if (r && r.ok) ctx.refresh(tRaw('common.saved'));
     else notify(tRaw(r && ['mismatch', 'motif', 'duplicate'].includes(r.reason) ? `pp.err.${r.reason}` : 'err.generic')); }; });
   bind('data-inv-ok', 'paid', true); bind('data-inv-no', 'reject'); bind('data-inv-cancel', 'cancel'); bind('data-inv-nf', 'nfse');

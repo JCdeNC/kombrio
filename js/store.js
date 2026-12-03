@@ -244,6 +244,7 @@ export async function signUpGuide({ email, password, name, phone, license, cityI
     email, password,
     options: { data: { role: 'guide', name, phone, license, city_id: cityId, cpf, cnpj, pix_key: pixKey, pix_type: pixType, pix_holder: pixHolder, ref_code: refCode || null, actor_kind: actorKind, contact_name: contactName || null, origin: getOrigin() || null }, emailRedirectTo: location.href.split('#')[0] },
   });
+  if (error && signupWait(error)) return false;
   if (error) throw new Error(error.message.includes('registered') ? 'exists' : error.message.includes('cnpj_required') ? 'cnpj' : error.message.includes('contact_required') ? 'contact' : 'auth');
   return Boolean(data.session);
 }
@@ -254,6 +255,7 @@ export async function signUpPartner({ email, password, code, name, phone, terms 
     email, password,
     options: { data: { role: 'partner', code: code.trim().toUpperCase(), name, phone, terms }, emailRedirectTo: location.href.split('#')[0] },
   });
+  if (error && signupWait(error)) return false;
   if (error) throw new Error(error.message.includes('registered') ? 'exists' : 'code');
   return Boolean(data.session);
 }
@@ -326,6 +328,7 @@ export async function signUpPartnerSelf({ email, password, partnerName, partnerT
       ...(accountantRef ? { accountant_ref: accountantRef, accountant_share: !!accountantShare } : {}) },
       emailRedirectTo: location.href.split('#')[0] },
   });
+  if (error && signupWait(error)) return false;
   if (error) throw new Error(error.message.includes('registered') ? 'exists' : 'signup');
   return Boolean(data.session);
 }
@@ -865,6 +868,24 @@ export async function submitPayment(managerToken, { visitIds, method, pixRef, re
 export async function listPayments() {
   return check(await sb.from('payments').select('*').order('submitted_at', { ascending: false })).map(toPayment);
 }
+// v176 (script 109) : contrôle avec le relevé bancaire. Avant le script, l'ancienne fonction sert.
+export async function adminPixCheck() {
+  const { data, error } = await sb.rpc('admin_pix_check');
+  return error ? null : data;
+}
+const missingFn = (error) => error && (error.code === 'PGRST202' || error.code === '42883');
+export async function verifyPaymentChecked(paymentId, receivedCents, pixRef, force) {
+  const { data, error } = await sb.rpc('verify_payment_checked', { p_payment: paymentId, p_received_cents: receivedCents, p_pix_ref: pixRef || null, p_force: !!force });
+  if (missingFn(error)) return verifyPayment(paymentId, receivedCents, pixRef);
+  return check({ data, error });
+}
+export async function adminInvoicePaidChecked(id, cents, text, force) {
+  const { data, error } = await sb.rpc('admin_invoice_paid_checked', { p_invoice: id, p_cents: cents, p_text: text || null, p_force: !!force });
+  if (missingFn(error)) return adminInvoiceDecide(id, 'paid', cents, text);
+  return check({ data, error });
+}
+// v176 : deuxième envoi en moins d'une minute à la même adresse = compte déjà créé, e-mail déjà parti.
+const signupWait = (error) => /security purposes/i.test(error.message || '');
 export async function verifyPayment(paymentId, receivedCents, pixRef) {
   return check(await sb.rpc('verify_payment', { p_payment: paymentId, p_received_cents: receivedCents, p_pix_ref: pixRef || null }));
 }
