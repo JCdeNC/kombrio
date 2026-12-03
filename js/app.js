@@ -137,6 +137,7 @@ async function render() {
   }
   root.querySelectorAll('input[type=password]').forEach(addEye);
   // v87 : barre d'onglets fixée en bas sur téléphone → place réservée en bas de page.
+  document.body.classList.toggle('has-adm', !!root.querySelector('.adm'));   // v177
   document.body.classList.toggle('has-apptabs', !!root.querySelector('.apptabs'));
   // v127 : refonte iOS (lots 1 et 2) — style façon iPhone, pour l'instant dans l'app Partenaire seulement.
   document.body.classList.toggle('ios', ['partner', 'guide', 'client', 'admin'].includes(APP));   // v129 : Guide ; v130 : Client ; v132 : Admin

@@ -20,15 +20,7 @@ import { contadorInviteView, contadorView, contadoresAdmin } from './contador.js
 import { comptaAdmin } from './admin-compta.js';
 import { plansAdmin } from './admin-plans.js';
 
-// v86 : ordre logique, le même sur ordinateur et sur mobile — piloter (tableau de bord, agenda), puis traiter l'argent dans
-// l'ordre où il circule (alertes, Pix reçus des partenaires, virements aux guides, INSS retenu, clés Pix), puis le réseau, puis les registres.
-export const TAB_GROUPS = [
-  ['overview', ['dashboard', 'agenda', 'avisos', 'trends']],
-  ['todo', ['alertas', 'payments', 'payouts', 'inss', 'pix']],
-  ['network', ['validations', 'partners', 'plans', 'accountants', 'referral', 'origins', 'cities']],
-  ['records', ['compta', 'transactions', 'journal', 'ltda']],   // v150 : comptable de la LTDA ; v152 : comptabilité
-];
-const TABS = TAB_GROUPS.flatMap(([, ks]) => ks);
+import { TABS, PRIORITY, adminShell, mountAdminShell } from './admin-nav.js';
 
 export async function adminView([tab = 'dashboard', ...rest]) {
   if (store.inRecovery() && await store.hasSession()) return resetView();
@@ -48,22 +40,13 @@ export async function adminView([tab = 'dashboard', ...rest]) {
   if (!TABS.includes(tab)) tab = 'dashboard';
   const data = await loadAll();
   const todo = todoCounts(data);
-  // v60 : onglets rangés en 3 groupes (à traiter, réseau, registres).
-  const link = (k) => `<a href="#/${k}" class="${k === tab ? 'on' : ''}">${t(`admin.tab.${k}`)}${todo[k] ? `<span class="todo" title="${esc(tRaw('admin.todo.hint'))}">${todo[k]}</span>` : ''}</a>`;
-  const nav = `<nav class="tabs tabs-grouped">${TAB_GROUPS.map(([g, ks]) => `<span class="tgrp"><span class="tg">${t(`admin.group.${g}`)}</span>${ks.map(link).join('')}</span>`).join('')}</nav>`
-    // v86 : sur mobile, un menu déroulant classé dans le même ordre (avec le nombre de tâches), au lieu d'une ligne de 13 boutons.
-    + `<div class="tabs-select"><select id="tab-menu" aria-label="${esc(tRaw('admin.menu'))}">${TAB_GROUPS.map(([g, ks]) => `<optgroup label="${esc(tRaw(`admin.group.${g}`))}">${ks.map((k) => `<option value="${k}"${k === tab ? ' selected' : ''}>${esc(tRaw(`admin.tab.${k}`))}${todo[k] ? ` (${todo[k]})` : ''}</option>`).join('')}</optgroup>`).join('')}</select>${Object.values(todo).some(Boolean) ? `<span class="todo-n" title="${esc(tRaw('admin.todo.hint'))}">${Object.values(todo).reduce((a, b) => a + (b || 0), 0)}</span>` : ''}</div>`;
   data.todo = todo;
   data.rest = rest;   // v152 : sous-pages (#/compta/banque…)
   const view = await ({ dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: contadoresAdmin, compta: comptaAdmin })[tab](data);
   return {
-    html: `<div class="spread"><h1>${t('admin.title')}</h1>
-        <span class="hint">${esc(me.email)} <button class="btn ghost small" id="logout">${t('common.logout')}</button></span></div>
-      ${nav}${view.html}`,
+    html: adminShell({ tab, todo, email: me.email, html: view.html }),
     mount(root, ctx) {
-      mountLogout(root, ctx);
-      const menu = root.querySelector('#tab-menu');
-      if (menu) menu.onchange = () => ctx.go(menu.value === 'dashboard' ? '' : menu.value);
+      mountAdminShell(root, ctx, { data, visitRef: store.visitRef, logout: async () => { await store.signOut(); ctx.go(''); } });
       if (view.mount) view.mount(root, ctx);
     },
   };
@@ -237,7 +220,7 @@ async function alertas({ alerts }) {
 const sumOf = (list, key) => list.reduce((s, v) => s + (v[key] || 0), 0);
 const IN = (v, ...st) => st.includes(v.status);
 
-async function dashboard({ guides, partnerList, visits, adjustments, cur, cityList, todo = {}, agenda = null, paymentList = [], payoutList = [], alerts = [] }) {
+export async function dashboard({ guides, partnerList, visits, adjustments, cur, cityList, todo = {}, agenda = null, paymentList = [], payoutList = [], alerts = [] }) {
   const cityId = cityList[0]?.id;
   const lang = getLang(); const tz = cityList[0]?.timezone || 'America/Sao_Paulo';
   const months6 = lastMonths(6, tz);
@@ -252,9 +235,6 @@ async function dashboard({ guides, partnerList, visits, adjustments, cur, cityLi
         <br><span class="hint">${[l.phone, l.email].filter(Boolean).map(esc).join(' · ')} · ${esc(new Date(l.created_at).toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'fr-FR'))}</span>
         ${l.message ? `<br><span class="hint">${esc(l.message)}</span>` : ''}</span>
         <select data-lead="${esc(l.id)}" style="width:auto">${['new', 'contacted', 'won', 'lost'].map((k) => `<option value="${k}"${l.status === k ? ' selected' : ''}>${t(`lead.${k}`)}</option>`).join('')}</select></div></li>`).join('')}</ul></div>` : '';
-  // v60 : « À faire aujourd'hui » en tête, avec un lien vers chaque onglet concerné.
-  const todoLines = TABS.filter((k) => todo[k]).map((k) => `<li><a href="#/${k}">${t(`admin.tab.${k}`)}</a> <span class="todo-n">${todo[k]}</span></li>`);
-  if (openLeads.length) todoLines.push(`<li>${t('lead.title')} <span class="hint">(${t('admin.today.below')})</span> <span class="todo-n">${openLeads.length}</span></li>`);
   // v85 : les 7 prochains jours de l'agenda (et les retards), en tête du tableau de bord.
   const agToday = agenda?.today || new Date().toISOString().slice(0, 10);
   const agEnd = new Date(`${agToday}T12:00:00Z`); agEnd.setUTCDate(agEnd.getUTCDate() + 7);
@@ -277,19 +257,18 @@ async function dashboard({ guides, partnerList, visits, adjustments, cur, cityLi
   };
   const ACT = { alertas: 'admin.do.answer', payments: 'admin.do.verify', payouts: 'admin.do.payout', validations: 'admin.do.validate', partners: 'admin.do.validate',
     inss: 'admin.do.declare', pix: 'admin.do.check', transactions: 'admin.do.solve', agenda: 'admin.do.see' };
-  const inbox = TABS.filter((k) => todo[k]).map((k) => `<li><div class="ad-row"><span class="ad-n">${todo[k]}</span>
+  const inbox = PRIORITY.filter((k) => todo[k]).map((k) => `<li><div class="ad-row"><span class="ad-n">${todo[k]}</span>
       <span class="ios-lbl"><b>${t(`admin.tab.${k}`)}</b>${detail[k] ? `<small class="ios-sub-l">${detail[k]}</small>` : ''}</span>
       <a class="btn small" href="#/${k}">${t(ACT[k] || 'admin.do.see')}</a></div></li>`);
   if (openLeads.length) inbox.push(`<li><div class="ad-row"><span class="ad-n">${openLeads.length}</span><span class="ios-lbl"><b>${t('lead.title')}</b><small class="ios-sub-l">${few(openLeads.map((l) => esc(l.name)))}</small></span>
       <a class="btn small" href="#" data-goto="lead-card">${t('admin.do.see')}</a></div></li>`);
   const todoCard = `<h2 class="ios-sec">${t('admin.today')}</h2>${inbox.length ? `<ul class="ios-list ad-inbox">${inbox.join('')}</ul>`
     : `<div class="card ios-ok"><span class="ios-ok-ico" aria-hidden="true">✓</span><span><b>${t('admin.today.none')}</b></span></div>`}`;
-  void todoLines;
   return {
     html: `
-      ${todoCard}
-      ${agendaCard}
-      ${leadsCard}
+      <div class="adm-quick no-print">${[['payments', 'admin.q.bank'], ['payouts', 'admin.q.payout'], ['origins', 'admin.q.invite'], ['avisos', 'admin.q.aviso']].map(([k, l]) => `<a class="btn small secondary" href="#/${k}">${t(l)}</a>`).join('')}</div>
+      <div class="adm-home"><div>${todoCard}${leadsCard}</div><div>${agendaCard}</div></div>
+      <h2 class="ios-sec">${t('admin.figures')}</h2>
       <div class="stats">
         <div class="stat"><b>${live.filter(store.isMainVisit).length}</b><span>${t('admin.stat.visits')}</span></div>
         <div class="stat"><b>${live.filter((v) => IN(v, 'zero')).length}</b><span>${t('admin.stat.zero')}</span></div>
