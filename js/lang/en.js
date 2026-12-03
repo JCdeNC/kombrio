@@ -977,4 +977,7 @@ export default {
   "acc.close.confirm2": "Last confirmation: this cannot be undone. Close now?",
   "acc.close.done": "Account closed.",
   "acc.close.err.payout": "A payment to you is in progress: wait until you receive it before closing your account.",
+  "gm.inv.title": "Invite an establishment",
+  "gm.inv.hint": "Send the page to the manager on WhatsApp",
+  "gm.inv.wa": "Olá! Uso a Kombrio para registrar as comissões dos guias. Veja como funciona para o seu estabelecimento: {link}",
 };

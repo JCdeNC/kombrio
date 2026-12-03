@@ -581,7 +581,8 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
       <span class="ios-val">${sh == null ? '' : `${CASHED.includes(v.status) ? '' : '≈ '}${cur(sh)}`}</span><span class="ios-chev" aria-hidden="true">›</span></a></li>`; }).join('')}</ul>` : '';
   const refRow = me.referralEnabled ? `<ul class="ios-list" style="margin-top:14px"><li><a href="#/indicacao"><span class="ios-lbl">${t('ref.card.title')}<small class="ios-sub-l">${t('ref.card.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li></ul>` : '';
   // v173 : page à montrer au gérant d'un établissement (portugais, le gérant lit).
-  const mgrRow = `<ul class="ios-list" style="margin-top:14px"><li><a href="../demo/gerente.html" target="_blank" rel="noopener"><span class="ios-lbl">${t('gm.card.title')}<small class="ios-sub-l">${t('gm.card.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li></ul>`;
+  const mgrRow = `<ul class="ios-list" style="margin-top:14px"><li><a href="../demo/gerente.html${me.code ? `?o=${encodeURIComponent(me.code)}` : ''}" target="_blank" rel="noopener"><span class="ios-lbl">${t('gm.card.title')}<small class="ios-sub-l">${t('gm.card.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li>
+    <li><a href="https://wa.me/?text=${encodeURIComponent(tRaw('gm.inv.wa', { link: `${appLink('hub')}demo/gerente.html${me.code ? `?o=${encodeURIComponent(me.code)}` : ''}` }))}" target="_blank" rel="noopener"><span class="ios-lbl">${t('gm.inv.title')}<small class="ios-sub-l">${t('gm.inv.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li></ul>`;
   const recent = visits.slice(0, 5);
   const body = {
     inicio: `${photoNag(me)}${heroG}${guideBento}${campHtml}${newsList}${left ? todoCard : ''}${mgrRow}${refRow}${startHtml || installCard('guide')}`,

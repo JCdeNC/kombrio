@@ -168,7 +168,7 @@ function build(kind: string, p: Record<string, unknown>): { subject: string; htm
       : p.app === 'admin' ? 'https://app.kombrio.com.br/admin/'
       : p.app === 'partner' ? 'https://app.kombrio.com.br/partner/' : 'https://app.kombrio.com.br/guide/';
     return {
-      subject: `Kombrio · ${legal ? w.lgl : w.imp}: ${String(p.title ?? '')}`,
+      subject: p.level === 'info' ? `Kombrio · ${String(p.title ?? '')}` : `Kombrio · ${legal ? w.lgl : w.imp}: ${String(p.title ?? '')}`,
       html: box(esc(String(p.title ?? '')),
         `${p.name ? `<p style="margin:0 0 12px">${w.hi} ${esc(p.name)},</p>` : ''}${paras}
          ${legal ? `<p style="margin:12px 0 0;padding:10px 14px;background:#FDECEC;border-radius:10px"><b>${w.legal}</b></p>` : ''}`,

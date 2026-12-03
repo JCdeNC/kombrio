@@ -2,6 +2,7 @@
 // - Guide et administrateur : un compte (e-mail + mot de passe). La base ne leur montre que ce qui les concerne.
 // - Client et partenaire : pas de compte. Le code secret de leur QR passe par des fonctions de la base
 //   (supabase/002_branchement.sql) qui vérifient tout côté serveur.
+import { getOrigin } from './origin.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { randomToken } from './util.js';
@@ -241,7 +242,7 @@ export async function setNewPassword(password) {
 export async function signUpGuide({ email, password, name, phone, license, cityId, cpf, cnpj = null, pixKey, pixType = null, pixHolder = null, refCode, actorKind = 'guide', contactName = null }) {
   const { data, error } = await sb.auth.signUp({
     email, password,
-    options: { data: { role: 'guide', name, phone, license, city_id: cityId, cpf, cnpj, pix_key: pixKey, pix_type: pixType, pix_holder: pixHolder, ref_code: refCode || null, actor_kind: actorKind, contact_name: contactName || null }, emailRedirectTo: location.href.split('#')[0] },
+    options: { data: { role: 'guide', name, phone, license, city_id: cityId, cpf, cnpj, pix_key: pixKey, pix_type: pixType, pix_holder: pixHolder, ref_code: refCode || null, actor_kind: actorKind, contact_name: contactName || null, origin: getOrigin() || null }, emailRedirectTo: location.href.split('#')[0] },
   });
   if (error) throw new Error(error.message.includes('registered') ? 'exists' : error.message.includes('cnpj_required') ? 'cnpj' : error.message.includes('contact_required') ? 'contact' : 'auth');
   return Boolean(data.session);
@@ -321,7 +322,7 @@ export async function adminContadorSet(id, status) {
 export async function signUpPartnerSelf({ email, password, partnerName, partnerType, city, area, address, taxId, name, phone, terms, lang, accountantRef = '', accountantShare = false }) {
   const { data, error } = await sb.auth.signUp({
     email, password,
-    options: { data: { role: 'partner_signup', partner_name: partnerName, partner_type: partnerType, city, area, address, tax_id: taxId, name, phone, terms, lang,
+    options: { data: { role: 'partner_signup', origin: getOrigin() || null, partner_name: partnerName, partner_type: partnerType, city, area, address, tax_id: taxId, name, phone, terms, lang,
       ...(accountantRef ? { accountant_ref: accountantRef, accountant_share: !!accountantShare } : {}) },
       emailRedirectTo: location.href.split('#')[0] },
   });
@@ -1135,6 +1136,15 @@ export async function partnerBroadcasts(token) {
 export async function partnerBroadcastMark(token, id, ack = false) {
   return check(await sb.rpc('partner_broadcast_mark', { p_token: token, p_id: id, p_ack: ack }));
 }
+// v175 (script 108) : origine des inscriptions et messages d'accompagnement.
+export async function adminOrigins() {
+  const { data, error } = await sb.rpc('admin_origins');
+  return error ? null : data;   // null = script 108 pas encore lancé
+}
+export async function adminOriginLink(label, code = null, active = true) {
+  return check(await sb.rpc('admin_origin_link', { p_label: label, p_code: code, p_active: active }));
+}
+export async function adminSetNudges(on) { return check(await sb.rpc('admin_set_nudges', { p_on: on })); }
 export async function adminBroadcasts() {
   const { data, error } = await sb.rpc('admin_broadcasts');
   if (error) return null;   // null = script 069 pas encore lancé

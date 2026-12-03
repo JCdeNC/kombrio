@@ -8,7 +8,7 @@
   'use strict';
 
   // Fin de la démonstration : inscription de l'établissement et FAQ (pas de numéro de téléphone).
-  var SIGNUP = '../partner/#/parceria';
+  var SIGNUP = '../partner/?o=L-DEMO#/parceria';
   var FAQ = '../faq/?s=partner';
 
   var GUIDE_SHARE = 0.8;

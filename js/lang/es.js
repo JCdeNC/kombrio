@@ -977,4 +977,7 @@ export default {
   "acc.close.confirm2": "Última confirmación: no se puede deshacer. ¿Cerrar ahora?",
   "acc.close.done": "Cuenta cerrada.",
   "acc.close.err.payout": "Hay un pago en curso para usted: espere a recibirlo antes de cerrar la cuenta.",
+  "gm.inv.title": "Invitar a un establecimiento",
+  "gm.inv.hint": "Enviar la página al gerente por WhatsApp",
+  "gm.inv.wa": "Olá! Uso a Kombrio para registrar as comissões dos guias. Veja como funciona para o seu estabelecimento: {link}",
 };

@@ -953,4 +953,7 @@ export default {
   "acc.close.confirm2": "Letzte Bestätigung: Das kann nicht rückgängig gemacht werden. Jetzt schließen?",
   "acc.close.done": "Konto geschlossen.",
   "acc.close.err.payout": "Eine Auszahlung an Sie läuft: Warten Sie, bis Sie sie erhalten haben, bevor Sie das Konto schließen.",
+  "gm.inv.title": "Einen Betrieb einladen",
+  "gm.inv.hint": "Die Seite per WhatsApp an die Leitung senden",
+  "gm.inv.wa": "Olá! Uso a Kombrio para registrar as comissões dos guias. Veja como funciona para o seu estabelecimento: {link}",
 };

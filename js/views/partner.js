@@ -17,6 +17,7 @@ import { plansView, canUse, lockHtml } from './plans.js';
 import { planBlock, planPayView } from './plan-pay.js';
 import { partnerStatementView, dossierView } from './statements.js';
 import { companyEntryCard, companyView, groupInviteView } from './company.js';
+import { withOrigin, partnerOrigin } from '../origin.js';
 import { signupRefBanner, partnerAccountantView } from './accountants.js';
 import { rulesCard, mountRulesCard, boostCard, mountBoostCard, loyalCard, mountLoyalCard } from './boosts.js';
 import { rulesWizardView } from './rules-wizard.js';
@@ -1197,7 +1198,7 @@ export function spaceView(space, tab = 'painel') {
     .sort((a, b) => (a.at < b.at ? 1 : -1));
   const lastV = todayV[0];
   const hhmm = lastV ? new Intl.DateTimeFormat(locale(lang), { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date(lastV.at)) : '';
-  const inviteMsg = tRaw('bt.invite.wa', { name: partner.name, link: appLink('guide') });
+  const inviteMsg = tRaw('bt.invite.wa', { name: partner.name, link: withOrigin(appLink('guide'), partnerOrigin(partner.id)) });
   const partnerBento = bento({
     main: { href: `${base}/visitas`, icon: 'list', soft: true,
       label: todayV.length ? (todayV.length === 1 ? t('bt.today.one') : t('bt.today', { n: todayV.length })) : t('bt.today.none'),

@@ -50,8 +50,8 @@
       document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
       document.title = 'Kombrio · ' + u.title;
       const link = (href, label, cls) => `<a class="btn ${cls}" href="${href}">${label}</a>`;
-      const cta = sec === 'partner' ? link('../partner/#/parceria', u.partner, '') + link('../demo/', u.demo, 'secondary')
-        : sec === 'guide' ? link('../guide/', u.guide, '') + link('../guide/#/?empresa', u.company, 'secondary') : '';
+      const cta = sec === 'partner' ? link('../partner/?o=L-FAQ#/parceria', u.partner, '') + link('../demo/', u.demo, 'secondary')
+        : sec === 'guide' ? link('../guide/', u.guide, '') + link('../guide/?o=L-FAQ#/?empresa', u.company, 'secondary') : '';
       root.innerHTML = `<div class="spread" style="flex-wrap:wrap;gap:8px"><h1 style="margin:0">${u.title}</h1>
           <nav class="fq-langs">${LANGS.map((l) => `<a href="#" data-l="${l}" class="${l === lang ? 'on' : ''}">${l.toUpperCase()}</a>`).join('')}</nav></div>
         <div class="fq-tabs" role="tablist">${Object.keys(FAQ).map((k) => `<button type="button" role="tab" data-s="${k}" class="${k === sec ? 'on' : ''}" aria-selected="${k === sec}">${faqTitle(k, lang)}</button>`).join('')}</div>

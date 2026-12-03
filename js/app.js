@@ -16,6 +16,7 @@ import { accountantSignupView, accountantSpaceView } from './views/accountants.j
 import { installView } from './views/install.js';
 import { tutoView } from './views/tuto.js';
 import { adminView } from './views/admin.js';
+import { captureOrigin } from './origin.js';
 import { verifyView } from './views/verify.js';
 
 const APP = window.KOMBRIO_APP || 'hub';
@@ -32,6 +33,7 @@ const APPS = {
 };
 const conf = APPS[APP] || APPS.hub;
 setLangScope(APP);
+captureOrigin();   // v175 : lien ?o=…
 // v155 : thèmes au choix (Réglages). Fresh par défaut pour tous ; le choix est gardé sur cet appareil.
 const THEMES = [['fresh', 'Fresh'], ['solar', 'Solar'], ['pulse', 'Pulse'], ['electric', 'Electric Pop'], ['neon', 'Neon Wave'], ['voltage', 'Voltage']];
 function themeActuel() { try { return localStorage.getItem('kombrio-theme') || 'fresh'; } catch (e) { return 'fresh'; } }

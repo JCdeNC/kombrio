@@ -26,7 +26,7 @@
     if (s.end) {
       return '<div class="pub-slide pub-end"><img src="../icon.svg" alt="" class="pub-logo"><h1>' + s.title + '</h1><p>' + s.text + '</p>'
         + '<a class="btn pub-btn" href="completa.html">Ver a demonstração completa (3 min)</a>'
-        + '<a class="btn secondary pub-btn" href="../partner/#/parceria">Cadastrar meu estabelecimento</a>'
+        + '<a class="btn secondary pub-btn" href="../partner/?o=L-DEMO#/parceria">Cadastrar meu estabelecimento</a>'
         + '<a class="pub-link" href="../faq/?s=partner">Perguntas frequentes</a>'
         + '<button type="button" class="pub-link" id="pub-again">↺ Rever</button></div>';
     }
