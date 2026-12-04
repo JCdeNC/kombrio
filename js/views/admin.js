@@ -56,7 +56,7 @@ export async function adminView([tab = 'dashboard', ...rest]) {
     mount(root, ctx) {
       mountAdminShell(root, ctx, { data, visitRef: store.visitRef, logout: async () => { await store.signOut(); ctx.go(''); } });
       if (view.mount) view.mount(root, ctx);
-      if (!view.bare && !CALM.includes(tab) && !(['partners', 'validations'].includes(tab) && rest.length)) foldCards(root, tab, tab !== 'inss' && !!todo[tab]);
+      if (!view.bare && !CALM.includes(tab) && !(['partners', 'validations', 'veille'].includes(tab) && rest.length)) foldCards(root, tab, tab !== 'inss' && !!todo[tab]);
     },
   };
 }

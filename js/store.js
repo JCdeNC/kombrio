@@ -902,6 +902,9 @@ export async function adminFilings(month) { const { data, error } = await sb.rpc
 export async function adminWatch() { const { data, error } = await sb.rpc('admin_watch'); return error ? null : data; }   // v187
 export const adminWatchRun = (step) => rpcOk('admin_watch_run', { p_step: step });
 export const adminWatchItem = (id, action, kinds, rule, note) => rpcOk('admin_watch_item', { p_id: id, p_action: action, p_kinds: kinds, p_rule: rule || null, p_note: note || null });
+export const adminWatchAnalyse = (id, p) => rpcOk('admin_watch_analyse', { p_id: id, p });   // v194 : fiche de la veille
+export async function adminWatchSnap(id) { const { data, error } = await sb.rpc('admin_watch_snap', { p_id: id }); return error ? null : data; }
+export async function adminWatchDossier(from, to) { const { data, error } = await sb.rpc('admin_watch_dossier', { p_from: from || null, p_to: to || null }); return error ? null : data; }
 export const adminDueRule = (id, action, data) => rpcOk('admin_due_rule', { p_id: id, p_action: action, p: data || {} });
 export async function adminProofs() { const { data, error } = await sb.rpc('admin_proofs'); return error ? null : data; }   // v188
 export const adminProofSave = (code, data) => rpcOk('admin_proof_save', { p_code: code, p: data });
