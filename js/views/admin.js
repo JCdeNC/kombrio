@@ -905,9 +905,17 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         f.onsubmit = async (e) => {
           e.preventDefault();
           if (!f.ref.value.trim()) { notify(tRaw('admin.err.ref')); return; }
-          const ok = await store.confirmPayout(f.dataset.id, f.ref.value.trim()).catch(() => false);
-          if (ok) await store.attachReceipt('payout', f.dataset.id, f._receipt, f.ref.value.trim());
-          if (ok) ctx.refresh(tRaw('admin.out.done')); else notify(tRaw('err.generic'));
+          // v196 : la sortie doit être dans le relevé bancaire ; sinon, forcer avec un motif (gardé au journal).
+          const ref = f.ref.value.trim();
+          let r = await store.confirmPayoutChecked(f.dataset.id, ref).catch(() => null);
+          if (r && r.reason === 'bank') {
+            const why = (window.prompt(tRaw('out.bank.q', { st: tRaw(`out.bank.${(r.bank && r.bank.state) || 'missing'}`) })) || '').trim();
+            if (!why) return;
+            r = await store.confirmPayoutChecked(f.dataset.id, ref, true, why).catch(() => null);
+          }
+          const ok = !!(r && r.ok);
+          if (ok) await store.attachReceipt('payout', f.dataset.id, f._receipt, ref);
+          if (ok) ctx.refresh(tRaw('admin.out.done')); else notify(tRaw(r && ['why', 'nf'].includes(r.reason) ? `out.bank.err.${r.reason}` : 'err.generic'));
         };
       });
       mountReceipts(root, { input: (f) => f.ref || f.e2e, expect: (f) => (f.dataset.cents ? Number(f.dataset.cents) : null) });

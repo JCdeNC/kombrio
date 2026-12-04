@@ -914,6 +914,7 @@ export const adminProofSave = (code, data) => rpcOk('admin_proof_save', { p_code
 export const adminFilingAction = (kind, period, action, data) => rpcOk('admin_filing_action', { p_kind: kind, p_period: period, p_action: action, p: data || {} });
 // v183 (script 114) : optimisation, bénéfices, avis du comptable.
 export async function adminOptim() { const { data, error } = await sb.rpc('admin_optim'); return error ? null : data; }
+export const adminOptimAdvice = (action, note) => rpcOk('admin_optim_advice', { p_action: action, p_note: note || null });   // v196
 export const adminProfit = (id, action, p) => rpcOk('admin_profit', { p_id: id, p_action: action, p: p || {} });
 export async function contadorReviews() { const { data, error } = await sb.from('contador_reviews').select('*').order('id', { ascending: false }); return error ? null : data; }
 export async function contadorPendencias() { const { data, error } = await sb.rpc('contador_pendencias'); return error ? null : data; }
@@ -1137,6 +1138,12 @@ export async function checkPayoutInter(payoutId) {
 }
 export async function confirmPayout(payoutId, reference) {
   return check(await sb.rpc('confirm_payout', { p_payout: payoutId, p_reference: reference }));
+}
+// v196 (script 122) : « payé » à la main seulement si la sortie est dans le relevé (ou forcé avec un motif). Avant le script : comme avant.
+export async function confirmPayoutChecked(payoutId, reference, force, why) {
+  const { data, error } = await sb.rpc('confirm_payout_checked', { p_payout: payoutId, p_reference: reference, p_force: !!force, p_why: why || null });
+  if (missingFn(error)) return { ok: await confirmPayout(payoutId, reference) };
+  return check({ data, error });
 }
 export async function correctCommission(visitId, cents, reason) {
   return check(await sb.rpc('correct_commission', { p_visit: visitId, p_cents: cents, p_reason: reason }));

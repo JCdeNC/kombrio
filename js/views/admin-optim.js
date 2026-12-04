@@ -18,6 +18,27 @@ export function alertText(a) {
 }
 export const alertList = (l) => `<ul class="list">${l.map((a) => `<li><span class="badge ${a.l === 'grave' ? 'bad' : a.l === 'attention' ? 'warn' : ''}">${t(`so.l.${a.l}`)}</span> ${alertText(a)} <a href="#/${esc(a.h)}">${t('ag.open')}</a></li>`).join('')}</ul>`;
 
+/* v196 (script 122) : conseil fiscal du mois — une phrase, le gain estimé, « Je valide ». Chaque conseil est daté et gardé. */
+const advText = (x) => esc(getLang() === 'pt' ? (x.sentence_pt || x.pt) : (x.sentence_fr || x.fr));
+function adviceCard(d) {
+  const a = d.advice; if (!a || !a.id) return '';
+  const old = (d.advices || []).filter((x) => x.status !== 'proposed' || x.month !== a.month);
+  const badge = { proposed: 'warn', validated: 'ok', dismissed: '' }[a.status] || '';
+  return `<div class="card"><div class="spread"><h2 style="margin:0">${t('oa.title')}</h2><span class="badge ${badge}">${t(`oa.s.${a.status}`)}</span></div>
+    <p style="font-size:1.05em;margin:10px 0">${advText(a)}</p>
+    <p class="hint">${t('oa.hint')}</p>
+    ${a.status === 'proposed' ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-oa="validate">${t('oa.ok')}</button><button class="btn ghost" data-oa="dismiss">${t('oa.no')}</button><button class="btn ghost small" data-oa="run">${t('oa.run')}</button></div>`
+      : `<p class="hint">${t('oa.decided', { d: fmtMoment(a.decided_at, getLang()) })}${a.note ? ` · ${esc(a.note)}` : ''}</p>`}
+    ${old.length ? `<details class="pf-more"><summary>${t('oa.history', { n: old.length })}</summary><ul class="list">${old.map((x) => `<li><b>${esc(String(x.month).slice(0, 7))}</b> <span class="badge">${t(`oa.s.${x.status}`)}</span><br><small>${advText(x)}</small>${x.note ? `<br><small class="hint">${esc(x.note)}</small>` : ''}</li>`).join('')}</ul></details>` : ''}</div>`;
+}
+const adviceMount = (root, ctx) => root.querySelectorAll('[data-oa]').forEach((b) => { b.onclick = async () => {
+  const act = b.dataset.oa; let note = null;
+  if (act === 'dismiss') { note = (window.prompt(tRaw('oa.q.no')) || '').trim(); if (!note) return; }
+  b.disabled = true;
+  const r = await store.adminOptimAdvice(act, note).catch(() => null);
+  if (r && r.ok) ctx.refresh(tRaw(act === 'run' ? 'oa.done.run' : 'common.saved')); else { b.disabled = false; notify(tRaw(r && r.reason === 'note' ? 'op.err.note' : 'err.generic')); }
+}; });
+
 export async function optimAdmin() {
   const d = await store.adminOptim();
   if (!d) return { html: `<div class="card"><div class="notice warn">${t('op.noscript')}</div></div>` };
@@ -26,7 +47,7 @@ export async function optimAdmin() {
   const act = (x) => (x.status === 'proposed' ? `<form class="row" data-pa="validate" data-id="${x.id}" style="gap:6px;margin-top:6px"><input name="note" required minlength="5" placeholder="${esc(tRaw('op.decision'))}" style="flex:1;min-width:0"><button class="btn small">${t('op.a.validate')}</button></form>` : x.status === 'validated'
     ? `<form data-pa="pay" data-id="${x.id}" style="margin-top:6px"><div class="grid2"><div class="field"><label>${t('de.f.paid')}</label><input type="date" name="date" required max="${d.today}" value="${d.today}"></div><div class="field"><label>${t('de.f.payref')}</label><input name="ref" required minlength="3"></div><div class="field"><label>${t('op.withheld')}</label><input name="withheld" inputmode="decimal" placeholder="${esc(tRaw('op.withheld.auto'))}"></div></div><button class="btn small">${t('op.a.pay')}</button></form>` : '');
   return {
-    html: `<div class="card"><h2>${t('so.alerts')}</h2>${d.alerts.length ? alertList(d.alerts) : `<p class="hint">${t('so.alerts.none')}</p>`}<p class="hint">${t('op.hint')}</p></div>
+    html: `${adviceCard(d)}<div class="card"><h2>${t('so.alerts')}</h2>${d.alerts.length ? alertList(d.alerts) : `<p class="hint">${t('so.alerts.none')}</p>`}<p class="hint">${t('op.hint')}</p></div>
       <div class="pf-cols"><div><div class="card"><h2>${t('op.profit')}</h2><p class="hint">${t('op.profit.hint')}</p><ul class="list">${li('lucro', b.lucro)}${li('banco', b.banco)}${li('terceiros', b.terceiros, 1)}${li('impostos', b.impostos, 1)}${li('socio', b.socio, 1)}<li class="spread"><span>${t('op.b.proprio')}</span><b>${brl(own)}</b></li>${li('reserva', b.reserva, 1)}${li('previsto', b.previsto, 1)}<li class="spread"><span><b>${t('op.b.disponivel')}</b></span><b>${brl(b.disponivel)}</b></li></ul>
           ${b.meses_abertos ? `<div class="notice warn">${t('op.open', { n: b.meses_abertos })}</div>` : ''}
           <form id="op-f" style="margin-top:10px"><div class="field"><label>${t('op.amount')}</label><input name="cents" inputmode="decimal" required placeholder="0,00"${b.disponivel ? '' : ' disabled'}></div><button class="btn small"${b.disponivel ? '' : ' disabled'}>${t('op.a.propose')}</button></form></div></div>
@@ -34,6 +55,7 @@ export async function optimAdmin() {
           ${['proposed', 'validated'].includes(x.status) ? `<button type="button" class="link-btn" data-cancel="${x.id}">${t('op.a.cancel')}</button>` : ''}</li>`).join('')}</ul>` : `<p class="hint">${t('op.none')}</p>`}</div>
           <a class="card ios-row" href="#/simples/simulador"><span style="flex:1;min-width:0"><b>${t('sn.t.simulador')}</b><br><small class="hint">${t('sn.s.title')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></div></div>`,
     mount(root, ctx) {
+      adviceMount(root, ctx);
       const go = async (id, a, p, btn) => { if (btn) btn.disabled = true; const r = await store.adminProfit(id, a, p).catch(() => null); if (r && r.ok) { ctx.refresh(tRaw('common.saved')); return; } if (btn) btn.disabled = false; notify(tRaw(r && ['values', 'too_much', 'status', 'note', 'months_open', 'withheld'].includes(r.reason) ? `op.err.${r.reason}` : 'err.generic', { v: r && r.available != null ? brl(r.available) : r && r.expected != null ? brl(r.expected) : '' })); };
       const f = root.querySelector('#op-f'); f.onsubmit = (e) => { e.preventDefault(); const c = money(f.elements.cents.value); if (!c) { notify(tRaw('op.err.values')); return; } go(null, 'propose', { cents: String(c) }, f.querySelector('button')); };
       root.querySelectorAll('[data-pa]').forEach((x) => { x.onsubmit = (e) => { e.preventDefault(); const el = x.elements; const p = x.dataset.pa === 'validate' ? { note: el.note.value } : { date: el.date.value, ref: el.ref.value, withheld: el.withheld.value.trim() ? String(money(el.withheld.value) ?? -1) : '' }; go(Number(x.dataset.id), x.dataset.pa, p, x.querySelector('button')); }; });
