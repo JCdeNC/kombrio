@@ -26,7 +26,8 @@ k.execute('drop database if exists essai'); k.execute('create database essai'); 
 c=psycopg2.connect(u.replace('/postgres?','/essai?')); c.autocommit=True; k=c.cursor(); k.execute("set check_function_bodies=off; set row_security=off")
 err=0
 for e in es:
-    if e['desc'] in('ACL','DEFAULT ACL','ENCODING','STDSTRINGS','SEARCHPATH','DATABASE','COMMENT'): continue
+    if e['desc']=='ACL': continue   # appliqués à la fin (droits d'accès, sauvegardes depuis le 04/12/2026)
+    if e['desc'] in('DEFAULT ACL','ENCODING','STDSTRINGS','SEARCHPATH','DATABASE','COMMENT'): continue
     try:
         k.execute("select set_config('search_path','',false)")
         if e['desc']=='TABLE DATA':
@@ -43,4 +44,10 @@ for e in es:
     except Exception as x:
         err+=1
         if err<25: print(e['desc'],e['tag'],str(x)[:110].replace('\n',' '))
+acl=0; acl_err=0
+for e in es:   # droits d'accès : après tous les objets, pour que les essais de droits soient vrais en local
+    if e['desc']!='ACL' or not e['defn']: continue
+    try: k.execute("select set_config('search_path','',false)"); k.execute(e['defn']); acl+=1
+    except Exception: acl_err+=1
+print('droits',acl,'(non appliqués',acl_err,')')
 print('erreurs',err); k.execute('set search_path=public'); k.execute('select count(*) from pg_proc where pronamespace=\'public\'::regnamespace'); print(k.fetchall())
