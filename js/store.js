@@ -883,6 +883,9 @@ export const adminSetTest = (kind, id, on) => rpcOk('admin_set_test', { p_kind: 
 export const adminFactSave = (key, value, from, source, state) => rpcOk('admin_fact_save', { p_key: key, p_value: value, p_from: from, p_source: source || null, p_state: state });
 export const adminPointSave = (id, title, detail, level, note) => rpcOk('admin_point_save', { p_id: id, p_title: title, p_detail: detail, p_level: level, p_close_note: note });
 export const adminRuleState = (code, state, note) => rpcOk('admin_rule_state', { p_code: code, p_state: state, p_note: note || null });
+// v195 (script 120) : référentiel des tables officielles (valeur, source, statut).
+export async function adminTaxRefs() { const { data, error } = await sb.rpc('admin_tax_refs'); return error ? null : data; }
+export const adminTaxRefSave = (kind, year, p) => rpcOk('admin_tax_ref_save', { p_kind: kind, p_year: year, p: p || {} });
 export const adminDteSave = (id, subject, received, due, done, note) => rpcOk('admin_dte_save', { p_id: id, p_subject: subject, p_received: received, p_due: due, p_done: done, p_note: note || null });
 // v181 (script 111) : Simples Nacional.
 export async function adminSimples() { const { data, error } = await sb.rpc('admin_simples'); return error ? null : data; }

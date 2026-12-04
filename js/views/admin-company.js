@@ -1,6 +1,6 @@
 // Admin › Société (v180, script 110) : pilotage administratif, fiscal et financier. Informatif : rien n'est déclaré, payé ni émis d'ici.
 import { t, tRaw, getLang } from '../i18n.js';
-import { esc, fmtDay, fmtMoment, notify, fmtTaxId } from '../util.js';
+import { esc, fmtDay, fmtMoment, notify, fmtTaxId, cents, parseCents } from '../util.js';
 import { agendaLabel } from './admin-agenda.js';
 import { alertList } from './admin-optim.js';
 import * as store from '../store.js';
@@ -138,16 +138,56 @@ export async function vaultAdmin() {
   };
 }
 
+/* ---------- Référentiel des tables officielles (v195, script 120) ---------- */
+const TR = ['salario_minimo', 'inss_teto', 'inss_rate_ci', 'irrf_pf', 'irrf_dividendos', 'simples_tabelas', 'irpfm'];
+const TR_VALUE = ['salario_minimo', 'inss_teto']; const TR_RATE = ['inss_rate_ci', 'irrf_dividendos'];
+const pct = (r) => `${(Math.round(Number(r) * 10000) / 100).toLocaleString(L() === 'pt' ? 'pt-BR' : 'fr-FR')} %`;
+const trValue = (x) => (x.value_cents != null ? cents(Number(x.value_cents), 'BRL', L()) : x.rate != null ? pct(x.rate) : '');
+const trBadge = { applicable: 'ok', future: 'ok', pending: 'warn', replaced: '' };
+function taxRefsCard(tr) {
+  if (!tr) return '';
+  const y = Number(tr.year); const live = (kind, yr) => tr.list.find((x) => x.kind === kind && Number(x.year) === yr && x.status !== 'replaced');
+  const old = tr.list.filter((x) => x.status === 'replaced');
+  const missing = [y, y + 1].map((yr) => (tr.status[String(yr)] || []).filter((z) => z.state !== 'ok').length);
+  const cell = (kind, yr) => {
+    const x = live(kind, yr);
+    const head = x ? `<b>${esc(trValue(x))}</b> <span class="badge ${trBadge[x.status]}">${t(`tr.s.${x.status}`)}</span>` : `<span class="badge bad">${t('tr.s.missing')}</span>`;
+    const src = x ? `<div class="hint">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.source)}</a>` : esc(x.source)}${x.published_on ? ` · ${t('tr.pub', { d: day(x.published_on) })}` : ''}${x.note ? ` · ${esc(x.note)}` : ''}</div>` : '';
+    const form = !x || x.status === 'pending' ? `<details class="pf-more"><summary>${t('tr.confirm', { y: yr })}</summary><form data-tr="${kind}" data-year="${yr}">
+      ${TR_VALUE.includes(kind) ? `<div class="field"><label>${t('tr.f.value')}</label><input name="value" inputmode="decimal" required placeholder="0,00"></div>` : ''}
+      ${TR_RATE.includes(kind) ? `<div class="field"><label>${t('tr.f.rate')}</label><input name="rate" inputmode="decimal" required placeholder="11"></div>` : ''}
+      ${kind === 'irrf_pf' ? `<label class="row" style="gap:8px;align-items:center;font-weight:400;margin-bottom:8px"><input type="checkbox" name="unchanged" style="width:auto"> ${t('tr.f.unchanged')}</label>` : ''}
+      <div class="field"><label>${t('tr.f.source')}</label><input name="source" required minlength="5" maxlength="200"></div>
+      <div class="grid2"><div class="field"><label>${t('tr.f.url')}</label><input name="url" type="url"></div><div class="field"><label>${t('tr.f.pub')}</label><input name="pub" type="date"></div></div>
+      <button class="btn small">${t('tr.f.save')}</button></form></details>` : '';
+    return `<div style="margin:4px 0 8px">${head}${src}${form}</div>`;
+  };
+  return `<div class="card"><h2>${t('tr.title')}</h2><p class="hint">${t('tr.hint')}</p>
+    ${[y, y + 1].map((yr, i) => `<details class="pf-more"${i === 0 || missing[i] ? ' open' : ''}><summary><b>${yr}</b> ${missing[i] ? `<span class="badge ${i === 0 ? 'bad' : 'warn'}">${t('tr.todo', { n: missing[i] })}</span>` : `<span class="badge ok">${t('tr.complete')}</span>`}</summary>
+      <ul class="list">${TR.filter((kind) => kind !== 'irpfm' || live(kind, yr)).map((kind) => `<li><span class="hint">${t(`tr.k.${kind}`)}</span>${cell(kind, yr)}</li>`).join('')}</ul></details>`).join('')}
+    ${old.length ? `<details class="pf-more"><summary>${t('tr.history', { n: old.length })}</summary><ul class="list">${old.map((x) => `<li>${t(`tr.k.${x.kind}`)} ${x.year} : ${esc(trValue(x) || '—')} <span class="hint">${esc(x.source)}</span></li>`).join('')}</ul></details>` : ''}</div>`;
+}
+const trMount = (root, ctx) => root.querySelectorAll('[data-tr]').forEach((f) => { f.onsubmit = async (e) => {
+  e.preventDefault(); const el = f.elements; const p = { source: el.source.value.trim(), url: el.url.value.trim(), published_on: el.pub.value || null };
+  if (el.value) { const v = parseCents(/,\d{1,2}\s*$/.test(el.value.value) ? el.value.value.replace(/\./g, '') : el.value.value); if (!v) { notify(tRaw('tr.err.values')); return; } p.value_cents = String(v); }
+  if (el.rate) { const r = Number(String(el.rate.value).replace(',', '.')); if (!(r >= 0 && r < 100)) { notify(tRaw('tr.err.values')); return; } p.rate = String(r / 100); }
+  if (el.unchanged) p.unchanged = el.unchanged.checked;
+  const r = await store.adminTaxRefSave(f.dataset.tr, Number(f.dataset.year), p).catch(() => null);
+  if (r && r.ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw(r && ['values', 'source', 'irrf_table'].includes(r.reason) ? `tr.err.${r.reason}` : 'err.generic'));
+}; });
+
 /* ---------- Registre des règles ---------- */
 export async function rulesAdmin() {
   const d = await store.adminCompany();
   if (!d) return noScript();
+  const tr = await store.adminTaxRefs().catch(() => null);   // v195
   const k = L() === 'pt' ? 'pt' : 'fr'; const ORD = ['to_read', 'partial', 'read', 'validated'];
   return {
-    html: `<p class="hint">${t('ru.hint')}</p>${ORD.map((s) => { const l = d.rules.filter((r) => r.state === s); return l.length ? `<div class="card"><h2>${t(`ru.s.${s}`)} <span class="badge">${l.length}</span></h2><ul class="list">${l.map((r) => `<li><b>${esc(r[`title_${k}`])}</b><p style="margin:4px 0">${esc(r[`body_${k}`])}</p>
+    html: `${taxRefsCard(tr)}<p class="hint">${t('ru.hint')}</p>${ORD.map((s) => { const l = d.rules.filter((r) => r.state === s); return l.length ? `<div class="card"><h2>${t(`ru.s.${s}`)} <span class="badge">${l.length}</span></h2><ul class="list">${l.map((r) => `<li><b>${esc(r[`title_${k}`])}</b><p style="margin:4px 0">${esc(r[`body_${k}`])}</p>
       <div class="hint">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source)}</a>` : esc(r.source)}${r.valid_from ? ` · ${t('so.since', { d: day(r.valid_from) })}` : ''}${r.checked_on ? ` · ${t('ru.checked', { d: day(r.checked_on) })}` : ''}${r.note ? ` · ${esc(r.note)}` : ''}</div>
       <form class="row" data-ru="${esc(r.code)}" style="gap:6px;margin-top:6px"><select name="state" style="width:auto">${ORD.map((o) => `<option value="${o}"${o === r.state ? ' selected' : ''}>${t(`ru.s.${o}`)}</option>`).join('')}</select><input name="note" value="${esc(r.note || '')}" placeholder="${esc(tRaw('ru.note'))}" maxlength="300" style="flex:1;min-width:120px"><button class="btn small ghost">${t('common.save')}</button></form></li>`).join('')}</ul></div>` : ''; }).join('')}`,
     mount(root, ctx) {
+      trMount(root, ctx);
       root.querySelectorAll('[data-ru]').forEach((f) => { f.onsubmit = async (e) => { e.preventDefault(); const r = await store.adminRuleState(f.dataset.ru, f.elements.state.value, f.elements.note.value).catch(() => null); if (r && r.ok) ctx.refresh(tRaw('common.saved')); else fail(r); }; });
     },
   };
