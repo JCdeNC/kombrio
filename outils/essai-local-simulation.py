@@ -123,7 +123,7 @@ for rnd in range(2):
     if q1("select payout_nf_missing(%s)",(po,))>0:
         chk('Guide CNPJ : pas de « Payé » sans NFS-e',not q1("select confirm_payout(%s,'E2E-SEMNF')",(po,)))
         q("select set_config('kombrio.nf','on',true)"); k.execute('savepoint n')
-        try: q("update payout_lines set nf_number='1',nf_file='{\"data\":\"x\"}'::jsonb,nf_at=now() where payout_id=%s",(po,))
+        try: q("update payout_lines set nf_number='1',nf_file='{\"data\":\"x\"}'::jsonb,nf_at=now(),nf_check='manual' where payout_id=%s",(po,))
         except Exception as e: k.execute('rollback to n'); log['nf '+str(e)[:60]]+=1; continue
     ok=q1("select confirm_payout(%s,%s)",(po,f'E2E-PO{rnd}{random.random()}')); chk('Virement payé',ok,ok); paid+=amt if ok else 0
     if ok: chk('Virement payé deux fois impossible',not q1("select confirm_payout(%s,'E2E-DEUX')",(po,)))
