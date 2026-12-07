@@ -191,6 +191,60 @@ async function extratoSync(body: Record<string, unknown>, adminJwt: string) {
   return { ok: imp.ok, from, to, lines: lines.length, result, error: imp.ok ? undefined : JSON.stringify(result).slice(0, 300) };
 }
 
+// ---------- v198 : paiements des établissements par QR Pix Asaas ----------
+const rpc = async (fn: string, args: Record<string, unknown>) => {
+  const r = await db(`/rest/v1/rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) });
+  return r.json().catch(() => null);
+};
+const rioDay = (plusDays = 0) => new Date(Date.now() - 3 * 3600e3 + plusDays * 864e5).toISOString().slice(0, 10);
+
+async function chargeCreate(token: string, visits: string[]) {
+  if (!token || !visits.length || visits.some((v) => !/^[0-9a-f-]{36}$/.test(v))) return { ok: false, reason: 'visits' };
+  const prep = await rpc('asaas_charge_prepare', { p_manager_token: token, p_visits: visits });
+  if (!prep || !prep.ok) return prep || { ok: false, reason: 'other' };
+  const out = { ok: true, payment_id: prep.payment_id, num: prep.num, cents: prep.cents };
+  if (prep.asaas_id && prep.qr) return { ...out, qr: prep.qr };   // même lot déjà en attente : même QR
+  let customer = prep.customer as string | null;
+  if (!customer) {
+    const c = await asaas('/customers', { method: 'POST', body: JSON.stringify({ name: prep.name, cpfCnpj: prep.tax_id, email: prep.email || undefined,
+      externalReference: prep.partner_id, notificationDisabled: true }) });
+    customer = (c.data as Record<string, string>)?.id || null;
+    if (!c.ok || !customer) return { ok: false, reason: 'asaas', detail: errText(c.data) };
+  }
+  let asaasId = prep.asaas_id as string | null;
+  if (!asaasId) {
+    const p = await asaas('/payments', { method: 'POST', body: JSON.stringify({ customer, billingType: 'PIX', value: Number(prep.cents) / 100,
+      dueDate: rioDay(2), description: `Kombrio · comissões nº ${prep.num}`, externalReference: prep.payment_id }) });
+    asaasId = (p.data as Record<string, string>)?.id || null;
+    if (!p.ok || !asaasId) return { ok: false, reason: 'asaas', detail: errText(p.data) };
+  }
+  const q = await asaas(`/payments/${asaasId}/pixQrCode`);
+  const qd = (q.data || {}) as Record<string, string>;
+  if (!q.ok || !qd.payload) return { ok: false, reason: 'asaas', detail: errText(q.data) };
+  const qr = { payload: qd.payload, image: qd.encodedImage, expires: qd.expirationDate || null };
+  await rpc('asaas_charge_saved', { p_payment: prep.payment_id, p_asaas_id: asaasId, p_qr: qr, p_partner: prep.partner_id, p_customer: customer });
+  return { ...out, qr };
+}
+
+async function chargeCancel(token: string, payment: string) {
+  if (!token || !/^[0-9a-f-]{36}$/.test(payment)) return { ok: false, reason: 'payment' };
+  const r = await rpc('asaas_charge_cancel', { p_manager_token: token, p_payment: payment });
+  if (r?.ok && r.asaas_id) await asaas(`/payments/${r.asaas_id}`, { method: 'DELETE' }).catch(() => null);   // la cobrança ne peut plus être payée
+  return r || { ok: false, reason: 'other' };
+}
+
+// Avis d'Asaas « paiement reçu » : validé dans Kombrio (asaas_payment_received). Toujours 200 une fois traité (sinon Asaas réessaie).
+async function paymentEvent(ev: Record<string, unknown>) {
+  const e = String(ev.event || '');
+  if (e !== 'PAYMENT_RECEIVED' && e !== 'PAYMENT_CONFIRMED') return json({ ok: true, ignored: e });
+  const p = (ev.payment || {}) as Record<string, unknown>;
+  const id = String(p.externalReference || '');
+  if (!/^[0-9a-f-]{36}$/.test(id)) return json({ ok: true, ignored: 'external' });
+  const cents = Math.round(Number(p.value || 0) * 100);
+  const r = await rpc('asaas_payment_received', { p_payment: id, p_asaas_id: String(p.id || ''), p_cents: cents, p_ref: String(p.pixTransaction || p.id || '') });
+  return json({ ok: true, result: r });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
@@ -199,8 +253,15 @@ Deno.serve(async (req) => {
     if (asaasToken !== null) {
       const expected = Deno.env.get('ASAAS_VALIDATION_TOKEN') || '';
       if (expected.length < 32 || asaasToken !== expected) return json({ status: 'REFUSED', refuseReason: 'Token inválido' }, 401);
-      return await validateTransfer(await req.json().catch(() => ({})));
+      const ev = await req.json().catch(() => ({}));
+      if (ev && typeof ev.event === 'string') return await paymentEvent(ev);   // v198 : avis de paiement (webhook)
+      return await validateTransfer(ev);
     }
+
+    const body = await req.json().catch(() => ({}));
+    // v198 : porte de l'établissement (sa clé de gérant suffit, comme dans l'app) : créer ou abandonner un QR Pix.
+    if (body.action === 'charge_create') return json(await chargeCreate(String(body.token || ''), Array.isArray(body.visits) ? body.visits.map(String) : []));
+    if (body.action === 'charge_cancel') return json(await chargeCancel(String(body.token || ''), String(body.payment || '')));
 
     // Porte 1 : il doit être administrateur.
     const me = await (await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: SERVICE, Authorization: req.headers.get('Authorization') ?? '' } })).json();
@@ -208,7 +269,6 @@ Deno.serve(async (req) => {
     const prof = await (await db(`/rest/v1/profiles?id=eq.${me.id}&select=role`)).json();
     if (prof?.[0]?.role !== 'admin') return json({ error: 'forbidden' }, 403);
 
-    const body = await req.json().catch(() => ({}));
     const { action } = body;
     const adminJwt = req.headers.get('Authorization') ?? '';
 
@@ -227,7 +287,23 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       const k = await asaas('/pix/addressKeys?limit=10'); const keys = k.ok ? ((k.data as any)?.data || []).map((x: any) => ({ key: x.key, type: x.type, status: x.status })) : null;
       // deno-lint-ignore no-explicit-any
-      return json({ ...out, ok: true, saldo: (s.data as any)?.balance, chaves: keys });
+      // v198 : avis de paiement d'Asaas vers Kombrio : créés ici s'ils n'existent pas encore (même jeton que la validation).
+      let notifs: boolean | string = false;
+      if (out.validation) {
+        const me = `${URL_}/functions/v1/asaas`;
+        const w = await asaas('/webhooks');
+        // deno-lint-ignore no-explicit-any
+        const has = w.ok && ((w.data as any)?.data || []).some((x: any) => x.url === me);
+        if (has) notifs = true;
+        else {
+          const c = await asaas('/webhooks', { method: 'POST', body: JSON.stringify({ name: 'Kombrio pagamentos', url: me, email: 'jean.c@kombrio.com.br',
+            enabled: true, interrupted: false, apiVersion: 3, sendType: 'SEQUENTIALLY', authToken: Deno.env.get('ASAAS_VALIDATION_TOKEN'),
+            events: ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'] }) });
+          notifs = c.ok ? true : errText(c.data).slice(0, 120);
+        }
+      }
+      // deno-lint-ignore no-explicit-any
+      return json({ ...out, ok: true, saldo: (s.data as any)?.balance, chaves: keys, notifs });
     }
     // Essai dans le compte d'essai seulement : un Pix vers une clé donnée, sans toucher aux virements.
     if (action === 'pix_test') {

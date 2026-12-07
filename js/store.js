@@ -873,6 +873,25 @@ function lockCheck(res) {
   if (res.error && /funds_locked/.test(res.error.message || '')) return { ok: false, reason: 'funds', blocked: 'funds' };
   return check(res);
 }
+// v198 : paiement par QR Pix Asaas (fonction Edge « asaas »), validé tout seul quand Asaas confirme.
+export async function partnerAsaasOn(token) {
+  const { data, error } = await sb.rpc('partner_asaas_on', { p_manager_token: token });
+  return !error && data === true;   // script 123 pas encore lancé : comme avant (comprovante)
+}
+export async function asaasChargeCreate(token, visitIds) {
+  const { data, error } = await sb.functions.invoke(BANK_FN, { body: { action: 'charge_create', token, visits: visitIds } });
+  if (error) throw new Error('asaas');
+  return data;
+}
+export async function asaasChargeCancel(token, paymentId) {
+  const { data, error } = await sb.functions.invoke(BANK_FN, { body: { action: 'charge_cancel', token, payment: paymentId } });
+  if (error) throw new Error('asaas');
+  return data;
+}
+export async function partnerPaymentState(token, paymentId) {
+  const { data, error } = await sb.rpc('partner_payment_state', { p_manager_token: token, p_payment: paymentId });
+  return error ? null : data;
+}
 export async function partnerFundsOpen(token) {
   const { data, error } = await sb.rpc('partner_funds_open', { p_token: token });
   return error ? true : data !== false;   // script 110 pas encore lancé : comme avant

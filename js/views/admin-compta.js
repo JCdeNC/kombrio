@@ -269,7 +269,7 @@ async function banque(ov, accounts, lang) {
         const r = await store.bankPing().catch(() => null);
         e.target.disabled = false;
         if (r && r.ok) notify(tRaw('ac.bank.ping.ok', { env: r.env === 'production' ? tRaw('ac.bank.ping.prod') : tRaw('ac.bank.ping.test'),
-          s: brl(Math.round(Number(r.saldo || 0) * 100)), k: (r.chaves || []).map((x) => `${x.key} (${x.status})`).join(', ') || '—', v: r.validation ? '✓' : '✗' }));
+          s: brl(Math.round(Number(r.saldo || 0) * 100)), k: (r.chaves || []).map((x) => `${x.key} (${x.status})`).join(', ') || '—', v: r.validation ? '✓' : '✗', n: r.notifs === true ? '✓' : (r.notifs || '✗') }), 'ok');
         else notify(tRaw('ac.bank.ping.err', { e: (r && (r.error || r.step || r.status)) || '?' }));
       };
       root.querySelector('#ac-inter').onclick = async (e) => {

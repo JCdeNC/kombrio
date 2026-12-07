@@ -182,12 +182,12 @@ export function readFileAsDataUrl(file) {
 }
 
 // Message d'erreur affiché en haut de la page (les fenêtres alert/confirm ne s'affichent pas partout).
-export function notify(message) {
+export function notify(message, kind = 'bad') {   // v198 : kind 'ok' = message de réussite (vert)
   const main = document.querySelector('main');
   if (!main) return;
   main.querySelector('.notice.js-notify')?.remove();
   const box = document.createElement('div');
-  box.className = 'notice bad js-notify';
+  box.className = `notice ${kind === 'ok' ? 'ok' : 'bad'} js-notify`;
   box.setAttribute('role', 'alert');
   box.textContent = message;
   main.prepend(box);

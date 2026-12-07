@@ -1545,6 +1545,8 @@ async function payView({ partner, city, visits, key, group }) {
   if (!todo.length) return { html: `${iosBack(back, 'ios.back.home')}<div class="notice">${t('partner.pay.nothing')}</div>` };
   // v180 : verrou « fonds de tiers » fermé : pas de QR Pix ni d'envoi, les commissions restent enregistrées.
   if (!(await store.partnerFundsOpen(key))) return { html: `${iosBack(back, 'ios.back.home')}<div class="notice warn">${t('pay.locked')}</div>` };
+  // v198 : QR Pix Asaas (montant exact, validé tout seul) ; pas encore pour les groupes à Pix unique.
+  const asaasOn = !grp && await store.partnerAsaasOn(key);
   // v127 (lot 1) : tout est coché d'office (décocher = visite contestée) ; 1. copier le Pix, 2. envoyer le comprovante.
   // Le comprovante lisible (ID E2E trouvé, montant juste) part tout seul ; sinon, le bouton « Enviar o pagamento » apparaît.
   return {
@@ -1563,6 +1565,16 @@ async function payView({ partner, city, visits, key, group }) {
           </label></li>`).join('')}</ul>
           <p class="hint" style="margin:8px 0 0">${t('pay.contest')}</p></details>
         </div>
+        ${asaasOn ? `<div class="card ios-card" id="asaas-card">
+          <h2>${t('pay.asaas.title')}</h2><p class="hint" id="asaas-hint">${t('pay.asaas.hint')}</p>
+          <button type="button" class="btn block" id="asaas-go">${t('pay.asaas.btn')}</button>
+          <div id="asaas-qr" hidden style="text-align:center">
+            <img id="asaas-img" alt="QR Pix" style="width:240px;max-width:100%;image-rendering:pixelated">
+            <button type="button" class="btn block" id="asaas-copy">${t('partner.pay.copy')}</button>
+            <div class="notice" id="asaas-wait" style="margin-top:10px">${t('pay.asaas.wait')}</div>
+            <button type="button" class="btn ghost small" id="asaas-cancel" style="margin-top:6px">${t('pay.asaas.cancel')}</button>
+          </div></div>
+        <details class="rs-more"><summary>${t('pay.asaas.other')}</summary>` : ''}
         <div class="card ios-card">
           <h2>${t('pay.s1')}</h2>
           ${pixKey ? `<p class="hint">${t('pay.s1.hint')}</p><div style="text-align:center"><div class="qr" id="pixqr"></div></div>
@@ -1581,7 +1593,7 @@ async function payView({ partner, city, visits, key, group }) {
               <input id="p-ref" name="pixref" maxlength="64" placeholder="E2E…" autocapitalize="characters"></div>
           </details>
           <button class="btn block" id="p-send" hidden>${t('partner.pay.submit')}</button>
-        </div>
+        </div>${asaasOn ? '</details>' : ''}
       </form>`,
     mount(root, ctx) {
       const form = root.querySelector('#pay');
@@ -1651,6 +1663,46 @@ async function payView({ partner, city, visits, key, group }) {
         } catch { manual('hint', tRaw('pay.check')); }
       });
       form.onsubmit = (e) => { e.preventDefault(); send(); };
+      // v198 : QR Pix Asaas : créé pour les passages cochés, puis Kombrio attend l'avis de paiement d'Asaas.
+      const go = root.querySelector('#asaas-go');
+      if (go) {
+        let payId = null; let timer = null; let qrPayload = '';
+        const lock = (on) => form.querySelectorAll('[name=sel]').forEach((b) => { b.disabled = on; });
+        const watch = () => {
+          timer = setInterval(async () => {
+            if (!document.body.contains(go)) { clearInterval(timer); return; }
+            const st = await store.partnerPaymentState(key, payId);
+            if (st === 'verified') { clearInterval(timer); ctx.go(`p/${key}`, tRaw('pay.asaas.paid')); }
+            if (st === 'rejected') { clearInterval(timer); ctx.refresh(); }
+          }, 5000);
+        };
+        go.onclick = async () => {
+          const list = chosen();
+          if (!list.length) { notify(tRaw('partner.pay.none')); return; }
+          go.disabled = true; go.textContent = tRaw('pay.asaas.making');
+          const r = await store.asaasChargeCreate(key, list.map((v) => v.id)).catch(() => null);
+          if (!r || !r.ok || !r.qr) {
+            go.disabled = false; go.textContent = tRaw('pay.asaas.btn');
+            notify(tRaw(`pay.asaas.err.${r && ['visits', 'tax_id', 'off', 'group'].includes(r.reason) ? r.reason : 'other'}`));
+            return;
+          }
+          payId = r.payment_id; qrPayload = r.qr.payload || '';
+          lock(true); go.hidden = true;
+          root.querySelector('#asaas-img').src = r.qr.image ? `data:image/png;base64,${r.qr.image}` : '';
+          root.querySelector('#asaas-hint').textContent = tRaw('pay.asaas.scan', { amount: c(r.cents) });
+          root.querySelector('#asaas-qr').hidden = false;
+          watch();
+        };
+        root.querySelector('#asaas-copy').onclick = async (e) => {
+          try { await navigator.clipboard.writeText(qrPayload); e.target.textContent = tRaw('partner.pay.copied'); } catch { prompt('', qrPayload); }
+        };
+        root.querySelector('#asaas-cancel').onclick = async () => {
+          if (!payId || !window.confirm(tRaw('pay.asaas.cancel.q'))) return;
+          clearInterval(timer);
+          const r = await store.asaasChargeCancel(key, payId).catch(() => null);
+          ctx.refresh(r && r.ok ? tRaw('pay.asaas.cancelled') : tRaw('err.generic'));
+        };
+      }
     },
   };
 }
