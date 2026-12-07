@@ -268,6 +268,12 @@ Deno.serve(async (req) => {
     if (!me?.id) return json({ error: 'auth' }, 401);
     const prof = await (await db(`/rest/v1/profiles?id=eq.${me.id}&select=role`)).json();
     if (prof?.[0]?.role !== 'admin') return json({ error: 'forbidden' }, 403);
+    // v199 : double authentification activée = la session doit avoir donné le code (aal2), comme dans la base (is_admin).
+    if ((me.factors || []).some((f: { status?: string }) => f.status === 'verified')) {
+      let aal = '';
+      try { aal = JSON.parse(atob(String(req.headers.get('Authorization') || '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal || ''; } catch { aal = ''; }
+      if (aal !== 'aal2') return json({ error: 'mfa' }, 403);
+    }
 
     const { action } = body;
     const adminJwt = req.headers.get('Authorization') ?? '';

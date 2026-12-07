@@ -362,6 +362,32 @@ export async function currentGuide() {
   return toGuide(check(await sb.from('guides').select('*').eq('id', user.id).maybeSingle()));
 }
 
+// v199 : double authentification de l'Admin (code à 6 chiffres, Google Authenticator) — Supabase Auth MFA (TOTP).
+// { on: un facteur vérifié existe, ok: la session actuelle a donné le code (aal2), factorId }.
+export async function mfaState() {
+  const [{ data: lvl }, { data: f }] = await Promise.all([sb.auth.mfa.getAuthenticatorAssuranceLevel(), sb.auth.mfa.listFactors()]);
+  const factor = (f?.totp || []).find((x) => x.status === 'verified') || null;
+  return { on: !!factor, ok: lvl?.currentLevel === 'aal2', factorId: factor?.id || null };
+}
+export async function mfaVerify(code) {
+  const st = await mfaState();
+  if (!st.factorId) throw new Error('mfa');
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: st.factorId, code: String(code).replace(/\D/g, '') });
+  if (error) throw new Error('code');
+}
+// Activation : un nouveau facteur (les essais non terminés sont retirés), QR à scanner, puis le premier code le confirme.
+export async function mfaEnrollStart() {
+  const { data: f } = await sb.auth.mfa.listFactors();
+  for (const x of (f?.all || []).filter((y) => y.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: x.id });
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Kombrio Admin', issuer: 'Kombrio' });
+  if (error) throw new Error('enroll');
+  return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+}
+export async function mfaEnrollFinish(factorId, code) {
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: String(code).replace(/\D/g, '') });
+  if (error) throw new Error('code');
+}
+
 // null = pas connecté ; { isAdmin } sinon.
 export async function currentAdmin() {
   const user = await currentUser();

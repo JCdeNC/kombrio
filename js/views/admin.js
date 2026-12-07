@@ -45,6 +45,10 @@ export async function adminView([tab = 'dashboard', ...rest]) {
       mount: mountLogout,
     };
   }
+  // v199 : double authentification. Activée : le code est demandé à chaque connexion. Pas encore : bandeau pour l'activer.
+  const mfa = await store.mfaState().catch(() => ({ on: false, ok: false }));
+  if (mfa.on && !mfa.ok) return mfaCodeView();
+  if (tab === 'mfa') return mfaEnrollView(mfa);
   if (!TABS.includes(tab)) tab = 'dashboard';
   const data = await loadAll();
   const todo = todoCounts(data);
@@ -52,7 +56,7 @@ export async function adminView([tab = 'dashboard', ...rest]) {
   data.rest = rest;   // v152 : sous-pages (#/compta/banque…)
   const view = await ({ dinheiro: calmMoneyIn, rede: calmNetwork, ajustes: calmSettings, dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: calmHome, documentos: calmDocs, prazos: calmDates, financas: calmMoney, empresa: calmCompany, pilotage: companyAdmin, simples: simplesAdmin, factures: billingAdmin, declaracoes: filingsAdmin, veille: watchAdmin, provas: proofsAdmin, optim: optimAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: ltdaAdmin, compta: comptaAdmin })[tab](data);
   return {
-    html: adminShell({ tab, todo, email: me.email, html: view.html, bare: view.bare }),
+    html: adminShell({ tab, todo, email: me.email, html: (mfa.on ? '' : `<div class="notice warn no-print">${t('mfa.banner')} <a href="#/mfa">${t('mfa.banner.go')}</a></div>`) + view.html, bare: view.bare }),
     mount(root, ctx) {
       mountAdminShell(root, ctx, { data, visitRef: store.visitRef, logout: async () => { await store.signOut(); ctx.go(''); } });
       if (view.mount) view.mount(root, ctx);
@@ -64,6 +68,63 @@ const CALM = ['dashboard', 'dinheiro', 'rede', 'ajustes', 'societe', 'documentos
 
 function mountLogout(root, ctx) {
   root.querySelector('#logout').onclick = async () => { await store.signOut(); ctx.go(''); };
+}
+
+// v199 : code à 6 chiffres après le mot de passe.
+function mfaCodeView() {
+  return {
+    html: `<h1>${t('admin.title')}</h1>
+      <form class="card" id="mfa-code">
+        <h2>${t('mfa.code.title')}</h2><p class="hint">${t('mfa.code.hint')}</p>
+        <div class="field"><label for="m-code">${t('mfa.code.label')}</label>
+          <input id="m-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus></div>
+        <button class="btn block">${t('mfa.code.ok')}</button>
+        <button type="button" class="btn ghost block" id="logout">${t('common.logout')}</button>
+      </form>`,
+    mount(root, ctx) {
+      mountLogout(root, ctx);
+      root.querySelector('#mfa-code').onsubmit = async (e) => {
+        e.preventDefault();
+        const b = e.target.querySelector('button'); b.disabled = true;
+        try { await store.mfaVerify(e.target.code.value); ctx.refresh(); } catch { b.disabled = false; notify(tRaw('mfa.code.bad')); }
+      };
+    },
+  };
+}
+// v199 : activer la double authentification (une fois) : scanner le QR dans Google Authenticator, taper le premier code.
+function mfaEnrollView(mfa) {
+  if (mfa.on) return { html: `<div class="notice ok">${t('mfa.on')}</div><a class="btn" href="#/">${t('mfa.back')}</a>` };
+  return {
+    html: `<h1>${t('mfa.enroll.title')}</h1>
+      <div class="card" id="mfa-en"><p class="hint">${t('mfa.enroll.hint')}</p>
+        <button class="btn block" id="m-start">${t('mfa.enroll.start')}</button>
+        <form id="m-finish" hidden>
+          <div style="text-align:center"><img id="m-qr" alt="QR" style="width:220px;max-width:100%"></div>
+          <p class="hint">${t('mfa.enroll.secret')} <code id="m-secret"></code></p>
+          <div class="field"><label for="m-first">${t('mfa.code.label')}</label>
+            <input id="m-first" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></div>
+          <button class="btn block">${t('mfa.enroll.finish')}</button>
+        </form></div>
+      <a class="btn ghost" href="#/">${t('mfa.back')}</a>`,
+    mount(root, ctx) {
+      let factorId = null;
+      root.querySelector('#m-start').onclick = async (e) => {
+        e.target.disabled = true;
+        try {
+          const r = await store.mfaEnrollStart();
+          factorId = r.factorId;
+          root.querySelector('#m-qr').src = r.qr;
+          root.querySelector('#m-secret').textContent = r.secret;
+          e.target.hidden = true; root.querySelector('#m-finish').hidden = false;
+        } catch { e.target.disabled = false; notify(tRaw('err.generic')); }
+      };
+      root.querySelector('#m-finish').onsubmit = async (e) => {
+        e.preventDefault();
+        const b = e.target.querySelector('button'); b.disabled = true;
+        try { await store.mfaEnrollFinish(factorId, e.target.code.value); ctx.go('', tRaw('mfa.enroll.done')); } catch { b.disabled = false; notify(tRaw('mfa.code.bad')); }
+      };
+    },
+  };
 }
 
 function loginView() {
