@@ -868,7 +868,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         if (!r) return tRaw('err.generic');
         if (r.paid) return tRaw('inter.paid', { e2e: r.e2e || '' });
         if (r.failed) return tRaw('inter.failed', { st: r.status || '' });
-        if (r.ok === false) return tRaw(`inter.err.${['status', 'pix', 'pix_key', 'amount', 'inter', 'not_sent', 'key_check', 'sandbox', 'nf'].includes(r.reason) ? r.reason : 'other'}`);
+        if (r.ok === false) return tRaw(`inter.err.${['status', 'pix', 'pix_key', 'amount', 'inter', 'not_sent', 'key_check', 'sandbox', 'nf', 'unclear'].includes(r.reason) ? r.reason : 'other'}`);
         return tRaw('inter.pending', { st: r.status || '' });
       };
       // v172 : hors production, aucun vrai virement ne part par Inter (la fonction le refuse aussi).

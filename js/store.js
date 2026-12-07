@@ -1111,16 +1111,18 @@ export async function partnerSetInssFiling(managerToken, mode) {
 export async function inssFile(token, declId, kind) {
   return check(await sb.rpc('inss_declaration_file', { p_token: token, p_decl: declId, p_kind: kind }));
 }
+// v197 : banque de Kombrio = Asaas (fonction Edge « asaas », mêmes actions que l'ancienne « inter », compte Inter refusé jusqu'en 06/2027).
+const BANK_FN = 'asaas';
 // v65 : virement envoyé par Pix Banco Inter (fonction Edge « inter ») et suivi de son statut.
 export async function sendPayoutInter(payoutId) {
-  const { data, error } = await sb.functions.invoke('inter', { body: { action: 'payout_send', payout: payoutId } });
+  const { data, error } = await sb.functions.invoke(BANK_FN, { body: { action: 'payout_send', payout: payoutId } });
   if (error) throw new Error('inter');
   return data;
 }
 // v172 : « sandbox » ou « production » (null si la fonction ne répond pas) ; gardé pour la session.
 let interEnvP = null;
 export function interEnv() {
-  if (!interEnvP) interEnvP = sb.functions.invoke('inter', { body: { action: 'env' } }).then((r) => (r.data && r.data.env) || null).catch(() => null);
+  if (!interEnvP) interEnvP = sb.functions.invoke(BANK_FN, { body: { action: 'env' } }).then((r) => (r.data && r.data.env) || null).catch(() => null);
   return interEnvP;
 }
 // v158 : départ d'un guide. guideId vide = le guide connecté part lui-même ; sinon l'admin (motif obligatoire).
@@ -1132,7 +1134,7 @@ export async function cancelPayout(payoutId, reason, interChecked = false) {
   return check(await sb.rpc('cancel_payout', { p_payout: payoutId, p_reason: reason, p_inter_checked: !!interChecked }));
 }
 export async function checkPayoutInter(payoutId) {
-  const { data, error } = await sb.functions.invoke('inter', { body: { action: 'payout_check', payout: payoutId } });
+  const { data, error } = await sb.functions.invoke(BANK_FN, { body: { action: 'payout_check', payout: payoutId } });
   if (error) throw new Error('inter');
   return data;
 }
@@ -1451,8 +1453,14 @@ export const bankClassify = (line, account, note, rule, file = null) => rpcOk('b
 export const bankSet = (line, status, note) => rpcOk('bank_set', { p_line: line, p_status: status, p_note: note || null });
 export const bankRuleDelete = (id) => rpcOk('bank_rule_delete', { p_id: id });
 // Relevé Inter par l'API (fonction Edge « inter », action extrato_sync).
+// v197 : test de connexion à la banque (solde, clés Pix, jeton de validation présent).
+export async function bankPing() {
+  const { data, error } = await sb.functions.invoke(BANK_FN, { body: { action: 'ping' } });
+  if (error) throw new Error('bank');
+  return data;
+}
 export async function bankSyncInter(from, to) {
-  const { data, error } = await sb.functions.invoke('inter', { body: { action: 'extrato_sync', from, to } });
+  const { data, error } = await sb.functions.invoke(BANK_FN, { body: { action: 'extrato_sync', from, to } });
   if (error) throw new Error('inter');
   return data;
 }

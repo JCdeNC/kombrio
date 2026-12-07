@@ -235,6 +235,7 @@ async function banque(ov, accounts, lang) {
     <div class="card"><h2>${t('ac.bank.import')}</h2><p class="hint">${t('ac.bank.import.hint')}</p>
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
         <button class="btn" id="ac-inter">${t('ac.bank.inter')}</button>
+        <button class="btn ghost" id="ac-ping">${t('ac.bank.ping')}</button>
         <label class="btn secondary" style="cursor:pointer">${t('ac.bank.file')}<input type="file" id="ac-file" accept=".ofx,.csv,.txt,text/csv" style="display:none"></label>
       </div>
       ${ov.bank.last_import ? `<p class="hint" style="margin-top:8px">${t('ac.bank.last', { at: fmtMoment(ov.bank.last_import, lang), o: esc(String(ov.bank.last_origin || '').toUpperCase()) })}</p>` : ''}</div>
@@ -262,6 +263,15 @@ async function banque(ov, accounts, lang) {
     mount(root, ctx) {
       root.querySelector('#ac-bf').onchange = (e) => { bankFilter = e.target.value; ctx.refresh(); };
       const done = (r) => ctx.refresh(r && r.ok ? tRaw('ac.bank.imported', { n: r.new, k: r.known, a: r.auto, p: r.pending }) : errKey(r));
+      // v197 : tester la connexion à Asaas (solde et clés Pix du compte), sans rien changer.
+      root.querySelector('#ac-ping').onclick = async (e) => {
+        e.target.disabled = true;
+        const r = await store.bankPing().catch(() => null);
+        e.target.disabled = false;
+        if (r && r.ok) notify(tRaw('ac.bank.ping.ok', { env: r.env === 'production' ? tRaw('ac.bank.ping.prod') : tRaw('ac.bank.ping.test'),
+          s: brl(Math.round(Number(r.saldo || 0) * 100)), k: (r.chaves || []).map((x) => `${x.key} (${x.status})`).join(', ') || '—', v: r.validation ? '✓' : '✗' }));
+        else notify(tRaw('ac.bank.ping.err', { e: (r && (r.error || r.step || r.status)) || '?' }));
+      };
       root.querySelector('#ac-inter').onclick = async (e) => {
         e.target.disabled = true;
         try {
