@@ -1733,7 +1733,7 @@ export default {
   'bill.dup': "Já existe uma venda de {bill} com este guia há {n} min. É outra venda? Toque em OK para registrar as duas.",
   'g.reduced.line': "Comissão calculada: {calc}. Declarada pelo estabelecimento: {dec}.",
   'g.reduced.why': "Motivo: {text}",
-  'inter.sandbox': "<b>Asaas em modo de teste.</b> Nenhum Pix real sai daqui. Pague pelo app do banco e registre com o comprovante.",
+  'inter.sandbox': "<b>Asaas em modo de teste.</b> Só os guias de teste recebem um repasse de teste (dinheiro fictício). Para os guias reais: pague pelo app do banco e registre com o comprovante.",
   'inter.err.sandbox': "Asaas em modo de teste: nenhum Pix real foi enviado.",
   'inter.err.nf': "Falta a NFS-e do guia (CNPJ).",
   'admin.books.C7': "Declarações de INSS = linhas dos repasses",

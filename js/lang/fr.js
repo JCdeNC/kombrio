@@ -1733,7 +1733,7 @@ export default {
   'bill.dup': "Une vente de {bill} avec ce guide existe déjà, il y a {n} min. Est-ce une autre vente ? Touchez OK pour enregistrer les deux.",
   'g.reduced.line': "Commission calculée : {calc}. Déclarée par l'établissement : {dec}.",
   'g.reduced.why': "Motif : {text}",
-  'inter.sandbox': "<b>Asaas en mode test.</b> Aucun vrai Pix ne part d'ici. Payez depuis l'app de la banque et enregistrez avec le reçu.",
+  'inter.sandbox': "<b>Asaas en mode essai.</b> Seuls les guides de test reçoivent un virement d’essai (argent fictif). Pour les vrais guides : payez depuis l’app de la banque et enregistrez avec le reçu.",
   'inter.err.sandbox': "Asaas en mode test : aucun vrai Pix n'a été envoyé.",
   'inter.err.nf': "Il manque la NFS-e du guide (CNPJ).",
   'admin.books.C7': "Déclarations INSS = lignes des virements",

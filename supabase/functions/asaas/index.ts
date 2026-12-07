@@ -72,8 +72,16 @@ const errText = (d: unknown) => {
 // Envoi d'un virement à un guide. Asaas n'a pas de clé d'idempotence : on n'envoie qu'une fois (inter_status « ENVIANDO »
 // posé avant l'appel) ; si l'appel ne revient pas clairement, le virement reste bloqué « ENVIANDO » et l'admin vérifie
 // dans Asaas avant d'annuler (même circuit qu'avec Inter : cancel_payout « inter_unclear »).
+// v200 : en essai (sandbox), seuls les virements aux guides de test (guides.is_test) passent : jamais de faux « payé » pour un vrai guide.
+async function sandboxOk(payoutId: string) {
+  if (ENV === 'production') return true;
+  const p = await one(`/rest/v1/payouts?id=eq.${payoutId}&select=guide_id`);
+  const g = p ? await one(`/rest/v1/guides?id=eq.${p.guide_id}&select=is_test`) : null;
+  return !!g?.is_test;
+}
+
 async function payoutSend(id: string, adminJwt: string) {
-  if (ENV !== 'production') return { ok: false, reason: 'sandbox' };   // jamais de faux « payé » avec l'argent fictif
+  if (!(await sandboxOk(id))) return { ok: false, reason: 'sandbox' };   // jamais de faux « payé » avec l'argent fictif
   const p = await one(`/rest/v1/payouts?id=eq.${id}&select=id,num,guide_id,amount_cents,status,inter_codigo,inter_status,key_check,key_check_version`);
   if (!p) return { ok: false, reason: 'payout' };
   if (p.status !== 'in_progress') return { ok: false, reason: 'status' };
@@ -111,7 +119,7 @@ async function payoutSend(id: string, adminJwt: string) {
 }
 
 async function payoutCheck(id: string, adminJwt: string) {
-  if (ENV !== 'production') return { ok: false, reason: 'sandbox' };
+  if (!(await sandboxOk(id))) return { ok: false, reason: 'sandbox' };
   const p = await one(`/rest/v1/payouts?id=eq.${id}&select=id,guide_id,status,inter_codigo`);
   if (!p || !p.inter_codigo) return { ok: false, reason: 'not_sent' };
   const g = await one(`/rest/v1/guides?id=eq.${p.guide_id}&select=cpf,cnpj,tax_kind`);

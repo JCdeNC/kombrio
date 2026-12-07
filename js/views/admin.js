@@ -935,7 +935,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
       // v172 : hors production, aucun vrai virement ne part par Inter (la fonction le refuse aussi).
       if (root.querySelector('[data-inter-live]')) store.interEnv().then((env) => {
         if (env && env !== 'production') root.querySelectorAll('[data-inter-live]').forEach((x) => {
-          x.innerHTML = `<div class="notice warn" style="margin:8px 0 0">${t('inter.sandbox')}</div>`;
+          x.insertAdjacentHTML('afterbegin', `<div class="notice warn" style="margin:8px 0 0">${t('inter.sandbox')}</div>`);   // v200 : bouton gardé (guides de test)
         });
       });
       root.querySelectorAll('[data-inter-send]').forEach((b) => confirmTwice(b, tRaw('inter.send.confirm'), async () => {
