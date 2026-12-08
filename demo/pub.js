@@ -4,7 +4,9 @@
 (function () {
   'use strict';
   var DURATION = 5000;
-  var SLIDES = [
+  // v210 : une page peut fournir ses propres écrans (ex. experiencias.html) ; sinon, la version restaurants.
+  var CUSTOM = window.KB_PUB || null;
+  var SLIDES = CUSTOM && CUSTOM.slides ? CUSTOM.slides : [
     { ico: '🍽️', title: 'Seus clientes chegam com um guia?', text: 'A Kombrio registra as indicações, calcula e gerencia as comissões por você.' },
     { ico: '📱', title: 'Escaneie o QR do cliente', text: 'Um segundo, com a câmera do celular. Nada para instalar.', mock: 'scan' },
     { ico: '🧾', title: 'Digite o valor da conta', text: 'A comissão é calculada sozinha, com a taxa que você escolhe.', mock: 'bill', ms: 8000 },
@@ -12,7 +14,7 @@
     { ico: '✅', title: 'Zero planilha. Zero cobrança.', text: 'Tudo registrado, com comprovante e relatório para o seu contador.' },
     { end: true, title: 'Cadastro gratuito.', text: 'Você define a comissão. Guia presente: mais 5 % de taxa sobre ela. Cliente com QR: nada a mais.' }
   ];
-  var MOCKS = {
+  var MOCKS = CUSTOM && CUSTOM.mocks ? CUSTOM.mocks : {
     scan: '<div class="pub-phone"><div class="pub-ok">✓ Visita registrada</div><div class="pub-line"><span>Guia</span><b>Ana Souza</b></div><div class="pub-line"><span>Pessoas</span><b>4</b></div></div>',
     bill: '<div class="pub-phone"><div class="pub-line"><span>Conta</span><b>R$ 500,00</b></div><div class="pub-line big"><span>Comissão 10 %</span><b>R$ 50,00</b></div></div>'
       + '<p class="pub-note">10 % é só um exemplo. Você define tudo: a taxa, um valor fixo por pessoa, bônus, taxas diferentes para guias, Tour Companies e agências. E muda quando quiser.</p>',
@@ -25,7 +27,7 @@
   function slideHtml(s) {
     if (s.end) {
       return '<div class="pub-slide pub-end"><img src="../icon.svg" alt="" class="pub-logo"><h1>' + s.title + '</h1><p>' + s.text + '</p>'
-        + '<a class="btn pub-btn" href="completa.html">Ver a demonstração completa (3 min)</a>'
+        + '<a class="btn pub-btn" href="' + ((CUSTOM && CUSTOM.full) || 'completa.html') + '">Ver a demonstração completa (3 min)</a>'
         + '<a class="btn secondary pub-btn" href="../partner/?o=L-DEMO#/parceria">Cadastrar meu estabelecimento</a>'
         + '<a class="pub-link" href="../faq/?s=partner">Perguntas frequentes</a>'
         + '<button type="button" class="pub-link" id="pub-again">↺ Rever</button></div>';

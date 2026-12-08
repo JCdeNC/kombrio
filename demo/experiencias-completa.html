@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kombrio · Demonstração para passeios e experiências</title>
+  <meta name="description" content="Protótipo demonstrativo da Kombrio para barcos, veleiros, helicópteros, vans e passeios: comissões dos guias, sem transações reais.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#102C38">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="demo.css">
+  <style>
+    .ex-pick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0 14px; }
+    .ex-pick button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px; border-radius: 14px; border: 2px solid var(--line, #D9E6E9); background: #fff; font: inherit; color: inherit; cursor: pointer; }
+    .ex-pick button b { font-size: 1rem; }
+    .ex-pick button small { color: #5B7480; }
+    .ex-pick button .e { font-size: 1.5rem; }
+    .ex-pick button.on { border-color: #107E67; background: #E8F5F0; }
+    .ex-sales { list-style: none; margin: 0; padding: 0; }
+    .ex-sales li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #E6ECEE; }
+    .ex-sales li .t { font-size: .8rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #EEF2F3; }
+    .ex-sales li .t.up { background: #FFF1C2; color: #6B4E00; }
+    .ex-stepper { display: flex; align-items: center; gap: 10px; }
+    .ex-stepper button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid #CFDCE0; background: #fff; font-size: 1.2rem; cursor: pointer; }
+    .ex-stepper b { min-width: 24px; text-align: center; }
+  </style>
+</head>
+<body>
+  <!-- KOMBRIO DEMO COMPLETA · EXPERIÊNCIAS (v210, 08/12/2026) : barcos, veleiros, helicópteros, vans e passeios. Nenhuma ligação com a base de dados, nenhum Pix, nenhum dado guardado. -->
+  <header class="top">
+    <span class="brand"><img src="../icon.svg" alt=""><span class="brand-word">kombrio<i></i></span><span class="brand-app">Demonstração</span></span>
+  </header>
+  <div class="dm-proto">Demonstração · nomes e valores de exemplo · nenhum pagamento é feito</div>
+  <main id="dm" aria-live="polite"></main>
+  <nav class="dm-nav" aria-label="Navegação da demonstração">
+    <button type="button" class="btn ghost" id="dm-prev">‹ Voltar</button>
+    <span id="dm-step" class="dm-step"></span>
+    <button type="button" class="btn" id="dm-next">Próximo ›</button>
+  </nav>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="exp.js"></script>
+</body>
+</html>

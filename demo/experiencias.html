@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kombrio · Passeios e experiências: comissões de guias sem complicação</title>
+  <meta name="description" content="Barcos, veleiros, helicópteros, vans e passeios: a Kombrio registra, calcula e gerencia as comissões dos guias. Cadastro gratuito.">
+  <meta name="theme-color" content="#102C38">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body class="pub-body">
+  <!-- KOMBRIO DEMO « PUB » EXPÉRIENCES (v210, 08/12/2026) : barcos, veleiros, helicópteros, vans, passeios. Même lecteur que la version restaurants (pub.js). -->
+  <div class="pub" id="pub" aria-live="polite">
+    <div class="pub-bars" id="pub-bars"></div>
+    <div class="pub-top"><span class="brand"><img src="../icon.svg" alt=""><span class="brand-word">kombrio<i></i></span></span>
+      <button type="button" class="pub-pause" id="pub-pause" aria-label="Pausar">❚❚</button></div>
+    <div class="pub-stage" id="pub-stage"></div>
+    <button type="button" class="pub-tap pub-prev" id="pub-prev" aria-label="Anterior"></button>
+    <button type="button" class="pub-tap pub-next" id="pub-next" aria-label="Próximo"></button>
+  </div>
+  <script>
+    // Écrit sans syntaxe récente, pour les vieux téléphones (iOS 13.4 / Chrome 80).
+    window.KB_PUB = {
+      full: 'experiencias-completa.html',
+      slides: [
+        { ico: '⛵', title: 'Seus clientes chegam por um guia?', text: 'Barco, veleiro, helicóptero, van ou passeio: a Kombrio registra as indicações, calcula e gerencia as comissões por você.' },
+        { ico: '📱', title: 'No embarque, escaneie o QR', text: 'O cliente reservou no seu site ou no WhatsApp. Na hora de embarcar, um segundo com a câmera do celular.', mock: 'scan' },
+        { ico: '🧾', title: 'Sua regra, do seu jeito', text: 'Por pessoa, por criança, em %, com patamar da temporada. A comissão se calcula sozinha.', mock: 'rule', ms: 8000 },
+        { ico: '🌧️', title: 'Não saiu? Não tem comissão.', text: 'Chuva, mar agitado ou cancelamento: sem embarque, nada a pagar e nada a corrigir.' },
+        { ico: '💸', title: 'Um só Pix', text: 'Para todos os guias. A Kombrio repassa a cada um, toda segunda-feira.', mock: 'pix' },
+        { end: true, title: 'Cadastro gratuito.', text: 'Você define a comissão. Guia presente: mais 5 % de taxa sobre ela. Cliente com QR: nada a mais.' }
+      ],
+      mocks: {
+        scan: '<div class="pub-phone"><div class="pub-ok">✓ Embarque registrado</div><div class="pub-line"><span>Guia</span><b>Ana Souza</b></div><div class="pub-line"><span>Passeio</span><b>Pôr do sol · 4 pessoas</b></div></div>',
+        rule: '<div class="pub-phone"><div class="pub-line"><span>3 adultos × R$ 48</span><b>R$ 144,00</b></div><div class="pub-line"><span>1 criança × R$ 33</span><b>R$ 33,00</b></div><div class="pub-line big"><span>Comissão</span><b>R$ 177,00</b></div></div>'
+          + '<p class="pub-note">Valores de exemplo. Privativo: 10 %, e 15 % a partir da 3ª venda da temporada do mesmo guia. Foto e vídeo fora da comissão, se quiser.</p>',
+        pix: '<div class="pub-phone"><div class="pub-line"><span>Ana · Bruno · Carla</span><b>9 embarques</b></div><div class="pub-line big"><span>Um Pix</span><b>R$ 1.420,00</b></div></div>'
+      }
+    };
+  </script>
+  <script src="pub.js"></script>
+</body>
+</html>
