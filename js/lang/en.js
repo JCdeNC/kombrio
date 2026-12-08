@@ -1043,4 +1043,13 @@ export default {
   "chg.g.line": "From {date}: {value}",
   "chg.g.rules": "new commission rules",
   "chg.k.child": "child {amount}",
+  "gh.when.monday": "Monday {date}",
+  "gh.when.eom": "last week of the month",
+  "gh.onkey": "to your Pix key {key}",
+  "gh.t.newqr": "for a client or group",
+  "gh.t.clients": "My clients",
+  "gh.t.clients.one": "1 staying now",
+  "gh.t.clients.n": "{n} staying now",
+  "gh.t.month": "{amount} this month",
+  "gh.t.places": "{n} partners",
 };

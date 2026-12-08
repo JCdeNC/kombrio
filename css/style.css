@@ -1516,3 +1516,19 @@ body.has-adm main { max-width: 1240px; }
 .fv-file b { display: block; font-size: 1.1rem; word-break: break-all; margin-bottom: 8px; }
 html.fv-lock, html.fv-lock body { overflow: hidden; }
 @media print { .fv { display: none; } }
+
+/* v212 · écrans calmes (maquette validée par JC) : petite ligne sous le titre des tuiles, compteur jaune (= à faire),
+   une seule alerte à la fois, le mois en une ligne. */
+.bt-tile .bt-sub { display: block; margin-top: 2px; font-size: .82rem; line-height: 1.3; color: var(--ink); opacity: .72; }
+.bt-n { background: #F2B705; color: #102C39; }
+.calm-alert { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--amber-bg, #FFF4D6); color: var(--ink); margin-bottom: 10px; }
+.calm-alert > b:first-child { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #F2B705; color: #102C39; font-size: .8rem; }
+.calm-alert small { display: block; opacity: .75; }
+.calm-more { margin: -2px 0 10px; }
+.calm-more > summary { cursor: pointer; color: var(--brand, #107E67); font-weight: 600; font-size: .9rem; list-style: none; padding: 2px 4px; }
+.calm-more > summary::-webkit-details-marker { display: none; }
+.calm-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); margin-bottom: 10px; font-size: .92rem; }
+.calm-line b { font-weight: 700; }
+.pay-hero .gh-key { display: block; font-size: .85rem; opacity: .8; margin-top: 2px; }
+.bt-tile .bt-tl { display: block; flex: 1; min-width: 0; }
+.bt-tile .bt-tl b { display: block; }

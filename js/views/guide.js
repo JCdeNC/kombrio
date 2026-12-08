@@ -424,7 +424,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   // À faire (cases à cocher gardées sur l'appareil).
   const dk = gDoneKey(me.id); const done = readDone(dk);
   const startHtml = tab === 'inicio' ? startCard('guide', me.id, guideSteps({ me, stays, pixOk }), { collapsed: true }) : '';
-  const campHtml = tab === 'inicio' && me.status === 'validated' ? await guideCampaignsCard() : '';   // v142 (lot H)   // v113 ; v129 : replié
+  const campHtml = tab === 'clientes' && me.status === 'validated' ? await guideCampaignsCard() : '';   // v212 : sur Clientes   // v142 (lot H)   // v113 ; v129 : replié
   const todo = [];
   if (!pixOk) todo.push([`pix-${me.pixKeyVersion}`, t(openCheck ? 'g.todo.pixconfirm' : 'g.todo.pix')]);
   toConfirm.forEach((p) => todo.push([`po-${p.id}`, t('g.todo.payout', { amount: cur(p.cents) })]));
@@ -565,8 +565,13 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
 
   // v129 (refonte iOS, lot 4) : accueil sur un écran — le prochain virement en haut, les clients en séjour (QR en un
   // toucher), les 3 dernières nouvelles, « Para começar » replié. Le détail (suivi, virements, graphiques) est dans Ganhos.
-  const heroG = `<a class="pay-hero g-hero${blocked ? ' bad' : ''}" href="#/ganhos"><span class="pay-hero-l">${t('g.next.title')} · ${t(blocked ? 'g.next.blocked' : sum.available > 0 ? 'g.next.planned' : 'g.next.nothing')}</span>
+  // v212 (écrans calmes) : la date du prochain virement (lundi dès R$ 100, sinon la dernière semaine du mois) et la clé Pix masquée.
+  const monDay = (() => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7)); return d.toISOString().slice(0, 10); })();
+  const whenTxt = sum.available >= 10000 ? t('gh.when.monday', { date: fmtDayShort(monDay, lang) }) : t('gh.when.eom');
+  const keyTxt = me.pixKey ? `${String(me.pixKey).slice(0, 3)}•••${String(me.pixKey).slice(-2)}` : '';
+  const heroG = `<a class="pay-hero g-hero${blocked ? ' bad' : ''}" href="#/ganhos"><span class="pay-hero-l">${t('g.next.title')} · ${blocked ? t('g.next.blocked') : sum.available > 0 ? whenTxt : t('g.next.nothing')}</span>
       <b class="pay-hero-n">${cur(Math.max(0, sum.available))}</b>
+      ${sum.available > 0 && !blocked && keyTxt ? `<span class="gh-key">${t('gh.onkey', { key: esc(keyTxt) })}</span>` : ''}
       ${sum.expected ? `<span class="pay-hero-l">${t('gh.wait', { amount: cur(sum.expected) })}</span>` : ''}
       <span class="pay-hero-more">${t('bt.details')}${ic('chev')}</span></a>`;
   // v149 : sur la page Ganhos, la même carte sans lien (elle renvoyait vers elle-même).
@@ -578,15 +583,17 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const todayVisits = visits.filter((v) => v.status !== 'cancelled' && dayFmt.format(new Date(v.at)) === today).sort((a, b) => (a.at < b.at ? 1 : -1));
   const lastTv = todayVisits[0];
   const tvAt = lastTv ? new Intl.DateTimeFormat(locale(lang), { hour: '2-digit', minute: '2-digit', timeZone: city.timezone }).format(new Date(lastTv.at)) : '';
+  // v212 (écrans calmes) : quatre tuiles, pas plus ; le badge reste sur la page QR, le relevé dans Ganhos.
   const guideBento = bento({
-    main: { href: '#/qr', icon: 'users', soft: true,
-      label: nowStays.length ? t(`${company ? 'gh.today.groups' : 'gh.today.stays'}${nowStays.length === 1 ? '.one' : ''}`, { n: nowStays.length }) : t(company ? 'gh.today.nogroup' : 'gh.today.nostay'),
-      sub: lastTv ? t(`gh.today.visits${todayVisits.length === 1 ? '.one' : ''}`, { n: todayVisits.length, at: tvAt, place: pname(lastTv.partnerId) }) : t('gh.today.novisit') },
-    tiles: [{ href: '#/ganhos', icon: 'chart', label: t('g.tab.ganhos'), n: toConfirm.length || 0 },
-      { href: '#/cracha', icon: 'badge', label: t('bdg.card.title') },
-      { href: '#/lugares', icon: 'pin', label: t('bt.places') },
-      { href: '#/releve', icon: 'file', label: t('bt.statement') }],
+    tiles: [{ href: '#/clientes/novo', icon: 'plus', label: t(company ? 'stay.group.new' : 'g.newqr'), sub: t('gh.t.newqr') },
+      { href: '#/clientes', icon: 'users', label: t(company ? 'g.tab.grupos' : 'gh.t.clients'), sub: t(nowStays.length === 1 ? 'gh.t.clients.one' : 'gh.t.clients.n', { n: nowStays.length }), n: soonStays.length || 0 },
+      { href: '#/ganhos', icon: 'chart', label: t('g.tab.ganhos'), sub: t('gh.t.month', { amount: cur(earned(curM)) }), n: toConfirm.length || 0 },
+      { href: '#/lugares', icon: 'pin', label: t('bt.places'), sub: t('gh.t.places', { n: partners.length }) }],
   });
+  // Une seule alerte à la fois (la plus urgente) ; les autres attendent dans « À faire », un toucher plus loin.
+  const openTodo = todo.filter(([k]) => !done.has(k));
+  const oneAlert = openTodo.length ? `<div class="calm-alert" role="status"><b>!</b><span>${openTodo[0][1]}</span></div>
+      ${openTodo.length > 1 ? `<details class="calm-more"><summary>${t('gh.more', { n: openTodo.length - 1 })}</summary>${todoCard}</details>` : ''}` : '';
   const newsList = visits.length ? `<h2 class="ios-sec">${t('gh.news')}</h2><ul class="ios-list">${visits.slice(0, 3).map((v) => { const sh = shareOf(v);
     return `<li><a href="#/ganhos"><span class="ios-lbl">${esc(pname(v.partnerId))} · ${esc(stayOf(v.stayId)?.client || '')}<small class="ios-sub-l">${fmtDayShort(v.at.slice(0, 10), lang)} · ${statusBadge(v)}</small></span>
       <span class="ios-val">${sh == null ? '' : `${CASHED.includes(v.status) ? '' : '≈ '}${cur(sh)}`}</span><span class="ios-chev" aria-hidden="true">›</span></a></li>`; }).join('')}</ul>` : '';
@@ -596,14 +603,14 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
     <li><a href="https://wa.me/?text=${encodeURIComponent(tRaw('gm.inv.wa', { link: `${appLink('hub')}demo/gerente.html${me.code ? `?o=${encodeURIComponent(me.code)}` : ''}` }))}" target="_blank" rel="noopener"><span class="ios-lbl">${t('gm.inv.title')}<small class="ios-sub-l">${t('gm.inv.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li></ul>`;
   const recent = visits.slice(0, 5);
   const body = {
-    inicio: `${photoNag(me)}${heroG}${guideBento}${campHtml}${newsList}${left ? todoCard : ''}${mgrRow}${refRow}${startHtml || installCard('guide')}`,
-    clientes: focus === 'novo' ? `<div class="ios-sub">${newStayForm}</div>` : `<div class="pd-cols"><div class="pd-side">${staysCard(stays, true)}${linkedCard}</div><div class="pd-side">${rcCard}${lateCard}${blackCard}${incCard}${offersCard}</div></div>`,
+    inicio: `${photoNag(me)}${heroG}${oneAlert}${guideBento}${startHtml || installCard('guide')}`,   // v212 : écran calme
+    clientes: focus === 'novo' ? `<div class="ios-sub">${newStayForm}</div>` : `<div class="pd-cols"><div class="pd-side">${staysCard(stays, true)}${linkedCard}</div><div class="pd-side">${campHtml}${rcCard}${lateCard}${blackCard}${incCard}${offersCard}</div></div>`,
     ganhos: `${heroStatic}<div class="pd-cols"><div class="pd-side"><div class="card g-card"><div class="spread"><h2 style="margin:0">${t('g.all')}</h2>
         ${infoTip(t('guide.sum.note', { pct }))}</div>${filters}<div id="g-list">${visits.length ? visits.map(txRow).join('') : `<p class="hint">${t('g.tx.none')}</p>`}</div>
         ${visits.length ? `<p class="hint" style="margin:8px 0 0">${t('gh.tap')}</p>` : ''}</div></div>
       <div class="pd-side">${nextCard}${adjCard}${payoutsCard}<a class="card" href="#/releve" style="display:block;text-decoration:none;color:inherit"><b>${t('guide.statement.title')}</b><span class="hint" style="display:block">${t('g.statement.hint')}</span></a>
         <details class="g-charts"><summary class="card">${t('gh.charts')}</summary>${chartCard}${partnersCard}</details></div></div>`,
-    conta: `<div class="pd-cols"><div class="pd-side">${contaBody}</div><div class="pd-side"><ul class="ios-list no-print" style="margin-bottom:12px"><li class="ios-lang"><label class="ios-lbl" for="lang-set">${t('common.language')}</label><select id="lang-set" data-lang-set></select></li><li class="ios-lang"><label class="ios-lbl" for="theme-set">${t('common.theme')}</label><select id="theme-set" data-theme-set></select></li></ul>${pushCard()}<div class="card no-print"><h2>${t('g.session')}</h2>${logoutButton()}</div>${closeCard()}</div></div>`,
+    conta: `<div class="pd-cols"><div class="pd-side">${contaBody}${refRow}${mgrRow}</div><div class="pd-side"><ul class="ios-list no-print" style="margin-bottom:12px"><li class="ios-lang"><label class="ios-lbl" for="lang-set">${t('common.language')}</label><select id="lang-set" data-lang-set></select></li><li class="ios-lang"><label class="ios-lbl" for="theme-set">${t('common.theme')}</label><select id="theme-set" data-theme-set></select></li></ul>${pushCard()}<div class="card no-print"><h2>${t('g.session')}</h2>${logoutButton()}</div>${closeCard()}</div></div>`,
   }[tab];
 
   const counts = { inicio: todo.filter(([k]) => !done.has(k)).length, clientes: soonStays.length, ganhos: toConfirm.length + keyChecks.length, conta: !pixOk ? 1 : 0 };

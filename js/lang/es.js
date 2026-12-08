@@ -1043,4 +1043,13 @@ export default {
   "chg.g.line": "A partir del {date}: {value}",
   "chg.g.rules": "nuevas reglas de comisión",
   "chg.k.child": "niño {amount}",
+  "gh.when.monday": "lunes {date}",
+  "gh.when.eom": "última semana del mes",
+  "gh.onkey": "en su clave Pix {key}",
+  "gh.t.newqr": "para un cliente o grupo",
+  "gh.t.clients": "Mis clientes",
+  "gh.t.clients.one": "1 en estadía ahora",
+  "gh.t.clients.n": "{n} en estadía ahora",
+  "gh.t.month": "{amount} este mes",
+  "gh.t.places": "{n} socios",
 };

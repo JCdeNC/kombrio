@@ -1155,9 +1155,8 @@ export function spaceView(space, tab = 'painel') {
     : qrLine ? '' : `<div class="card ios-ok"><span class="ios-ok-ico" aria-hidden="true">✓</span><span><b>${t('hero.ok')}</b><small>${verifLine || t('hero.ok.hint')}</small></span></div>`;
   const oldToDeclare = toDeclare.filter((v) => !inPending(v));
   const declareRow = oldToDeclare.length ? `<a class="card ios-row" href="${base}/visitas"><span class="badge warn">${oldToDeclare.length}</span><b>${t('hoje.todeclare', { n: oldToDeclare.length })}</b><span class="ios-chev" aria-hidden="true">›</span></a>` : '';
-  const kpis2 = `<h2 class="ios-sec">${t('hoje.month')}</h2><div class="pd-kpis ios-kpis">
-      <div class="pd-kpi"><span>${t('pd.k.visits')}</span><b>${now.n}</b><em>${t('pd.k.people', { n: now.people })}</em></div>
-      <div class="pd-kpi"><span>${t('dash.k.com')}</span><b>${c(now.com)}</b><em>${t('pd.k.rate', { rate: rateLbl })}</em></div></div>`;
+  // v212 : le mois en une ligne (les tableaux restent dans Visitas et Relatórios).
+  const kpis2 = `<div class="calm-line"><b>${t('hoje.month')}</b><span>${t('hoje.line', { n: now.n, sales: c(now.bills), com: c(now.com), rate: esc(rateLbl) })}</span>${tip('hoje.line.tip')}</div>`;
   // v128 (lot 3) : Ajustes = une liste groupée façon iPhone ; chaque ligne ouvre sa page (#/p/<clé>/config/<page>).
   // Comissão réunit tout : taux et modèle, Tour Companies/agences, bonus, règles et turbo, jours sans commission, simulateur, assistant.
   const ajRow = (attrs, label, value = '') => `<li><a ${attrs}><span class="ios-lbl">${label}</span><span class="ios-val">${value}</span><span class="ios-chev" aria-hidden="true">›</span></a></li>`;
@@ -1208,20 +1207,18 @@ export function spaceView(space, tab = 'painel') {
     .sort((a, b) => (a.at < b.at ? 1 : -1));
   const lastV = todayV[0];
   const hhmm = lastV ? new Intl.DateTimeFormat(locale(lang), { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date(lastV.at)) : '';
+  // v212 (écrans calmes, maquette validée par JC) : la carte « À payer » au-dessus, puis quatre tuiles, pas plus.
+  // Commission et Recommander restent dans Comissão / Configurações ; les campagnes dans Comissão.
   const partnerBento = bento({
-    main: { href: `${base}/visitas`, icon: 'list', soft: true,
-      label: todayV.length ? (todayV.length === 1 ? t('bt.today.one') : t('bt.today', { n: todayV.length })) : t('bt.today.none'),
-      sub: lastV ? t('bt.today.last', { at: hhmm, guide: lastV.guideName || '?' }) : t('bt.today.none.hint') },
-    tiles: [{ href: `${base}/comissao`, icon: 'wallet', label: t('pd.tab.comissao') },
-      { href: `${base}/config/relatorios`, icon: 'chart', label: t('aj.report') },
-      { href: `${base}/equipe`, icon: 'users', label: t('aj.equipe') },
-      { href: `${base}/recomendar`, icon: 'share', label: t('reco.title') }],   // v207
-    row: { href: `${base}/campanhas`, icon: 'target', label: t('camp.row') },
+    tiles: [{ href: `${base}/visitas`, icon: 'list', label: t('bt.p.declare'), sub: t('bt.p.declare.sub'), n: toDeclare.length || 0 },
+      { href: `${base}/conta`, icon: 'scan', label: t('bt.p.scan'), sub: t('bt.p.scan.sub') },
+      { href: `${base}/extrato`, icon: 'file', label: t('bt.p.statement'), sub: t('bt.p.statement.sub') },
+      { href: `${base}/equipe`, icon: 'users', label: t('aj.equipe'), sub: t('bt.p.team.sub') }],
   });
   const csub = tab === 'comissao' ? space.sub || '' : '';
   const gsub = tab === 'config' ? space.sub || '' : '';
   const body = {
-    painel: `${trialHtml(space.mode2Terms && space.mode2Terms.trial, lang)}${pendingCard({ city, visits, key })}${qrLine}${payHero}${partnerBento}${declareRow}${kpis2}${adjustmentsCard(adjustments, city, lang)}${startHtml}`,
+    painel: `${trialHtml(space.mode2Terms && space.mode2Terms.trial, lang)}${pendingCard({ city, visits, key })}${qrLine}${payHero}${partnerBento}${kpis2}${adjustmentsCard(adjustments, city, lang)}${startHtml}`,
     visitas: visitsCard(t('pd.all'), visits, true),
     pagamentos: `${qrLine}${payHero}${planBlock(space, c, lang)}<a class="card ios-row no-print" href="${base}/importar"><span style="flex:1;min-width:0"><b>${t('aj.import')}</b><br><small class="hint">${t('imp.row.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a><div class="pd-cols"><div class="pd-side">${payHistory}${chartCard}</div><div class="pd-side">${docsCard}${inssCard}${adjustmentsCard(adjustments, city, lang)}</div></div>`,
     equipe: teamHtml(space),

@@ -1019,4 +1019,13 @@ export default {
   "chg.g.line": "Ab {date}: {value}",
   "chg.g.rules": "neue Provisionsregeln",
   "chg.k.child": "Kind {amount}",
+  "gh.when.monday": "Montag {date}",
+  "gh.when.eom": "letzte Woche des Monats",
+  "gh.onkey": "auf Ihren Pix-Schlüssel {key}",
+  "gh.t.newqr": "für einen Kunden oder eine Gruppe",
+  "gh.t.clients": "Meine Kunden",
+  "gh.t.clients.one": "1 gerade vor Ort",
+  "gh.t.clients.n": "{n} gerade vor Ort",
+  "gh.t.month": "{amount} diesen Monat",
+  "gh.t.places": "{n} Partner",
 };
