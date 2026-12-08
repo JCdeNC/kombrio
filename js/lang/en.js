@@ -1030,4 +1030,12 @@ export default {
   "bst.g.tier.cs": "From {n} clients with you since {date}: {value}",
   "bst.g.tier.sm": "After {n} sales with you this month: {value}",
   "bst.g.tier.ss": "After {n} sales with you since {date}: {value}",
+  "ptype.activity": "Tour / activity",
+  "ptype.activity.many": "Tours",
+  "ptype.boat": "Boat / sailing",
+  "ptype.boat.many": "Boats",
+  "ptype.flight": "Flight / helicopter",
+  "ptype.flight.many": "Flights",
+  "ptype.transport": "Van / transfer",
+  "ptype.transport.many": "Vans and transfers",
 };

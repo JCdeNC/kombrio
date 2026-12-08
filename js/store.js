@@ -9,7 +9,7 @@ import { randomToken } from './util.js';
 
 export const DEMO = false;
 export const SHARE = { platform: 0.2, guide: 0.8 };
-export const PARTNER_TYPES = ['restaurant', 'shop'];
+export const PARTNER_TYPES = ['restaurant', 'shop', 'activity', 'boat', 'flight', 'transport'];   // v210 : activités (script 132)
 
 // Chaque application garde sa propre session (un guide et l'admin peuvent être connectés sur le même ordinateur).
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {

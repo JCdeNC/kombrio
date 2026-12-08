@@ -1030,4 +1030,12 @@ export default {
   "bst.g.tier.cs": "A partir de {n} clientes con usted desde el {date}: {value}",
   "bst.g.tier.sm": "Después de {n} ventas en el mes con usted: {value}",
   "bst.g.tier.ss": "Después de {n} ventas con usted desde el {date}: {value}",
+  "ptype.activity": "Paseo / actividad",
+  "ptype.activity.many": "Paseos",
+  "ptype.boat": "Barco / velero",
+  "ptype.boat.many": "Barcos",
+  "ptype.flight": "Vuelo / helicóptero",
+  "ptype.flight.many": "Vuelos",
+  "ptype.transport": "Van / traslado",
+  "ptype.transport.many": "Vans y traslados",
 };
