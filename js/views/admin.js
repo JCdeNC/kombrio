@@ -514,7 +514,8 @@ async function validations({ guides, city, cadChecks, dups = [], visits = [], cu
           <button class="btn ghost small" data-ph-no="${esc(g.id)}">${t('ph.admin.no')}</button></div>` : ''}`)}
       </div><div>
         ${card(t('admin.gf.identity'), `<p class="hint" style="margin:0">CPF ${g.cpf ? esc(fmtTaxId(g.cpf)) : `<b>${t('admin.missing')}</b>`}${g.cnpj ? `<br>CNPJ ${esc(fmtTaxId(g.cnpj))} (${t('id.paid.short')})` : ''}<br>${t('admin.val.pix')} ${g.pixKey ? esc(g.pixKey) : `<b>${t('admin.missing')}</b>`}${g.pixHolder ? `<br>${t('su.pix.holder')} : <b>${esc(g.pixHolder)}</b>` : ''}</p>
-        <p class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0 0"><a class="btn small secondary" href="#/pix">${t('admin.tab.pix')}</a><a class="btn small secondary" href="#/payouts">${t('admin.tab.payouts')}</a></p>`)}
+        <p class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0 0"><a class="btn small secondary" href="#/pix">${t('admin.tab.pix')}</a><a class="btn small secondary" href="#/payouts">${t('admin.tab.payouts')}</a></p>
+        <p class="hint" style="margin:10px 0 0" data-push-dev="${esc(g.id)}"></p>`)}
         ${card(t('admin.gf.network'), `${termsLine('guide', g)}${g.status === 'validated' || g.status === 'suspended' ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${refToggle(g)}<button type="button" class="btn small ghost" data-close-guide="${esc(g.id)}" data-name="${esc(g.name)}">${t('admin.gclose.btn')}</button><button type="button" class="btn small ${g.isTest ? 'secondary' : 'ghost'}" data-test-kind="guide" data-test-id="${esc(g.id)}" data-test-on="${g.isTest ? '' : '1'}">${t(g.isTest ? 'so.test.off' : 'so.test.on')}</button></div>` : ''}`)}
       </div></div>`;
   };
@@ -539,6 +540,15 @@ async function validations({ guides, city, cadChecks, dups = [], visits = [], cu
   return {
     html: `${one ? '' : subNav}${inner}`,
     mount(root, ctx) {
+      // v204 : notifications push du guide (appareils + essai).
+      const pd = root.querySelector('[data-push-dev]');
+      if (pd) store.adminPushDevices().then((m) => {
+        if (!m) return;
+        const n = Number(m[pd.dataset.pushDev] || 0);
+        pd.innerHTML = `${t(n ? 'push.adm.n' : 'push.adm.none', { n })}${n ? ` <button type="button" class="btn small secondary" data-push-test>${t('push.adm.test')}</button>` : ''}`;
+        const b = pd.querySelector('[data-push-test]');
+        if (b) b.onclick = async () => { b.disabled = true; const r = await store.adminPushTest(pd.dataset.pushDev).catch(() => null); notify(tRaw(r && r.ok ? 'push.adm.sent' : 'err.generic')); b.disabled = false; };
+      });
       const gq = root.querySelector('#gf-q'); const gst = root.querySelector('#gf-st'); const gro = root.querySelector('#gf-role');   // v179
       if (gq) {
         const strip = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');

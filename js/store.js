@@ -1521,3 +1521,14 @@ export const accExpensesList = (from, to) => rpcOk('acc_expenses_list', { p_from
 export const accExpenseFile = (id) => rpcOk('acc_expense_file', { p_id: id });
 export const accPilot = () => rpcOk('acc_pilot', {});
 export const accPilotSave = (sm, reserve) => rpcOk('acc_pilot_save', { p_salario_minimo_cents: sm, p_reserve_cents: reserve });
+
+/* ---------- v204 : notifications push (script 127, fonction Edge « push ») ---------- */
+export async function pushKey() {
+  const { data, error } = await sb.functions.invoke('push', { body: { action: 'key' } });
+  if (error || !data || !data.key) throw new Error('push');
+  return data.key;
+}
+export const pushSave = async (endpoint, p256dh, auth, ua) => check(await sb.rpc('guide_push_save', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth, p_ua: ua || null }));
+export const pushRemove = async (endpoint) => check(await sb.rpc('guide_push_remove', { p_endpoint: endpoint }));
+export const adminPushTest = async (guideId) => check(await sb.rpc('admin_push_test', { p_guide: guideId }));
+export async function adminPushDevices() { const { data, error } = await sb.rpc('admin_push_devices'); return error ? null : data || {}; }
