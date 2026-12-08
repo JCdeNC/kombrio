@@ -914,6 +914,11 @@ export async function asaasChargeCancel(token, paymentId) {
   if (error) throw new Error('asaas');
   return data;
 }
+// v201 : QR Pix Asaas créés mais pas encore payés ([] si le script 125 n'est pas lancé).
+export async function partnerAsaasPending(token) {
+  const { data, error } = await sb.rpc('partner_asaas_pending', { p_manager_token: token });
+  return error || !Array.isArray(data) ? [] : data;
+}
 export async function partnerPaymentState(token, paymentId) {
   const { data, error } = await sb.rpc('partner_payment_state', { p_manager_token: token, p_payment: paymentId });
   return error ? null : data;

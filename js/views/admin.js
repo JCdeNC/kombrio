@@ -30,7 +30,22 @@ import { plansAdmin } from './admin-plans.js';
 
 import { TABS, PRIORITY, adminShell, mountAdminShell, foldCards } from './admin-nav.js';
 
+// v201 : retour sur l'Admin après 15 s ailleurs (banque, Asaas, Authenticator) : les écrans d'argent se rechargent seuls,
+// sauf si une saisie est en cours (champ actif ou modifié). Plus besoin de fermer l'app pour voir le nouvel état.
+const AUTO_TABS = ['dashboard', 'alertas', 'dinheiro', 'payments', 'payouts', 'transactions', 'pix'];
+let autoCtx = null; let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (!autoCtx || !hiddenAt || Date.now() - hiddenAt < 15000) return;
+  const main = document.querySelector('main');
+  if (!main) return;
+  const fields = [...main.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=search]), textarea, select')];
+  const busy = fields.some((el) => el === document.activeElement || (el.tagName === 'SELECT' ? [...el.options].some((o) => o.selected !== o.defaultSelected) : el.value !== el.defaultValue));
+  if (!busy) autoCtx.refresh();
+});
+
 export async function adminView([tab = 'dashboard', ...rest]) {
+  autoCtx = null;
   if (store.inRecovery() && await store.hasSession()) return resetView();
   // v150 : lien d'invitation du comptable de la LTDA (sans compte).
   if (tab === 'contador' && rest[0]) return contadorInviteView(rest[0]);
@@ -59,6 +74,7 @@ export async function adminView([tab = 'dashboard', ...rest]) {
     html: adminShell({ tab, todo, email: me.email, html: (mfa.on ? '' : `<div class="notice warn no-print">${t('mfa.banner')} <a href="#/mfa">${t('mfa.banner.go')}</a></div>`) + view.html, bare: view.bare }),
     mount(root, ctx) {
       mountAdminShell(root, ctx, { data, visitRef: store.visitRef, logout: async () => { await store.signOut(); ctx.go(''); } });
+      autoCtx = AUTO_TABS.includes(tab) && !rest.length ? ctx : null;
       if (view.mount) view.mount(root, ctx);
       if (!view.bare && !CALM.includes(tab) && !(['partners', 'validations', 'veille'].includes(tab) && rest.length)) foldCards(root, tab, tab !== 'inss' && !!todo[tab]);
     },

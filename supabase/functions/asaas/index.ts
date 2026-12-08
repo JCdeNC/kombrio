@@ -118,6 +118,7 @@ async function payoutSend(id: string, adminJwt: string) {
   return payoutCheck(id, adminJwt);
 }
 
+// adminJwt vide = appel par l'avis d'Asaas (v201) : « payé » via asaas_payout_confirm (au nom du premier admin).
 async function payoutCheck(id: string, adminJwt: string) {
   if (!(await sandboxOk(id))) return { ok: false, reason: 'sandbox' };
   const p = await one(`/rest/v1/payouts?id=eq.${id}&select=id,guide_id,status,inter_codigo`);
@@ -139,10 +140,15 @@ async function payoutCheck(id: string, adminJwt: string) {
   let paid = p.status === 'paid';
   if (done && !paid) {
     // « Payé » par la fonction habituelle de l'admin (même journal, mêmes e-mails), avec l'E2E (ou l'id Asaas) comme référence.
-    const c = await fetch(`${URL_}/rest/v1/rpc/confirm_payout`, { method: 'POST',
-      headers: { apikey: ANON, Authorization: adminJwt, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_payout: id, p_reference: e2e || String(t.id) }) });
-    paid = c.ok && (await c.json().catch(() => false)) === true;
+    const ref = e2e || String(t.id);
+    if (adminJwt) {
+      const c = await fetch(`${URL_}/rest/v1/rpc/confirm_payout`, { method: 'POST',
+        headers: { apikey: ANON, Authorization: adminJwt, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_payout: id, p_reference: ref }) });
+      paid = c.ok && (await c.json().catch(() => false)) === true;
+    } else {
+      paid = (await rpc('asaas_payout_confirm', { p_payout: id, p_ref: ref })) === true;
+    }
   }
   return { ok: true, status: st, e2e, done, paid, holder_ok: holder, recebedor: acc.ownerName || null, failed };
 }
@@ -244,6 +250,16 @@ async function chargeCancel(token: string, payment: string) {
 // Avis d'Asaas « paiement reçu » : validé dans Kombrio (asaas_payment_received). Toujours 200 une fois traité (sinon Asaas réessaie).
 async function paymentEvent(ev: Record<string, unknown>) {
   const e = String(ev.event || '');
+  // v201 : virement terminé, refusé ou annulé chez Asaas : le repasse se met à jour tout seul (même contrôle que le bouton).
+  if (e.startsWith('TRANSFER_')) {
+    const t = (ev.transfer || {}) as Record<string, unknown>;
+    const id = String(t.externalReference || '');
+    if (!/^[0-9a-f-]{36}$/.test(id)) return json({ ok: true, ignored: 'external' });
+    const p = await one(`/rest/v1/payouts?id=eq.${id}&select=id,inter_codigo`);
+    if (!p || p.inter_codigo !== t.id) return json({ ok: true, ignored: 'transfer' });
+    if (!['TRANSFER_DONE', 'TRANSFER_FAILED', 'TRANSFER_CANCELLED'].includes(e)) return json({ ok: true, ignored: e });
+    return json({ ok: true, result: await payoutCheck(id, '') });
+  }
   if (e !== 'PAYMENT_RECEIVED' && e !== 'PAYMENT_CONFIRMED') return json({ ok: true, ignored: e });
   const p = (ev.payment || {}) as Record<string, unknown>;
   const id = String(p.externalReference || '');
@@ -307,12 +323,21 @@ Deno.serve(async (req) => {
         const me = `${URL_}/functions/v1/asaas`;
         const w = await asaas('/webhooks');
         // deno-lint-ignore no-explicit-any
-        const has = w.ok && ((w.data as any)?.data || []).some((x: any) => x.url === me);
-        if (has) notifs = true;
-        else {
+        // deno-lint-ignore no-explicit-any
+        const mine = w.ok ? ((w.data as any)?.data || []).find((x: any) => x.url === me) : null;
+        const EVENTS = ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED', 'TRANSFER_DONE', 'TRANSFER_FAILED', 'TRANSFER_CANCELLED'];
+        if (mine) {
+          // v201 : ajouter les avis de virement à l'abonnement existant (même jeton).
+          const missing = EVENTS.filter((x) => !(mine.events || []).includes(x));
+          if (!missing.length) notifs = true;
+          else {
+            const u = await asaas(`/webhooks/${mine.id}`, { method: 'PUT', body: JSON.stringify({ events: EVENTS, authToken: Deno.env.get('ASAAS_VALIDATION_TOKEN') }) });
+            notifs = u.ok ? true : errText(u.data).slice(0, 120);
+          }
+        } else {
           const c = await asaas('/webhooks', { method: 'POST', body: JSON.stringify({ name: 'Kombrio pagamentos', url: me, email: 'jean.c@kombrio.com.br',
             enabled: true, interrupted: false, apiVersion: 3, sendType: 'SEQUENTIALLY', authToken: Deno.env.get('ASAAS_VALIDATION_TOKEN'),
-            events: ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'] }) });
+            events: EVENTS }) });
           notifs = c.ok ? true : errText(c.data).slice(0, 120);
         }
       }

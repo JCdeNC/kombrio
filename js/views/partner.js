@@ -1005,7 +1005,7 @@ export function spaceView(space, tab = 'painel') {
   const left = todo.filter(([k]) => !done.has(k)).length;
   const todoCard = `<div class="card"><div class="spread"><h2 style="margin:0">${t('pd.todo.title')}</h2><span class="hint">${t('pd.todo.left', { n: left })}</span></div>
     <div class="pd-todo">${todo.length ? todo.map(([k, l]) => `<label class="${done.has(k) ? 'pd-done' : ''}"><input type="checkbox" data-todo="${esc(k)}"${done.has(k) ? ' checked' : ''}> ${l}</label>`).join('') : `<p class="hint">${t('pd.todo.none')}</p>`}</div></div>`;
-  const payBadge = (y) => `<span class="badge ${y.status === 'verified' ? 'ok' : y.status === 'rejected' ? 'bad' : 'warn'}">${t(`payment.${y.status}`)}</span>`;
+  const payBadge = (y) => `<span class="badge ${y.status === 'verified' ? 'ok' : y.status === 'rejected' ? 'bad' : 'warn'}">${y.status === 'submitted' && y.method === 'asaas' ? t('pay.asaas.badge') : t(`payment.${y.status}`)}</span>`;
   const lastCard = `<div class="card"><h2>${t('pd.last')}</h2>${lastPay ? `<div class="spread"><span>${t('partner.payment.line', { num: lastPay.num, amount: c(lastPay.cents) })}<br><span class="hint">${fmtMoment(lastPay.submittedAt, lang, city.timezone)}</span></span>${payBadge(lastPay)}</div>` : `<p class="hint">${t('pd.last.none')}</p>`}</div>`;
   const shortcuts = `<div class="card"><h2>${t('pd.shortcuts')}</h2><div class="pd-links">
       <a href="${base}/config">${t('partner.qr.title')}</a><a href="${base}/config">${t('partner.offer.title')}</a>
@@ -1137,14 +1137,18 @@ export function spaceView(space, tab = 'painel') {
   const grpPay = space.group && space.group.group.payMode === 'single' ? space.group : null;
   const heroList = grpPay ? grpPay.toPay : toPay;
   const heroCents = grpPay ? heroList.reduce((s2, v) => s2 + (v.dueCents || 0), 0) : payCents;
-  const verifying = payments.filter((y) => y.status === 'submitted').reduce((s2, y) => s2 + (y.cents || 0), 0);
+  // v201 : un QR Asaas créé mais pas payé n'est pas « Pix enviado » : il est encore à payer.
+  const qrWait = payments.filter((y) => y.status === 'submitted' && y.method === 'asaas');
+  const qrWaitCents = qrWait.reduce((s2, y) => s2 + (y.cents || 0), 0);
+  const verifying = payments.filter((y) => y.status === 'submitted' && y.method !== 'asaas').reduce((s2, y) => s2 + (y.cents || 0), 0);
   const verifLine = verifying ? t('mes.s2.verifying', { amount: c(verifying) }) : '';
+  const qrLine = qrWaitCents ? `<a class="card ios-row" href="${base}/pagar"><span class="badge warn">QR</span><b>${t('pay.asaas.wait.home', { amount: c(qrWaitCents) })}</b><span class="ios-chev" aria-hidden="true">›</span></a>` : '';
   const payHero = heroCents > 0
     ? `<div class="pay-hero${late >= 15 || partner.status === 'paused' ? ' bad' : ''}"><span class="pay-hero-l">${grpPay ? t('hero.topay.group', { name: grpPay.group.name }) : t('hero.topay')}</span>
         <b class="pay-hero-n">${c(heroCents)}</b>
         <span class="pay-hero-l">${late >= 1 ? t('hero.late', { n: late }) : `${t('hero.line', { n: heroList.length })} · ${dueTxt}`}${verifLine ? ` · ${verifLine}` : ''}</span>
         ${heroList.length ? `<a class="btn pay-hero-btn" href="${base}/pagar">${t('hero.pay')}</a>` : ''}</div>`
-    : `<div class="card ios-ok"><span class="ios-ok-ico" aria-hidden="true">✓</span><span><b>${t('hero.ok')}</b><small>${verifLine || t('hero.ok.hint')}</small></span></div>`;
+    : qrLine ? '' : `<div class="card ios-ok"><span class="ios-ok-ico" aria-hidden="true">✓</span><span><b>${t('hero.ok')}</b><small>${verifLine || t('hero.ok.hint')}</small></span></div>`;
   const oldToDeclare = toDeclare.filter((v) => !inPending(v));
   const declareRow = oldToDeclare.length ? `<a class="card ios-row" href="${base}/visitas"><span class="badge warn">${oldToDeclare.length}</span><b>${t('hoje.todeclare', { n: oldToDeclare.length })}</b><span class="ios-chev" aria-hidden="true">›</span></a>` : '';
   const kpis2 = `<h2 class="ios-sec">${t('hoje.month')}</h2><div class="pd-kpis ios-kpis">
@@ -1213,9 +1217,9 @@ export function spaceView(space, tab = 'painel') {
   const csub = tab === 'comissao' ? space.sub || '' : '';
   const gsub = tab === 'config' ? space.sub || '' : '';
   const body = {
-    painel: `${trialHtml(space.mode2Terms && space.mode2Terms.trial, lang)}${pendingCard({ city, visits, key })}${payHero}${partnerBento}${declareRow}${kpis2}${adjustmentsCard(adjustments, city, lang)}${startHtml}`,
+    painel: `${trialHtml(space.mode2Terms && space.mode2Terms.trial, lang)}${pendingCard({ city, visits, key })}${qrLine}${payHero}${partnerBento}${declareRow}${kpis2}${adjustmentsCard(adjustments, city, lang)}${startHtml}`,
     visitas: visitsCard(t('pd.all'), visits, true),
-    pagamentos: `${payHero}${planBlock(space, c, lang)}<a class="card ios-row no-print" href="${base}/importar"><span style="flex:1;min-width:0"><b>${t('aj.import')}</b><br><small class="hint">${t('imp.row.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a><div class="pd-cols"><div class="pd-side">${payHistory}${chartCard}</div><div class="pd-side">${docsCard}${inssCard}${adjustmentsCard(adjustments, city, lang)}</div></div>`,
+    pagamentos: `${qrLine}${payHero}${planBlock(space, c, lang)}<a class="card ios-row no-print" href="${base}/importar"><span style="flex:1;min-width:0"><b>${t('aj.import')}</b><br><small class="hint">${t('imp.row.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a><div class="pd-cols"><div class="pd-side">${payHistory}${chartCard}</div><div class="pd-side">${docsCard}${inssCard}${adjustmentsCard(adjustments, city, lang)}</div></div>`,
     equipe: teamHtml(space),
     config: { oferta: setOffer, d1: setJ1, qr: setQr, relatorios: setReport }[gsub] || ajustesList,
     comissao: (() => {   // v126 → v128 : espace « Comissão » en liste, une page par réglage
@@ -1529,6 +1533,39 @@ function groupView(space) {
   };
 }
 
+// v201 : QR Pix Asaas en attente : réafficher, copier, abandonner ; l'écran revérifie tout seul (et au retour sur l'app).
+function pendingQrView(key, list, back, c) {
+  return {
+    html: `${iosBack(back, 'ios.back.home')}<div class="ios-head"><h1 class="ios-title">${t('pay.asaas.pending.title')}</h1><p class="hint">${t('pay.asaas.pending.hint')}</p></div>
+      ${list.map((q) => `<div class="card ios-card" data-qr="${esc(q.id)}"><div class="spread"><b>${t('partner.payment.line', { num: q.num, amount: c(q.cents) })}</b><span class="badge warn">${t('pay.asaas.badge')}</span></div>
+        <div style="text-align:center;margin-top:10px">${q.qr && q.qr.image ? `<img alt="QR Pix" src="data:image/png;base64,${esc(q.qr.image)}" style="width:240px;max-width:100%;image-rendering:pixelated">` : ''}</div>
+        <button type="button" class="btn block" data-copy="${esc(q.id)}">${t('partner.pay.copy')}</button>
+        <button type="button" class="btn ghost small" data-cancel="${esc(q.id)}" style="margin-top:6px">${t('pay.asaas.cancel')}</button></div>`).join('')}`,
+    mount(root, ctx) {
+      root.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => {
+        const q = list.find((x) => x.id === b.dataset.copy); const p = (q && q.qr && q.qr.payload) || '';
+        try { await navigator.clipboard.writeText(p); b.textContent = tRaw('partner.pay.copied'); } catch { prompt('', p); }
+      }; });
+      root.querySelectorAll('[data-cancel]').forEach((b) => { b.onclick = async () => {
+        if (!window.confirm(tRaw('pay.asaas.cancel.q'))) return;
+        const r = await store.asaasChargeCancel(key, b.dataset.cancel).catch(() => null);
+        ctx.refresh(r && r.ok ? tRaw('pay.asaas.cancelled') : tRaw('err.generic'));
+      }; });
+      const check = async () => {
+        if (!root.isConnected) return;
+        for (const q of list) {
+          const st = await store.partnerPaymentState(key, q.id);
+          if (st === 'verified') { ctx.go(`p/${key}`, tRaw('pay.asaas.paid')); return; }
+          if (st === 'rejected') { ctx.refresh(); return; }
+        }
+      };
+      const timer = setInterval(() => { if (!root.isConnected) clearInterval(timer); else check(); }, 5000);
+      const vis = () => { if (!root.isConnected) document.removeEventListener('visibilitychange', vis); else if (!document.hidden) check(); };
+      document.addEventListener('visibilitychange', vis);
+    },
+  };
+}
+
 async function payView({ partner, city, visits, key, group }) {
   const lang = getLang();
   const c = (n) => cents(n, city.currency, lang);
@@ -1542,7 +1579,11 @@ async function payView({ partner, city, visits, key, group }) {
   if (pre && !pre.length) pre = null;
   if (grp) pre = null;
   const back = `#/p/${encodeURIComponent(key)}`;
-  if (!todo.length) return { html: `${iosBack(back, 'ios.back.home')}<div class="notice">${t('partner.pay.nothing')}</div>` };
+  // v201 : QR Asaas déjà créé mais pas encore payé : on le reprend (réafficher ou abandonner).
+  const qrPending = grp ? [] : await store.partnerAsaasPending(key);
+  if (!todo.length && !qrPending.length) return { html: `${iosBack(back, 'ios.back.home')}<div class="notice">${t('partner.pay.nothing')}</div>` };
+  // Le QR déjà créé passe d'abord (le payer ou l'abandonner) ; les autres passes viennent ensuite.
+  if (qrPending.length) return pendingQrView(key, qrPending, back, c);
   // v180 : verrou « fonds de tiers » fermé : pas de QR Pix ni d'envoi, les commissions restent enregistrées.
   if (!(await store.partnerFundsOpen(key))) return { html: `${iosBack(back, 'ios.back.home')}<div class="notice warn">${t('pay.locked')}</div>` };
   // v198 : QR Pix Asaas (montant exact, validé tout seul) ; pas encore pour les groupes à Pix unique.
@@ -1669,6 +1710,14 @@ async function payView({ partner, city, visits, key, group }) {
         let payId = null; let timer = null; let qrPayload = '';
         const lock = (on) => form.querySelectorAll('[name=sel]').forEach((b) => { b.disabled = on; });
         const watch = () => {
+          // v201 : l'iPhone met l'app en pause pendant le paiement dans l'appli bancaire : revérifier dès le retour.
+          const back2 = async () => {
+            if (!document.body.contains(go)) { document.removeEventListener('visibilitychange', back2); return; }
+            if (document.hidden || !payId) return;
+            const st = await store.partnerPaymentState(key, payId);
+            if (st === 'verified') { clearInterval(timer); ctx.go(`p/${key}`, tRaw('pay.asaas.paid')); }
+          };
+          document.addEventListener('visibilitychange', back2);
           timer = setInterval(async () => {
             if (!document.body.contains(go)) { clearInterval(timer); return; }
             const st = await store.partnerPaymentState(key, payId);
