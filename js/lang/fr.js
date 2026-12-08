@@ -5060,4 +5060,9 @@ export default {
   "tip.p.payments": "Chaque paiement règle les commissions des passages cochés. Par le QR Pix de Kombrio, la confirmation est automatique ; par Pix classique, envoyez le reçu. Les guides reçoivent leur part après la confirmation.",
   "tip.p.qr": "Ce QR ouvre l’app de la caisse sur un téléphone de l’équipe, sans accès personnel. Mieux vaut donner à chaque employé un accès à son nom (onglet Équipe). Ne montrez pas ce QR aux clients.",
   "tip.p.team": "Chaque personne enregistre les passages à son nom et peut corriger le montant pendant 15 minutes. Commission, paiements et relevés restent chez le gérant.",
+  "admin.mail.k.admin_report": "Bilan de la semaine (Admin)",
+  "admin.mail.k.broadcast": "Avis / rappel",
+  "admin.mail.k.visits_pending": "Additions à saisir",
+  "admin.mail.k.partner_welcome": "Bienvenue au partenaire",
+  "admin.mail.k.j1_reminder": "Virements J+1 à faire",
 };

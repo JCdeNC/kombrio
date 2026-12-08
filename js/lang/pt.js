@@ -5060,4 +5060,9 @@ export default {
   "tip.p.payments": "Cada pagamento quita as comissões das passagens marcadas. Pelo QR Pix da Kombrio, a confirmação é automática; por Pix comum, envie o comprovante. Os guias recebem a parte deles depois da confirmação.",
   "tip.p.qr": "Este QR abre o app da caixa num celular da equipe, sem acesso pessoal. Prefira dar a cada funcionário um acesso com o nome dele (aba Equipe). Não mostre este QR aos clientes.",
   "tip.p.team": "Cada pessoa registra as passagens com o próprio nome e pode corrigir o valor durante 15 minutos. Comissão, pagamentos e relatórios ficam só com o gerente.",
+  "admin.mail.k.admin_report": "Balanço semanal (Admin)",
+  "admin.mail.k.broadcast": "Aviso / lembrete",
+  "admin.mail.k.visits_pending": "Contas a lançar",
+  "admin.mail.k.partner_welcome": "Boas-vindas ao parceiro",
+  "admin.mail.k.j1_reminder": "Repasses D+1 a fazer",
 };
