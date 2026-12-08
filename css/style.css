@@ -1532,3 +1532,18 @@ html.fv-lock, html.fv-lock body { overflow: hidden; }
 .pay-hero .gh-key { display: block; font-size: .85rem; opacity: .8; margin-top: 2px; }
 .bt-tile .bt-tl { display: block; flex: 1; min-width: 0; }
 .bt-tile .bt-tl b { display: block; }
+
+/* v213 · mode Expérience : choix de la sortie après le scan, carte des sorties, vue du guide. */
+.xp { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.xp-lbl { font-weight: 700; font-size: .95rem; margin: 2px 0 6px; }
+.xp-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.xp-opt { border: 1.5px solid var(--line); background: var(--surface, #fff); color: var(--ink); border-radius: 12px; padding: 9px 12px; font: 600 .92rem/1.2 inherit; cursor: pointer; }
+.xp-opt.on { border-color: var(--brand, #107E67); background: var(--mint, #E3F5EE); color: var(--brand, #107E67); }
+.xp-res { border-radius: 18px; padding: 14px 16px; color: #fff; background: linear-gradient(135deg, #14957A, #107E67 70%, #0B6E5C); margin: 8px 0 4px; }
+.xp-res small { display: block; opacity: .9; font-size: .82rem; }
+.xp-res b { display: block; font-size: 1.9rem; line-height: 1.15; margin: 2px 0; }
+.xp-res span { font-size: .82rem; opacity: .92; }
+.xp-li { padding: 6px 0 0; }
+.xp-g { margin: 4px 0 2px; }
+.xp-g-row { margin: 4px 0; font-size: .9rem; }
+.xp-g-row .badge { margin: 3px 3px 0 0; }

@@ -1052,4 +1052,9 @@ export default {
   "gh.t.clients.n": "{n} en estadía ahora",
   "gh.t.month": "{amount} este mes",
   "gh.t.places": "{n} socios",
+  "xp.r.fixed": "{amount} por venta",
+  "xp.r.pp": "{amount} por adulto",
+  "xp.r.child": "{amount} por niño",
+  "xp.r.tier": "{rate} desde la {n}ª venta",
+  "xp.g.note": "Cuando el cliente paga en el lugar. Tarjeta: +6 % para el cliente, fuera de la comisión. Si usted cobra al cliente, paga el NET y se queda con la diferencia.",
 };

@@ -3,6 +3,7 @@ import { t, tRaw, getLang } from '../i18n.js';
 import { dayRange, fmtDayShort, esc, money, cents, locale, fmtDay, fmtMoment, todayIn, addDays, stayIsValid, qrSvg, appLink, notify, validCpf, validCnpj, onlyDigits, maskCadastur, validCadastur, validPixKey, phoneField, phoneValue, maskPixTyped } from '../util.js';
 import { pushCard, mountPush } from '../push.js';
 import { guideRecoView } from './recommend.js';   // v207
+import { guideItemsHtml } from './experience.js';   // v213
 import * as store from '../store.js';
 import { validity, statusBadge, guideAmounts, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, monthKeyOf, delta, barChart, appTabs, iosBack, infoTip, tip } from './shared.js';
 import { maskTaxId, fmtTaxId, qrCardBlob, shareOrDownload, photoToJpeg, weekdayList } from '../util.js';
@@ -1213,7 +1214,8 @@ function photoNag(me) {
 // v140 (lot F) : « Meus lugares » — le guide coche ses établissements préférés (avec un petit mot) ; ils passent en tête sur la
 // page de ses clients, et sa page publique (lien + QR) les montre avant le voyage. Rien de payé ni d'enregistré par ce lien.
 async function placesView(me, city) {
-  const [partners, favs, lateList] = await Promise.all([store.publicPartners(me.cityId), store.myFavorites(), store.guideLatePartners()]);
+  const [partners, favs, lateList, xpItems] = await Promise.all([store.publicPartners(me.cityId), store.myFavorites(), store.guideLatePartners(), store.guidePartnerItems(me.cityId).catch(() => [])]);   // v213 : cartes des sorties
+  const cur = (n) => cents(n, city.currency, getLang());
   const isLate = new Set(lateList.map((x) => x.id));
   if (favs === null) return { html: `${iosBack('#/', 'g.tab.inicio')}<div class="notice warn">${t('pick.unavailable')}</div>` };
   const fav = {}; favs.forEach((f) => { fav[f.partner_id] = f.note || ''; });
@@ -1232,6 +1234,7 @@ async function placesView(me, city) {
       <div class="card"><h2>${t('pick.list.title', { n: favs.length })}</h2>
         ${list.length ? `<ul class="list">${list.map((p) => `<li class="pick-row"><input type="checkbox" data-pk="${esc(p.id)}"${p.id in fav ? ' checked' : ''} aria-label="${esc(p.name)}">
           <div class="pick-body"><b>${esc(p.name)}</b>${isLate.has(p.id) ? ` <span class="badge warn">${t('g.late.badge')}</span>` : ''}<div class="hint">${t(`ptype.${p.type}`)}${p.area ? ` · ${esc(p.area)}` : ''}${p.offer ? ` · ${esc(p.offer)}` : ''}</div>
+          ${guideItemsHtml(xpItems.filter((i) => i.partner_id === p.id), cur)}
           <input data-note="${esc(p.id)}" maxlength="140" placeholder="${esc(tRaw('pick.note.ph'))}" value="${esc(fav[p.id] || '')}"${p.id in fav ? '' : ' hidden'}></div></li>`).join('')}</ul>`
           : `<p class="hint">${t('pick.none')}</p>`}</div>`,
     mount(root, ctx) {

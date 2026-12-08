@@ -609,6 +609,16 @@ export function commissionFor(partner, visit, invoiceCents, people, children = 0
   return raw > 0 ? Math.min(cap ?? raw, Math.max(min || 0, raw)) : raw;
 }
 // v123 : règles de commission du gérant (part non commissionnable, plafond, minimum, palier) et horaires turbo.
+// v213 (script 134) : mode Expérience — carte des sorties et embarquement.
+export const partnerItems = async (token) => (await rpcOk('partner_items_list', { p_token: token })) || [];
+export const partnerItemSave = (managerToken, x) => rpcOk('partner_item_save', { p_manager_token: managerToken, x });
+export const partnerItemRemove = (managerToken, id) => rpcOk('partner_item_remove', { p_manager_token: managerToken, p_id: id });
+export const declareExperience = (token, visitId, { itemId, adults, children, paidCents, paidBy }) => rpcOk('declare_experience', {
+  p_token: token, p_visit: visitId, p_item: itemId, p_adults: adults, p_children: children || 0, p_paid_cents: paidCents == null ? null : paidCents, p_paid_by: paidBy });
+export async function guidePartnerItems(cityId) {
+  const { data, error } = await sb.rpc('guide_partner_items', { p_city: cityId });
+  return error ? [] : (data || []);
+}
 // v211 (script 133) : changements de commission programmés à une date.
 export const ruleChangeSchedule = (managerToken, kind, payload, on) => rpcOk('rule_change_schedule', { p_manager_token: managerToken, p_kind: kind, p_payload: payload, p_on: on });
 export const ruleChangesList = async (managerToken) => (await rpcOk('rule_changes_list', { p_manager_token: managerToken })) || [];

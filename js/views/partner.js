@@ -25,6 +25,7 @@ import { importView } from './import.js';
 import { partnerCampaignsView } from './campaigns.js';
 import { partnerRecoView } from './recommend.js';   // v207
 import { changeDateField, saveOrSchedule, pendingChangesCard, mountPendingChanges } from './rule-changes.js';   // v211
+import { itemsCard, mountItemsCard, xpFormHtml, mountXpForm } from './experience.js';   // v213 : mode Expérience
 import { ic, bento } from '../icons.js';   // v146 : refonte Bento
 import { openFile, saveFile, saveText } from '../fileview.js';   // v208
 
@@ -247,6 +248,7 @@ async function partnerViewCore([token, action, visitId], ctx) {
   if (space.role === 'manager' && action === 'comissao') space.ruleChanges = await store.ruleChangesList(token).catch(() => []);   // v211
   space.blackouts = await store.partnerBlackouts(token).catch(() => null);   // v118 : jours sans commission
   space.boosts = space.role === 'manager' ? await store.partnerBoosts(token).catch(() => null) : null;   // v123 : horaires turbo
+  space.items = await store.partnerItems(token).catch(() => []);   // v213 : carte des sorties (mode Expérience)
   todayBo = blackoutToday(space.blackouts, todayIn(space.city.timezone),
     new Intl.DateTimeFormat('en-GB', { timeZone: space.city.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()));
   // v95 : loja d'un groupe (ex. Pierim) : tableau du groupe, changement de loja, Pix unique.
@@ -314,7 +316,7 @@ async function partnerViewCore([token, action, visitId], ctx) {
 
 // Après le scan (caisse ou gérant) : passage enregistré, offre à accorder, puis saisie de l'addition (v59).
 // La caisse peut saisir tout de suite (scan à l'addition) ou plus tard (« Lançar depois », avec le n° de table).
-export function scannedView({ partner, city, key, role, visits }, visit, action) {
+export function scannedView({ partner, city, key, role, visits, items }, visit, action) {
   const lang = getLang();
   const c = (n) => cents(n, city.currency, lang);
   const fresh = action === 'passage';
@@ -356,19 +358,75 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
   const photoField = `<label class="btn ghost small rs-photo-btn" for="rs-ph">${t('rs.photo.btn')}</label>
           <input id="rs-ph" name="photo" type="file" accept="image/*" capture="environment" hidden>
           <span class="hint" id="rs-ph-name">${staff ? (visit.hasPhoto ? t('rs.photo.ok') : t(photoNeeded ? 'staff.photo.hint' : 'staff.photo.opt')) : t('rs.photo.hint')}</span>`;
+  const askHtml = ask ? `<div class="notice warn" id="rs-ask"><div id="rs-ask-card" class="bill-card"></div><b>${t('bill.ask')}</b>
+          <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn ghost small" data-ask="yes">${t('bill.ask.yes')}</button>
+            <button type="button" class="btn small" data-ask="no">${t('bill.ask.no')}</button></div>
+          <div id="rs-gp" hidden style="margin-top:10px"><label for="rs-g">${t('bill.guide')}</label>
+            <div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn secondary" id="rs-gscan" aria-label="${esc(tRaw('scan.big'))}">${ic('camera')}</button>
+              <input id="rs-g" autocomplete="off" placeholder="${esc(tRaw('bill.guide.code.ph'))}" autocapitalize="characters"></div>
+            <p class="hint" style="margin:4px 0 0">${t('bill.ask.yes.hint')}</p></div></div>` : '';
+  // Question « O guia está com o grupo ? » (v67), utilisée par la saisie d'addition et par l'embarquement (v213).
+  const mountAsk = (root) => {
+      let answer = 'no';
+    if (ask) {
+      store.visitGuideCard(key, visit.id).then((g) => { const el = root.querySelector('#rs-ask-card'); if (el && g) el.innerHTML = guideCardHtml(g); }).catch(() => {});
+      root.querySelectorAll('[data-ask]').forEach((b) => { b.onclick = () => {
+        answer = b.dataset.ask;
+        root.querySelectorAll('[data-ask]').forEach((x) => x.classList.toggle('ghost', x !== b));
+        root.querySelector('#rs-gp').hidden = answer !== 'yes';
+        if (answer === 'yes') root.querySelector('#rs-g').focus();
+      }; });
+      root.querySelector('#rs-gscan').onclick = async () => { const txt = await scanQr(); const ref = refOf(txt); if (ref) root.querySelector('#rs-g').value = ref; else if (txt) notify(tRaw('bill.err.qr')); };
+    }
+    // Avant d'enregistrer : la question est répondue ; « Sim » → le guide est identifié (mode 2).
+    const guideStep = async () => {
+      if (answer == null) { notify(tRaw('bill.ask.err')); root.querySelector('#rs-ask').scrollIntoView({ block: 'center' }); return false; }
+      if (answer !== 'yes') return true;
+      const ref = root.querySelector('#rs-g').value.trim();
+      if (!ref) { notify(tRaw('bill.ask.guide')); root.querySelector('#rs-g').focus(); return false; }
+      const idr = await store.identifyRef(key, ref).catch(() => null);   // v136 : photo du guide avant de le déclarer présent
+      if (idr && idr.ok && idr.guide && await confirmGuidePhoto(idr.guide) === 'no') { await photoRefused(key, ref); return false; }
+      const r = await store.setVisitGuide(key, visit.id, ref).catch(() => null);
+      if (!r || !r.ok) { notify(saveError(r, c, 0)); return false; }
+      answer = 'done';
+      return true;
+    };
+    return guideStep;
+  };
+  // v213 : mode Expérience — l'établissement a une carte des sorties : on choisit la sortie au lieu de taper l'addition.
+  if ((items || []).length && !fixing) {
+    const backX = `#/p/${encodeURIComponent(key)}`;
+    return {
+      html: `${iosBack(backX, role === 'manager' ? 'ios.back.home' : staff ? 'staff.tab.today' : 'counter.back')}${head}${offer}
+      <form class="card ios-card" id="xpf">${info}${askHtml}${xpFormHtml(items, visit, c, staff)}
+        <button class="btn block" id="xp-save">${t('xp.confirm')}</button>
+        <div class="ios-links">${role === 'manager' ? problemLink(visit.id) : ''}</div></form>`,
+      mount(root, ctx) {
+        if (role === 'manager') mountHelp(root, { kind: 'partner', send: (topic, msg, vId, urgent) => store.partnerCreateAlert(key, topic, msg, vId, urgent), label: () => `${visit.client || ''} · ${store.visitRef(visit)}`, onSent: () => ctx.refresh() });
+        const guideStep = mountAsk(root);
+        const read = mountXpForm(root, items, c, staff);
+        const f = root.querySelector('#xpf');
+        f.onsubmit = async (e) => {
+          e.preventDefault();
+          const x = read(); if (!x) return;
+          const btn = root.querySelector('#xp-save'); btn.disabled = true;
+          try {
+            if (!(await guideStep())) { btn.disabled = false; return; }
+            const r = await store.declareExperience(key, visit.id, x);
+            if (!r || !r.ok) { btn.disabled = false; notify(saveError(r, c, 0)); return; }
+            ctx.go(`p/${key}`, staff || x.paidBy === 'guide' ? tRaw(x.paidBy === 'guide' ? 'xp.saved.guide' : 'xp.saved.staff') : tRaw('rs.saved', { com: c(r.declared_cents) }));
+          } catch { btn.disabled = false; notify(tRaw('err.generic')); }
+        };
+      },
+    };
+  }
   const amount0 = fixing && visit.invoiceCents != null ? (visit.invoiceCents / 100).toFixed(2).replace('.', ',') : '';
   return {
     html: `${iosBack(back, role === 'manager' ? 'ios.back.home' : staff ? 'staff.tab.today' : 'counter.back')}${head}${offer}
       <form class="card ios-card" id="rs">
         ${info}
         ${mealsOf(visit) ? `<div class="notice ok"><b>${t('meal.due', { n: mealsOf(visit) })}</b></div>` : ''}
-        ${ask ? `<div class="notice warn" id="rs-ask"><div id="rs-ask-card" class="bill-card"></div><b>${t('bill.ask')}</b>
-          <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn ghost small" data-ask="yes">${t('bill.ask.yes')}</button>
-            <button type="button" class="btn small" data-ask="no">${t('bill.ask.no')}</button></div>
-          <div id="rs-gp" hidden style="margin-top:10px"><label for="rs-g">${t('bill.guide')}</label>
-            <div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn secondary" id="rs-gscan" aria-label="${esc(tRaw('scan.big'))}">${ic('camera')}</button>
-              <input id="rs-g" autocomplete="off" placeholder="${esc(tRaw('bill.guide.code.ph'))}" autocapitalize="characters"></div>
-            <p class="hint" style="margin:4px 0 0">${t('bill.ask.yes.hint')}</p></div></div>` : ''}
+        ${askHtml}
         <div class="field"><label for="rs-b1">${t('rs.bill')}</label>
           <div id="rs-bills"><input id="rs-b1" class="rs-bill rs-big ios-amount" inputmode="numeric" data-money placeholder="${esc(cents(0, city.currency, getLang()))}" aria-label="${esc(tRaw('rs.bill'))}" value="${amount0}"></div>
           <button type="button" class="btn ghost small" id="rs-add">${t('rs.bill.add')}</button></div>
@@ -415,30 +473,7 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
       f.photo.onchange = () => { root.querySelector('#rs-ph-name').textContent = f.photo.files[0] ? tRaw('rs.photo.ok') : staff ? tRaw(photoNeeded ? 'staff.photo.hint' : 'staff.photo.opt') : tRaw('rs.photo.hint'); };
       // v67 : réponse à « O guia está com o grupo ? » (obligatoire avant d'enregistrer).
       // v149 : « Não » est la réponse par défaut (« Sim » demande de toute façon le crachá du guide).
-      let answer = 'no';
-      if (ask) {
-        store.visitGuideCard(key, visit.id).then((g) => { const el = root.querySelector('#rs-ask-card'); if (el && g) el.innerHTML = guideCardHtml(g); }).catch(() => {});
-        root.querySelectorAll('[data-ask]').forEach((b) => { b.onclick = () => {
-          answer = b.dataset.ask;
-          root.querySelectorAll('[data-ask]').forEach((x) => x.classList.toggle('ghost', x !== b));
-          root.querySelector('#rs-gp').hidden = answer !== 'yes';
-          if (answer === 'yes') root.querySelector('#rs-g').focus();
-        }; });
-        root.querySelector('#rs-gscan').onclick = async () => { const txt = await scanQr(); const ref = refOf(txt); if (ref) root.querySelector('#rs-g').value = ref; else if (txt) notify(tRaw('bill.err.qr')); };
-      }
-      // Avant d'enregistrer : la question est répondue ; « Sim » → le guide est identifié (mode 2).
-      const guideStep = async () => {
-        if (answer == null) { notify(tRaw('bill.ask.err')); root.querySelector('#rs-ask').scrollIntoView({ block: 'center' }); return false; }
-        if (answer !== 'yes') return true;
-        const ref = root.querySelector('#rs-g').value.trim();
-        if (!ref) { notify(tRaw('bill.ask.guide')); root.querySelector('#rs-g').focus(); return false; }
-        const idr = await store.identifyRef(key, ref).catch(() => null);   // v136 : photo du guide avant de le déclarer présent
-        if (idr && idr.ok && idr.guide && await confirmGuidePhoto(idr.guide) === 'no') { await photoRefused(key, ref); return false; }
-        const r = await store.setVisitGuide(key, visit.id, ref).catch(() => null);
-        if (!r || !r.ok) { notify(saveError(r, c, 0)); return false; }
-        answer = 'done';
-        return true;
-      };
+      const guideStep = mountAsk(root);   // v213 : partagé avec l'embarquement
       const total = () => { const list = [...f.querySelectorAll('.rs-bill')].map((i) => i.value.trim()).filter(Boolean).map(parseCents);
         return list.some((x) => x == null) ? null : list.length ? list.reduce((a, b) => a + b, 0) : null; };
       const withIds = () => [...f.querySelectorAll('[name=with]:checked')].map((b) => b.value);
@@ -1186,6 +1221,7 @@ export function spaceView(space, tab = 'painel') {
   const roleVal = [partner.rateTc > 0 ? `TC ${pct(partner.rateTc)}` : '', partner.rateAgency > 0 ? `${t('aj.agency.short')} ${pct(partner.rateAgency)}` : ''].filter(Boolean).join(' · ');
   const comissaoList = `<div class="ios-lists no-print">
       <h2 class="ios-sec">${t('aj.sec.rules')}</h2><ul class="ios-list">
+        ${ajRow(`href="${base}/comissao/passeios"`, t('xp.title'), (space.items || []).length ? String((space.items || []).length) : '')}
         ${ajRow(`href="${base}/comissao/taxa"`, t('aj.c.taxa'), esc(rateLbl))}
         ${ajRow(`href="${base}/comissao/tc"`, t('aj.c.tc'), esc(roleVal))}
         ${ajRow(`href="${base}/comissao/bonus"`, t('aj.c.bonus'))}
@@ -1230,6 +1266,7 @@ export function spaceView(space, tab = 'painel') {
       if (csub === 'regras') return rulesCard(partner, c, '', !canUse(space, 'tiers'), todayIn(city.timezone)) + pendingChangesCard(space.ruleChanges, c, ['rules']);   // v211
       if (csub === 'turbo') return boostCard(space, c);
       if (csub === 'fiel') return canUse(space, 'loyal') ? loyalCard(partner, c) : lockHtml(space, t('loyal.title'));
+      if (csub === 'passeios') return itemsCard(space, c);   // v213
       if (csub === 'taxa') return setRate;
       if (csub === 'tc') return setRoles;
       if (csub === 'bonus') return canUse(space, 'bonus') ? setExtras : lockHtml(space, t('partner.extras.title'));
@@ -1401,6 +1438,7 @@ export function spaceView(space, tab = 'painel') {
       };
       mountBlackoutCard(root, ctx, space);   // v118 : jours sans commission
       mountPendingChanges(root, ctx, key);   // v211
+      mountItemsCard(root, ctx, key);   // v213
       mountRulesCard(root, ctx, partner, key); mountLoyalCard(root, ctx, partner, key); mountBoostCard(root, ctx, space, c);   // v123 : règles et horaires turbo
       if (space.simView) space.simView.mount(root, ctx);   // v126 : simulateur dans l'espace Comissão
       const j1b = root.querySelector('#j1-toggle');

@@ -1028,4 +1028,9 @@ export default {
   "gh.t.clients.n": "{n} gerade vor Ort",
   "gh.t.month": "{amount} diesen Monat",
   "gh.t.places": "{n} Partner",
+  "xp.r.fixed": "{amount} pro Verkauf",
+  "xp.r.pp": "{amount} pro Erwachsenem",
+  "xp.r.child": "{amount} pro Kind",
+  "xp.r.tier": "{rate} ab dem {n}. Verkauf",
+  "xp.g.note": "Wenn der Kunde vor Ort zahlt. Karte: +6 % zahlt der Kunde, außerhalb der Provision. Wenn Sie beim Kunden kassieren, zahlen Sie den NET-Preis und behalten die Differenz.",
 };

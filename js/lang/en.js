@@ -1052,4 +1052,9 @@ export default {
   "gh.t.clients.n": "{n} staying now",
   "gh.t.month": "{amount} this month",
   "gh.t.places": "{n} partners",
+  "xp.r.fixed": "{amount} per sale",
+  "xp.r.pp": "{amount} per adult",
+  "xp.r.child": "{amount} per child",
+  "xp.r.tier": "{rate} from sale no. {n}",
+  "xp.g.note": "When the client pays on site. Card: +6% paid by the client, outside the commission. If you collect from the client, you pay the NET and keep the difference.",
 };
