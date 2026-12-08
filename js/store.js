@@ -1215,7 +1215,11 @@ export async function listLedger(limit = 200) {
 
 export async function resetDemo() { /* plus de mode démo */ }
 
-/* ---------- Parrainage (supabase/012_parrainage.sql) ---------- */
+/* ---------- Recommandation (v207, supabase/130_recommandations.sql) ---------- */
+export const myRecommendations = () => rpcOk('my_recommendations');
+export const partnerRecommendations = (tok) => rpcOk('partner_recommendations', { p_manager_token: tok });
+
+/* ---------- Parrainage (supabase/012_parrainage.sql, ancien : plus affiché depuis v207) ---------- */
 export async function myReferral() { return check(await sb.rpc('my_referral')); }
 export async function adminReferrals() { return check(await sb.rpc('admin_referrals')) || []; }
 export async function setReferralEnabled(guideId, on) { return check(await sb.rpc('set_referral_enabled', { p_guide: guideId, p_on: on })); }
