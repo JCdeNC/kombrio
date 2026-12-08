@@ -1038,4 +1038,9 @@ export default {
   "ptype.flight.many": "Flights",
   "ptype.transport": "Van / transfer",
   "ptype.transport.many": "Vans and transfers",
+  "chg.g.title": "Announced commission changes",
+  "chg.g.hint": "Businesses announce changes in advance. Until that date, the current rule applies.",
+  "chg.g.line": "From {date}: {value}",
+  "chg.g.rules": "new commission rules",
+  "chg.k.child": "child {amount}",
 };

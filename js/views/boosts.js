@@ -6,6 +6,7 @@ import { t, tRaw, getLang } from '../i18n.js';
 import { esc, notify, locale, parseCents, weekdayShort } from '../util.js';
 import { tip } from './shared.js';
 import * as store from '../store.js';
+import { changeDateField, saveOrSchedule } from './rule-changes.js';   // v211
 
 const money = (cents) => (cents ? (cents / 100).toFixed(2).replace('.', ',') : '');
 const pct = (rate) => (rate ? String(Math.round(rate * 10000) / 100).replace('.', ',') : '');
@@ -24,7 +25,7 @@ export function boostWhen(b, lang = getLang()) {
 export const boostValue = (b, c) => (b.ppCents ? tRaw('rate.per_person', { amount: c(b.ppCents) }) : b.rate ? `${pct(b.rate)} %` : '');
 
 // Carte des règles (gérant).
-export function rulesCard(partner, c, base = '', tierLocked = false) {
+export function rulesCard(partner, c, base = '', tierLocked = false, today = '') {
   const pp = partner.commissionModel === 'per_person';
   return `<form class="card" id="rules">
     <h2>${t('rules.title')}${tip('rules.hint')}</h2>
@@ -56,6 +57,7 @@ export function rulesCard(partner, c, base = '', tierLocked = false) {
       <div class="field"><label for="ru-tv">${t(pp ? 'rules.tier.pp' : 'rules.tier.rate')}</label><input id="ru-tv" name="tv"${tierLocked ? ' disabled' : ''} inputmode="decimal"
         placeholder="${pp ? '15,00' : '12'}" value="${pp ? money(partner.tierPpCents) : pct(partner.tierRate)}"></div>
     </div>
+    ${today ? changeDateField('rc-rules', today) : ''}
     <button class="btn secondary">${t('common.save')}</button>
   </form>`;
 }
@@ -80,11 +82,14 @@ export function mountRulesCard(root, ctx, partner, key) {
     if (tc && tv <= base) { notify(tRaw('rules.err.tier.low')); f.tv.focus(); return; }
     const season = f.tp.value === 'season';
     if (tc && season && !f.tf.value) { notify(tRaw('rules.err.from')); f.tf.focus(); return; }
-    const ok = await store.setCommissionRules(key, { excludedLabel: f.ex.value.trim(), capCents: capC, minCents: minC,
-      tierClients: tc || null, tierRate: tc && !pp ? Math.round(tv * 100) / 10000 : null, tierPpCents: tc && pp ? tv : null }).catch(() => false);
-    const ok2 = ok && (f.tu.value !== partner.tierUnit || (season ? f.tf.value : null) !== (partner.tierFrom || null))
-      ? await store.setTierScope(key, f.tu.value, season ? f.tf.value : null).catch(() => false) : ok;
-    if (ok && ok2) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
+    const tr = tc && !pp ? Math.round(tv * 100) / 10000 : null; const tpC = tc && pp ? tv : null;
+    const payload = { ex: f.ex.value.trim() || null, cap: capC, min: minC, tc: tc || null, tr, tp: tpC, unit: f.tu.value, from: season ? f.tf.value : null };
+    await saveOrSchedule({ form: f, key, today: f.rcFrom ? f.rcFrom.min : '', ctx, kind: 'rules', payload, applyNow: async () => {   // v211
+      const ok = await store.setCommissionRules(key, { excludedLabel: payload.ex, capCents: capC, minCents: minC, tierClients: tc || null, tierRate: tr, tierPpCents: tpC }).catch(() => false);
+      const ok2 = ok && (f.tu.value !== partner.tierUnit || payload.from !== (partner.tierFrom || null))
+        ? await store.setTierScope(key, f.tu.value, payload.from).catch(() => false) : ok;
+      if (ok && ok2) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
+    } });
   };
 }
 

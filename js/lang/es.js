@@ -1038,4 +1038,9 @@ export default {
   "ptype.flight.many": "Vuelos",
   "ptype.transport": "Van / traslado",
   "ptype.transport.many": "Vans y traslados",
+  "chg.g.title": "Cambios de comisión anunciados",
+  "chg.g.hint": "Los establecimientos avisan con antelación. Hasta esa fecha, vale la regla actual.",
+  "chg.g.line": "A partir del {date}: {value}",
+  "chg.g.rules": "nuevas reglas de comisión",
+  "chg.k.child": "niño {amount}",
 };

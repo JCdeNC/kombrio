@@ -304,8 +304,9 @@ async function loadGuide(me, city) {
     store.listPixVerifications(me.id), store.publicPartners(city.id), store.listMyAlerts()]);
   const linked = await store.myLinkedStays();   // v100 : groupes d'une agence ou d'un TC auxquels on est rattaché
   const incentives = await store.guideIncentives(city.id).catch(() => []);   // v123 : turbos, paliers, parts non commissionnées
+  const ruleChanges = await store.guideRuleChanges(city.id).catch(() => []);   // v211 : changements de commission à venir
   const latePartners = await store.guideLatePartners();   // v165 : paiements en retard (tous les guides validés)
-  return { stays, visits, adjustments, payouts, pixChecks, partners, alerts, linked, incentives, latePartners };
+  return { stays, visits, adjustments, payouts, pixChecks, partners, alerts, linked, incentives, latePartners, ruleChanges };
 }
 
 async function dashboardView(me, city, tab = 'inicio', focus = '') {
@@ -494,6 +495,13 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const incList = (d.incentives || []).filter((x) => pName(x.partnerId)).sort((a, b) => pName(a.partnerId).localeCompare(pName(b.partnerId)));
   const lateCard = (d.latePartners || []).length ? `<div class="card"><h2 style="margin:0 0 4px">${t('g.late.title')}</h2><p class="hint">${t('g.late.hint')}</p>
       <ul class="list">${d.latePartners.map((p) => `<li class="spread"><span><b>${esc(p.name)}</b>${p.area ? ` <span class="hint">· ${esc(p.area)}</span>` : ''}</span><span class="badge warn">${t('g.late.badge')}</span></li>`).join('')}</ul></div>` : '';
+  // v211 : changements de commission annoncés par les établissements, avec leur date (le guide le sait à l'avance).
+  const rcList = (d.ruleChanges || []);
+  const rcVal = (x) => (x.kind !== 'taxa' ? tRaw('chg.g.rules') : x.model === 'per_person'
+    ? tRaw('bst.g.pp', { amount: cur(Number(x.pp) || 0) }) + (Number(x.child) ? ` · ${tRaw('chg.k.child', { amount: cur(Number(x.child)) })}` : '')
+    : `${Math.round(Number(x.rate) * 1000) / 10} %`);
+  const rcCard = rcList.length ? `<div class="card"><h2 style="margin:0 0 4px">${t('chg.g.title')}</h2><p class="hint">${t('chg.g.hint')}</p>
+      <ul class="list">${rcList.map((x) => `<li><b>${esc(x.name)}</b><div class="bst-line">${t('chg.g.line', { date: fmtDay(x.on, lang), value: esc(rcVal(x)) })}</div></li>`).join('')}</ul></div>` : '';
   const incCard = incList.length ? `<div class="card bst-gcard"><h2 style="margin:0 0 4px">${t('bst.g.title')}</h2><p class="hint">${t('bst.g.hint')}</p>
       <ul class="list">${incList.map((x) => `<li><b>${esc(pName(x.partnerId))}</b> <span class="hint">· ${t('bst.g.base', { value: esc(valOf(x, x.model === 'per_person' ? null : x.rate, x.model === 'per_person' ? x.ppCents : null)) })}</span>
         ${x.boosts.map((b) => `<div class="bst-line"><span class="badge ok">${esc(valOf(x, b.rate, b.ppCents))}</span> ${esc(boostWhen(b, lang))}${b.note ? ` <span class="hint">· ${esc(b.note)}</span>` : ''}</div>`).join('')}
@@ -589,7 +597,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const recent = visits.slice(0, 5);
   const body = {
     inicio: `${photoNag(me)}${heroG}${guideBento}${campHtml}${newsList}${left ? todoCard : ''}${mgrRow}${refRow}${startHtml || installCard('guide')}`,
-    clientes: focus === 'novo' ? `<div class="ios-sub">${newStayForm}</div>` : `<div class="pd-cols"><div class="pd-side">${staysCard(stays, true)}${linkedCard}</div><div class="pd-side">${lateCard}${blackCard}${incCard}${offersCard}</div></div>`,
+    clientes: focus === 'novo' ? `<div class="ios-sub">${newStayForm}</div>` : `<div class="pd-cols"><div class="pd-side">${staysCard(stays, true)}${linkedCard}</div><div class="pd-side">${rcCard}${lateCard}${blackCard}${incCard}${offersCard}</div></div>`,
     ganhos: `${heroStatic}<div class="pd-cols"><div class="pd-side"><div class="card g-card"><div class="spread"><h2 style="margin:0">${t('g.all')}</h2>
         ${infoTip(t('guide.sum.note', { pct }))}</div>${filters}<div id="g-list">${visits.length ? visits.map(txRow).join('') : `<p class="hint">${t('g.tx.none')}</p>`}</div>
         ${visits.length ? `<p class="hint" style="margin:8px 0 0">${t('gh.tap')}</p>` : ''}</div></div>

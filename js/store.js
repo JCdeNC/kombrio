@@ -609,6 +609,14 @@ export function commissionFor(partner, visit, invoiceCents, people, children = 0
   return raw > 0 ? Math.min(cap ?? raw, Math.max(min || 0, raw)) : raw;
 }
 // v123 : règles de commission du gérant (part non commissionnable, plafond, minimum, palier) et horaires turbo.
+// v211 (script 133) : changements de commission programmés à une date.
+export const ruleChangeSchedule = (managerToken, kind, payload, on) => rpcOk('rule_change_schedule', { p_manager_token: managerToken, p_kind: kind, p_payload: payload, p_on: on });
+export const ruleChangesList = async (managerToken) => (await rpcOk('rule_changes_list', { p_manager_token: managerToken })) || [];
+export const ruleChangeCancel = (managerToken, id) => rpcOk('rule_change_cancel', { p_manager_token: managerToken, p_id: id });
+export async function guideRuleChanges(cityId) {
+  const { data, error } = await sb.rpc('guide_rule_changes', { p_city: cityId });
+  return error ? [] : (data || []);
+}
 // v209 (script 131) : palier compté en clients ou en ventes, depuis le début du mois ou d'une saison.
 export const setTierScope = (managerToken, unit, from) => rpcOk('set_tier_scope', { p_manager_token: managerToken, p_unit: unit, p_from: from || null });
 export async function setCommissionRules(managerToken, { excludedLabel, capCents, minCents, tierClients, tierRate, tierPpCents }) {

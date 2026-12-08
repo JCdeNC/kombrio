@@ -1014,4 +1014,9 @@ export default {
   "ptype.flight.many": "Flüge",
   "ptype.transport": "Van / Transfer",
   "ptype.transport.many": "Vans und Transfers",
+  "chg.g.title": "Angekündigte Provisionsänderungen",
+  "chg.g.hint": "Die Betriebe kündigen Änderungen im Voraus an. Bis zu diesem Datum gilt die aktuelle Regel.",
+  "chg.g.line": "Ab {date}: {value}",
+  "chg.g.rules": "neue Provisionsregeln",
+  "chg.k.child": "Kind {amount}",
 };

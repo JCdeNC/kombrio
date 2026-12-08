@@ -24,6 +24,7 @@ import { simulatorView, currentRulesHtml } from './simulator.js';
 import { importView } from './import.js';
 import { partnerCampaignsView } from './campaigns.js';
 import { partnerRecoView } from './recommend.js';   // v207
+import { changeDateField, saveOrSchedule, pendingChangesCard, mountPendingChanges } from './rule-changes.js';   // v211
 import { ic, bento } from '../icons.js';   // v146 : refonte Bento
 import { openFile, saveFile, saveText } from '../fileview.js';   // v208
 
@@ -243,6 +244,7 @@ async function partnerViewCore([token, action, visitId], ctx) {
   space.closings = space.role === 'manager' ? await store.partnerClosings(token) : [];
   space.nfse = space.role === 'manager' ? await store.partnerNfseList(token) : [];   // v97 : Document B
   if (space.role === 'manager' && action === 'equipe') space.team = await store.staffList(token).catch(() => []);
+  if (space.role === 'manager' && action === 'comissao') space.ruleChanges = await store.ruleChangesList(token).catch(() => []);   // v211
   space.blackouts = await store.partnerBlackouts(token).catch(() => null);   // v118 : jours sans commission
   space.boosts = space.role === 'manager' ? await store.partnerBoosts(token).catch(() => null) : null;   // v123 : horaires turbo
   todayBo = blackoutToday(space.blackouts, todayIn(space.city.timezone),
@@ -1069,8 +1071,9 @@ export function spaceView(space, tab = 'painel') {
           <p class="hint">${t('partner.model.hint')}</p>
           <div class="field"><label for="m-child">${t('partner.model.child')}</label>
             <input id="m-child" name="child" inputmode="numeric" data-money placeholder="${t('partner.model.child.ph')}" value="${partner.childCents ? (partner.childCents / 100).toFixed(2).replace('.', ',') : ''}"></div></div>
+        ${changeDateField('rc-taxa', todayIn(city.timezone))}
         <button class="btn block">${t('common.save')}</button>
-      </form>`;
+      </form>${pendingChangesCard(space.ruleChanges, c, ['taxa'])}`;
   const setRoles = `<form class="card" id="roles">
         <h2>${t('roles.title')}${tip('roles.hint')}</h2>
         <div class="grid2 rs-keep2">
@@ -1078,8 +1081,9 @@ export function spaceView(space, tab = 'painel') {
           <div class="field"><label for="r-ag">${t('roles.agency')} (%)</label><input id="r-ag" name="agency" inputmode="decimal" value="${partner.rateAgency ? String(Math.round(partner.rateAgency * 10000) / 100).replace('.', ',') : ''}" placeholder="5"></div>
         </div>
         <p class="hint" style="margin:0 0 8px">${t('roles.example')}</p>
+        ${changeDateField('rc-roles', todayIn(city.timezone))}
         <button class="btn block">${t('common.save')}</button>
-      </form>`;
+      </form>${pendingChangesCard(space.ruleChanges, c, ['roles'])}`;
   const setExtras = `<form class="card" id="extras">
         <h2>${t('partner.extras.title')}${tip('partner.extras.hint')}</h2>
         <div class="grid2 rs-keep2">
@@ -1226,7 +1230,7 @@ export function spaceView(space, tab = 'painel') {
       if (tab !== 'comissao') return '';
       if (csub === 'sim') return (space.simView = simulatorView(space, null, { embedded: true })).html;
       // v149 : une page par sujet (règles, turbo, cliente fiel) au lieu d'une page de 3,4 écrans.
-      if (csub === 'regras') return rulesCard(partner, c, '', !canUse(space, 'tiers'));
+      if (csub === 'regras') return rulesCard(partner, c, '', !canUse(space, 'tiers'), todayIn(city.timezone)) + pendingChangesCard(space.ruleChanges, c, ['rules']);   // v211
       if (csub === 'turbo') return boostCard(space, c);
       if (csub === 'fiel') return canUse(space, 'loyal') ? loyalCard(partner, c) : lockHtml(space, t('loyal.title'));
       if (csub === 'taxa') return setRate;
@@ -1356,18 +1360,25 @@ export function spaceView(space, tab = 'painel') {
       if (rateForm) rateForm.onsubmit = async (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
+        const today = todayIn(city.timezone);
         if (fd.get('model') === 'per_person') {
           const pp = parseCents(String(fd.get('pp') || ''));
           if (pp == null || pp < 100 || pp > 50000) { notify(tRaw('partner.model.err')); return; }
           const ch = String(fd.get('child') || '').trim() ? parseCents(String(fd.get('child'))) : 0;
           if (ch == null || (ch > 0 && (ch < 100 || ch > 50000))) { notify(tRaw('partner.model.child.err')); return; }
-          if (!(await store.setCommissionModel(key, 'per_person', pp))) { notify(tRaw('err.generic')); return; }
-          if (ch !== partner.childCents && !(await store.setChildCents(key, ch))) { notify(tRaw('err.generic')); return; }
+          await saveOrSchedule({ form: e.target, key, today, ctx, kind: 'taxa', payload: { model: 'per_person', pp, child: ch }, applyNow: async () => {   // v211
+            if (!(await store.setCommissionModel(key, 'per_person', pp))) { notify(tRaw('err.generic')); return; }
+            if (ch !== partner.childCents && !(await store.setChildCents(key, ch))) { notify(tRaw('err.generic')); return; }
+            ctx.refresh(tRaw('common.saved'));
+          } });
         } else {
-          await store.setCommissionRate(key, Number(fd.get('rate')));
-          if (partner.commissionModel === 'per_person') await store.setCommissionModel(key, 'percent');
+          const rt = Number(fd.get('rate'));
+          await saveOrSchedule({ form: e.target, key, today, ctx, kind: 'taxa', payload: { model: 'percent', rate: rt }, applyNow: async () => {   // v211
+            await store.setCommissionRate(key, rt);
+            if (partner.commissionModel === 'per_person') await store.setCommissionModel(key, 'percent');
+            ctx.refresh(tRaw('common.saved'));
+          } });
         }
-        ctx.refresh(tRaw('common.saved'));
       };
       const rolesForm = root.querySelector('#roles');
       if (rolesForm) rolesForm.onsubmit = async (e) => {
@@ -1375,8 +1386,11 @@ export function spaceView(space, tab = 'painel') {
         const pctOf = (v) => { const x = String(v || '').trim().replace(',', '.'); return x === '' ? 0 : Number(x); };
         const tc = pctOf(rolesForm.tc.value); const ag = pctOf(rolesForm.agency.value);
         if (!(tc >= 0 && tc <= 50 && ag >= 0 && ag <= 50)) { notify(tRaw('roles.err')); return; }
-        const ok = await store.setPartnerRoleRates(key, Math.round(tc * 100) / 10000, Math.round(ag * 100) / 10000).catch(() => false);
-        if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
+        const tcR = Math.round(tc * 100) / 10000, agR = Math.round(ag * 100) / 10000;
+        await saveOrSchedule({ form: rolesForm, key, today: todayIn(city.timezone), ctx, kind: 'roles', payload: { tc: tcR, agency: agR }, applyNow: async () => {   // v211
+          const ok = await store.setPartnerRoleRates(key, tcR, agR).catch(() => false);
+          if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
+        } });
       };
       const extrasForm = root.querySelector('#extras');
       if (extrasForm) extrasForm.onsubmit = async (e) => {
@@ -1389,6 +1403,7 @@ export function spaceView(space, tab = 'painel') {
         ctx.refresh(tRaw('common.saved'));
       };
       mountBlackoutCard(root, ctx, space);   // v118 : jours sans commission
+      mountPendingChanges(root, ctx, key);   // v211
       mountRulesCard(root, ctx, partner, key); mountLoyalCard(root, ctx, partner, key); mountBoostCard(root, ctx, space, c);   // v123 : règles et horaires turbo
       if (space.simView) space.simView.mount(root, ctx);   // v126 : simulateur dans l'espace Comissão
       const j1b = root.querySelector('#j1-toggle');
