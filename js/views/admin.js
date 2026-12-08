@@ -850,7 +850,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
   const weekCard = week.length ? `<div class="card" id="wk">
       <h2>${t('wk.title')}</h2>
       <p class="hint">${t(monthEnd ? 'wk.rule.end' : 'wk.rule', { day: esc(fmtDay(now.toISOString().slice(0, 10), lang)) })}</p>
-      <div style="background:var(--accent,#0f766e);color:#fff;border-radius:16px;padding:16px;margin:10px 0">
+      <div style="background:var(--brand);color:var(--brand-ink);border-radius:16px;padding:16px;margin:10px 0">
         <div style="font-size:14px">${t('wk.now')}</div><b id="wk-total" style="font-size:30px;display:block"></b>
         <span id="wk-count" style="font-size:14px"></span> <span id="wk-bal" style="font-size:14px"></span></div>
       <ul class="list">${week.map((w) => `<li><label style="display:flex;align-items:center;gap:12px;cursor:${w.why ? 'default' : 'pointer'}">
@@ -864,7 +864,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         <div class="field"><label for="wk-c">${t('mfa.code.label')}</label><input id="wk-c" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required style="font-size:24px;letter-spacing:6px;text-align:center"></div>
         <button class="btn" style="width:100%">${t('wk.send')}</button>
         <button type="button" class="btn ghost" id="wk-back" style="width:100%;margin-top:6px">${t('wk.back')}</button>
-      </form></div>` : '';
+      </form></div>` : `<div class="card" id="wk-none"><h2>${t('wk.title')}</h2><p class="hint">${t(monthEnd ? 'wk.rule.end' : 'wk.rule', { day: esc(fmtDay(now.toISOString().slice(0, 10), lang)) })}</p><p>${t('wk.none')}</p></div>`;
   return {
     html: `${weekCard}<div class="card" id="j1"><h2>${t('admin.j1.title')}</h2><p class="hint">…</p></div>
     <div class="card">

@@ -5035,4 +5035,5 @@ export default {
   "wk.done": "{n} sur {total} Pix envoyés",
   "wk.done.hint": "Les statuts se mettent à jour tout seuls dès qu’Asaas confirme. Vous pouvez fermer l’app.",
   "wk.see": "Voir les virements en cours",
+  "wk.none": "Rien à envoyer : aucun guide n’a de commissions à recevoir.",
 };

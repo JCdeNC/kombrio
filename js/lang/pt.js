@@ -5035,4 +5035,5 @@ export default {
   "wk.done": "{n} de {total} Pix enviados",
   "wk.done.hint": "Os status se atualizam sozinhos assim que o Asaas confirma. Você pode fechar o app.",
   "wk.see": "Ver os repasses em andamento",
+  "wk.none": "Nada a enviar: nenhum guia tem comissões a receber.",
 };
