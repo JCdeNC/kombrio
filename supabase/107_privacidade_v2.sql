@@ -1,9 +1,7 @@
--- 107 · Politique de confidentialité v2 (08/12 : Banco Inter → Asaas, accord de JC). À LANCER LE 21/12/2026, PAS AVANT : elle s'affiche dès son insertion.
-do $$ begin
-  if (now() at time zone 'America/Sao_Paulo')::date < date '2026-12-21' then raise exception 'Trop tôt : à lancer à partir du 21/12/2026'; end if;
-end $$;
+-- 107 · Politique de confidentialité v2 (08/12 : Banco Inter → Asaas, accord de JC). Lancée le 08/12/2026 à la demande de JC : elle s'affiche dès son insertion.
+-- 08/12/2026 : JC demande la mise en ligne tout de suite (plus d'attente du 21/12).
 
-insert into terms_texts (kind, version, body, sha256) values ('privacy', 'v2 · 21/12/2026', $body$<h3>Responsável</h3>
+insert into terms_texts (kind, version, body, sha256) values ('privacy', 'v2 · 08/12/2026', $body$<h3>Responsável</h3>
 <p>Kombrio Intermediação Ltda., CNPJ 70.426.203/0001-20, com sede na Rua Doutor Olinto de Magalhães, 50, apto 401, Vidigal, Rio de Janeiro/RJ, CEP 22.450-250. Contato para os dados pessoais: contato@kombrio.com.br. Uma única política para guias, Tour Companies, agências, parceiros, equipes, contadores e turistas.</p>
 <h3>Dados, finalidades e base legal (LGPD, art. 7)</h3>
 <p>• <b>Guia, Tour Company, agência:</b> nome, telefone, e-mail, CPF ou CNPJ, Cadastur, chave Pix, foto de rosto. Para verificar o cadastro, reconhecer o guia no local, calcular e pagar as comissões. Execução do contrato e obrigações legais.</p>
@@ -29,4 +27,4 @@ insert into ledger (actor_kind, event, data) select 'system', 'privacidade_v2_in
 where not exists (select 1 from ledger where event = 'privacidade_v2_installed');
 
 -- Résultat : une ligne « oui ».
-select 'privacy v2 · 21/12/2026' as texte, case when sha256 = '82e88225a56adb625da509600ff067b4ce5cef7247e6a098e82143eee2cb195a' then 'oui' else 'NON' end as ok from terms_texts where kind = 'privacy' and version = 'v2 · 21/12/2026';
+select 'privacy v2 · 08/12/2026' as texte, case when sha256 = '82e88225a56adb625da509600ff067b4ce5cef7247e6a098e82143eee2cb195a' then 'oui' else 'NON' end as ok from terms_texts where kind = 'privacy' and version = 'v2 · 08/12/2026';
