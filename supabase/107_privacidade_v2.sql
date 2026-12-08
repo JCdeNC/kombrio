@@ -1,4 +1,4 @@
--- 107 · Politique de confidentialité v2. À LANCER LE 21/12/2026, PAS AVANT : elle s'affiche dès son insertion.
+-- 107 · Politique de confidentialité v2 (08/12 : Banco Inter → Asaas, accord de JC). À LANCER LE 21/12/2026, PAS AVANT : elle s'affiche dès son insertion.
 do $$ begin
   if (now() at time zone 'America/Sao_Paulo')::date < date '2026-12-21' then raise exception 'Trop tôt : à lancer à partir du 21/12/2026'; end if;
 end $$;
@@ -16,7 +16,7 @@ insert into terms_texts (kind, version, body, sha256) values ('privacy', 'v2 · 
 <h3>Foto da conta</h3>
 <p>Quando a equipe fotografa a nota, a foto é apagada após 90 dias.</p>
 <h3>Compartilhamento</h3>
-<p>Os dados não são vendidos. São compartilhados só com os prestadores necessários: hospedagem dos dados (Supabase, São Paulo), Pix e extrato (Banco Inter), envio de e-mails (Brevo), hospedagem das páginas e cópias de segurança (GitHub), carteira digital (Google, só se a pessoa a usar) e WhatsApp (só quando a pessoa usa esse canal). Alguns prestadores podem tratar dados fora do Brasil. O parceiro vê só as visitas do seu estabelecimento; o guia vê só as suas comissões; o contador do parceiro vê só os relatórios autorizados, sem acesso aos pagamentos. O contador da Kombrio vê os registros contábeis, sem chave Pix. Os tributos são declarados aos órgãos públicos, como a lei exige. O CPF do guia nunca é mostrado publicamente.</p>
+<p>Os dados não são vendidos. São compartilhados só com os prestadores necessários: hospedagem dos dados (Supabase, São Paulo), conta de pagamento, Pix e extrato (Asaas), envio de e-mails (Brevo), hospedagem das páginas e cópias de segurança (GitHub), carteira digital (Google, só se a pessoa a usar) e WhatsApp (só quando a pessoa usa esse canal). Alguns prestadores podem tratar dados fora do Brasil. O parceiro vê só as visitas do seu estabelecimento; o guia vê só as suas comissões; o contador do parceiro vê só os relatórios autorizados, sem acesso aos pagamentos. O contador da Kombrio vê os registros contábeis, sem chave Pix. Os tributos são declarados aos órgãos públicos, como a lei exige. O CPF do guia nunca é mostrado publicamente.</p>
 <h3>Prazo de conservação</h3>
 <p>Dados de pagamento e comprovantes: 5 anos após o fim da relação, para as obrigações fiscais e de prova. Dados do turista: 2 anos após a estadia, depois anonimizados.</p>
 <h3>Direitos</h3>
@@ -29,4 +29,4 @@ insert into ledger (actor_kind, event, data) select 'system', 'privacidade_v2_in
 where not exists (select 1 from ledger where event = 'privacidade_v2_installed');
 
 -- Résultat : une ligne « oui ».
-select 'privacy v2 · 21/12/2026' as texte, case when sha256 = '405d728d20bd75305a3f8fa65191c1f6a19cf0a79141a74caaff4c4ee2916f73' then 'oui' else 'NON' end as ok from terms_texts where kind = 'privacy' and version = 'v2 · 21/12/2026';
+select 'privacy v2 · 21/12/2026' as texte, case when sha256 = '82e88225a56adb625da509600ff067b4ce5cef7247e6a098e82143eee2cb195a' then 'oui' else 'NON' end as ok from terms_texts where kind = 'privacy' and version = 'v2 · 21/12/2026';
