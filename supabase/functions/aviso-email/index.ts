@@ -175,6 +175,15 @@ function build(kind: string, p: Record<string, unknown>): { subject: string; htm
         link, w.open).replace('Kombrio · e-mail automático, não responda. Dúvidas: contato@kombrio.com.br', w.f),
     };
   }
+  // v215 : une nouveauté de la veille analysée par Claude (résumé en français, concernée ou non, ce qui change, lien).
+  const veilleItem = (i: Record<string, unknown>) => {
+    const imp: Record<string, string> = { yes: '<b style="color:#B4232A">Kombrio est concernée</b>', no: '<b style="color:#007F65">Kombrio n’est pas concernée</b>', check: '<b style="color:#9A6700">À vérifier</b>' };
+    return `<b>${esc(i.title)}</b> <span style="color:#5B6F78">· ${esc(i.source)}</span><br>
+      <span>${esc(i.summary)}</span><br>
+      ${imp[String(i.impact)] ?? imp.check} : ${esc(i.why)}<br>
+      <span style="color:#102C39">À faire : ${esc(i.change || 'Rien à faire')}</span><br>
+      <a href="${esc(i.url)}" style="color:#007F65">Lire le texte officiel</a>`;
+  };
   if (kind === 'admin_report') {
     // v66 : bilan hebdomadaire pour l'administration (en français), envoyé par la routine du lundi.
     const items = Array.isArray(p.items) ? (p.items as Record<string, unknown>[]) : [];
@@ -182,7 +191,7 @@ function build(kind: string, p: Record<string, unknown>): { subject: string; htm
     const dot: Record<string, string> = { grave: '#D64545', attention: '#F6B73C', ok: '#007F65', info: '#8AA0A8' };
     const order: Record<string, number> = { grave: 0, attention: 1, ok: 2, info: 3 };
     const lines = [...items].sort((a, b) => (order[String(a.level)] ?? 9) - (order[String(b.level)] ?? 9))
-      .map((i) => `<tr><td style="padding:6px 10px 6px 0;vertical-align:top"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dot[String(i.level)] ?? '#8AA0A8'}"></span></td><td style="padding:6px 0">${esc(i.text)}</td></tr>`).join('');
+      .map((i) => `<tr><td style="padding:6px 10px 6px 0;vertical-align:top"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dot[String(i.level)] ?? '#8AA0A8'}"></span></td><td style="padding:6px 0">${i.summary ? veilleItem(i) : esc(i.text)}</td></tr>`).join('');
     const verdict = grave > 0 ? `${grave} problème(s) grave(s) à régler` : att > 0 ? `${att} point(s) à regarder` : 'tout va bien';
     // v84 : le rappel INSS (script 049) réutilise ce gabarit avec son propre objet, titre et pied.
     if (p.subject) {
@@ -191,7 +200,7 @@ function build(kind: string, p: Record<string, unknown>): { subject: string; htm
         html: box(esc(String(p.title ?? p.subject)),
           `<table style="border-collapse:collapse;width:100%;font-size:14px">${lines}</table>
            <p style="margin:16px 0 0;color:#5B6F78;font-size:13px">${esc(String(p.footer ?? ''))}</p>`,
-          'https://app.kombrio.com.br/admin/#/inss', 'Ouvrir l’admin › INSS'),
+          String(p.link ?? 'https://app.kombrio.com.br/admin/#/inss'), String(p.cta ?? 'Ouvrir l’admin › INSS')),   // v215 : la veille ouvre la Veille
       };
     }
     return {
