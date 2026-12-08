@@ -798,6 +798,7 @@ const WA = {
 };
 const waMsg = (kind, g, vars) => (WA[kind][(g && g.lang) || 'pt'] || WA[kind].pt).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
 const keyOk = (p, g) => !p.keyCheck || (p.keyCheck === 'confirmed' && p.keyCheckVersion === (g && g.pixKeyVersion) && g.pixStatus === 'verified');
+let wkBal = null;   // v203 : solde Asaas gardé 2 min (la page se remet à jour toute seule)
 async function payouts({ guides, visits, payoutList, adjustments, cur, guide, partner }) {
   const lang = getLang();
   // v65 : envoi par Pix Banco Inter. « Payé » seulement quand la banque confirme (E2E) ; la saisie manuelle reste possible.
@@ -840,8 +841,32 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
     return `<div class="notice ${miss ? 'warn' : 'ok'}" style="margin:8px 0 0"><b>${t(miss ? 'admin.nf.missing' : 'admin.nf.ok', { n: miss, total: ls.length })}</b>
       ${ls.map((l) => `<div class="hint">${esc(partner(l.partner_id)?.name || '?')} · ${l.nf_at ? `NFS-e nº ${esc(l.nf_number || '')} <a href="#" data-nf-po="${esc(p.id)}" data-nf-pa="${esc(l.partner_id)}">${t('admin.nf.view')}</a> ${l.nf_check === 'xml_ok' ? `<span class="badge ok">${t('fa.nf.xml')}</span>` : l.nf_check === 'manual' ? `<span class="badge ok">${t('fa.nf.manual')}</span>` : l.nf_check === null ? `<button type="button" class="btn small" data-nf-ok="${esc(p.id)}" data-pa="${esc(l.partner_id)}">${t('fa.nf.check')}</button>` : ''}` : `<b>${t('admin.nf.none')}</b>`}</div>`).join('')}</div>`;
   };
+  // v203 : virements de la semaine (décision de JC) : le lundi, au-dessus de R$ 100 ; la dernière semaine du mois, tout est soldé.
+  const now = new Date();
+  const monthEnd = new Date(now.getTime() + 7 * 864e5).getMonth() !== now.getMonth();
+  const wkMin = monthEnd ? 1 : 10000;
+  const week = due.map(({ g, items, total }) => { const why = blockReason(g, payoutList); return { g, n: items.length, total, why, small: !why && total < wkMin }; });
+  const wkSub = (w) => w.why ? t(`wk.why.${w.why}`) : w.small ? t('wk.small') : t('wk.line', { n: w.n });
+  const weekCard = week.length ? `<div class="card" id="wk">
+      <h2>${t('wk.title')}</h2>
+      <p class="hint">${t(monthEnd ? 'wk.rule.end' : 'wk.rule', { day: esc(fmtDay(now.toISOString().slice(0, 10), lang)) })}</p>
+      <div style="background:var(--accent,#0f766e);color:#fff;border-radius:16px;padding:16px;margin:10px 0">
+        <div style="font-size:14px">${t('wk.now')}</div><b id="wk-total" style="font-size:30px;display:block"></b>
+        <span id="wk-count" style="font-size:14px"></span> <span id="wk-bal" style="font-size:14px"></span></div>
+      <ul class="list">${week.map((w) => `<li><label style="display:flex;align-items:center;gap:12px;cursor:${w.why ? 'default' : 'pointer'}">
+        <input type="checkbox" data-wk="${esc(w.g.id)}" data-c="${w.total}"${!w.why && !w.small ? ' checked' : ''}${w.why ? ' disabled' : ''} style="width:22px;height:22px">
+        <span style="flex:1;min-width:0"><b>${esc(w.g.name)}</b><span class="hint" style="display:block">${wkSub(w)}</span></span>
+        <b${w.why ? ' class="hint"' : ''}>${cur(w.total, w.g.cityId)}</b></label><div data-wk-st="${esc(w.g.id)}"></div></li>`).join('')}</ul>
+      <div id="wk-act" style="margin-top:10px"><button type="button" class="btn" id="wk-go" style="width:100%"></button>
+        <p class="hint" style="text-align:center">${t('wk.uncheck')}</p></div>
+      <form id="wk-code" hidden style="margin-top:10px">
+        <b>${t('mfa.code.title')}</b><p class="hint">${t('mfa.code.hint')}</p>
+        <div class="field"><label for="wk-c">${t('mfa.code.label')}</label><input id="wk-c" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required style="font-size:24px;letter-spacing:6px;text-align:center"></div>
+        <button class="btn" style="width:100%">${t('wk.send')}</button>
+        <button type="button" class="btn ghost" id="wk-back" style="width:100%;margin-top:6px">${t('wk.back')}</button>
+      </form></div>` : '';
   return {
-    html: `<div class="card" id="j1"><h2>${t('admin.j1.title')}</h2><p class="hint">…</p></div>
+    html: `${weekCard}<div class="card" id="j1"><h2>${t('admin.j1.title')}</h2><p class="hint">…</p></div>
     <div class="card">
       <h2>${t('admin.out.title')}</h2>
       <p class="hint">${t('admin.out.hint2')}</p>
@@ -948,6 +973,59 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         if (r.ok === false) return tRaw(`inter.err.${['status', 'pix', 'pix_key', 'amount', 'inter', 'not_sent', 'key_check', 'sandbox', 'nf', 'unclear'].includes(r.reason) ? r.reason : 'other'}`);
         return tRaw('inter.pending', { st: r.status || '' });
       };
+      // v203 : virements de la semaine : cocher, code Authenticator, puis préparation + envoi Asaas un par un.
+      const wk = root.querySelector('#wk');
+      if (wk) {
+        const boxes = [...wk.querySelectorAll('[data-wk]')];
+        const sel = () => boxes.filter((x) => x.checked && !x.disabled);
+        const sum = () => sel().reduce((s2, x) => s2 + Number(x.dataset.c), 0);
+        const paint = () => {
+          const n = sel().length;
+          wk.querySelector('#wk-total').textContent = cents(sum(), 'BRL', lang);
+          wk.querySelector('#wk-count').textContent = tRaw('wk.count', { n });
+          const go = wk.querySelector('#wk-go'); go.textContent = tRaw('wk.go', { n }); go.disabled = !n;
+          const bal = wk.dataset.bal; if (bal !== undefined) wk.querySelector('#wk-bal').textContent = tRaw(Number(bal) >= sum() ? 'wk.bal.ok' : 'wk.bal.low', { amount: cents(Number(bal), 'BRL', lang) });
+        };
+        boxes.forEach((x) => { x.onchange = paint; });
+        paint();
+        if (wkBal && Date.now() - wkBal.at < 120000) { wk.dataset.bal = String(wkBal.v); paint(); }
+        else store.bankPing().then((r) => { const v = Math.round(Number(r && r.saldo) * 100); if (Number.isFinite(v)) { wkBal = { v, at: Date.now() }; wk.dataset.bal = String(v); paint(); } }).catch(() => {});
+        const form = wk.querySelector('#wk-code');
+        wk.querySelector('#wk-go').onclick = () => { wk.querySelector('#wk-act').hidden = true; form.hidden = false; form.code.focus(); };
+        wk.querySelector('#wk-back').onclick = () => { form.hidden = true; wk.querySelector('#wk-act').hidden = false; };
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const btns = [...form.querySelectorAll('button')]; btns.forEach((x) => { x.disabled = true; });
+          try { await store.mfaVerify(form.code.value); } catch { btns.forEach((x) => { x.disabled = false; }); notify(tRaw('mfa.code.bad')); return; }
+          form.hidden = true;
+          const list = sel(); boxes.forEach((x) => { x.disabled = true; });
+          let ok = 0;
+          for (const x of list) {
+            const st = wk.querySelector(`[data-wk-st="${x.dataset.wk}"]`);
+            const show = (cls, txt) => { st.innerHTML = `<span class="badge ${cls}" style="margin-top:6px">${esc(txt)}</span>`; };
+            show('warn', tRaw('wk.st.sending'));
+            const r = await store.startPayout(x.dataset.wk).catch(() => null);
+            if (!r || !r.id) { show('bad', r && r.blocked ? tRaw(`admin.out.blocked.${r.blocked}`) : tRaw('err.generic')); continue; }
+            const s2 = await store.sendPayoutInter(r.id).catch(() => null);
+            if (s2 && s2.ok === false) { show(s2.reason === 'nf' ? 'warn' : 'bad', interMsg(s2)); continue; }
+            ok += 1; show(s2 && s2.paid ? 'ok' : 'warn', s2 && s2.paid ? tRaw('wk.st.paid') : tRaw('wk.st.sent'));
+          }
+          wkBal = null;
+          wk.insertAdjacentHTML('beforeend', `<div class="notice ok" style="margin-top:10px"><b>${t('wk.done', { n: ok, total: list.length })}</b><div class="hint">${t('wk.done.hint')}</div>
+            <button type="button" class="btn small secondary" id="wk-see" style="margin-top:8px">${t('wk.see')}</button></div>`);
+          wk.querySelector('#wk-see').onclick = () => ctx.refresh();
+        };
+      }
+      // v203 : tant qu'un envoi Asaas attend la banque, la page se remet à jour toute seule (toutes les 20 s, page visible, rien en cours de saisie).
+      if (running.some((p) => p.interCodigo && !/DONE|FAILED|CANCEL/.test(p.interStatus || ''))) {
+        const tick = () => {
+          if (!root.isConnected) return;
+          const a = document.activeElement;
+          if (document.hidden || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || root.querySelector('#wk-code:not([hidden])')) { setTimeout(tick, 20000); return; }
+          ctx.refresh();
+        };
+        setTimeout(tick, 20000);
+      }
       // v172 : hors production, aucun vrai virement ne part par Inter (la fonction le refuse aussi).
       if (root.querySelector('[data-inter-live]')) store.interEnv().then((env) => {
         if (env && env !== 'production') root.querySelectorAll('[data-inter-live]').forEach((x) => {

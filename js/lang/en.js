@@ -989,4 +989,6 @@ export default {
   "nf.p.toma": "the establishment",
   "nf.p.env": "it is not a production invoice",
   "nf.p.used": "invoice already used",
+  "pix.resp": "You confirm your key only once (1.00 R$ test). After that, Kombrio always pays to this key: if it changes, it is up to you to update it here. We remind you every month by email.",
+  "pix.resp.once": "This confirmation applies to all future payments. If your key changes, update it yourself in the app.",
 };

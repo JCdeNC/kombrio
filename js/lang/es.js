@@ -989,4 +989,6 @@ export default {
   "nf.p.toma": "el establecimiento",
   "nf.p.env": "no es una nota de producción",
   "nf.p.used": "nota ya utilizada",
+  "pix.resp": "Usted confirma su clave una sola vez (prueba de 1,00 R$). Después, Kombrio paga siempre en esa clave: si cambia, le corresponde a usted actualizarla aquí. Se lo recordamos cada mes por e-mail.",
+  "pix.resp.once": "Esta confirmación vale para todos los próximos pagos. Si su clave cambia, actualícela usted mismo en la app.",
 };

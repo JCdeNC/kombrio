@@ -155,7 +155,7 @@ function signupForm(kind, cities) {
           <div class="field"><label for="${x}-pix">${t('guide.signup.pix')}</label><input id="${x}-pix" name="pixKey" autocomplete="off"></div>
         </div>
         <div class="field"><label for="${x}-holder">${t('su.pix.holder')}</label><input id="${x}-holder" name="pixHolder" maxlength="120" autocomplete="off"></div>
-        <p class="hint" style="margin-top:-6px">${t('su.pix.holder.hint')}</p></details>
+        <p class="hint" style="margin-top:-6px">${t('su.pix.holder.hint')}</p><p class="hint">${t('pix.resp')}</p></details>
         <h3 class="su-step">4. ${t('su.s.access')}</h3>
         <div class="field"><label for="${x}-email">${t('auth.email')}</label><input id="${x}-email" name="email" type="email" required autocomplete="email"></div>
         <div class="grid2">
@@ -348,7 +348,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
           <button class="btn small ghost" data-key-no="${esc(p.id)}">${t('kc.no')}</button></div></div>`
       : `<div class="notice warn">${t('kc.newkey', { amount: cur(p.cents) })} <a href="#/conta">${t('g.tab.conta')} →</a></div>`;
   });
-  if (openCheck) banners += `<div class="notice warn"><b>${t('pix.sent.msg')}</b>
+  if (openCheck) banners += `<div class="notice warn"><b>${t('pix.sent.msg')}</b><div class="hint">${t('pix.resp.once')}</div>
       <div class="row" style="margin-top:10px"><button class="btn small" data-pix-ok="${esc(openCheck.id)}">${t('pix.confirm')}</button>
       <button class="btn small ghost" data-pix-no="${esc(openCheck.id)}">${t('pix.notreceived')}</button></div></div>`;
   toConfirm.forEach((p) => { banners += `<div class="notice warn">${t('pix.payout.msg', { amount: cur(p.cents), ref: p.reference || '' })} <small class="hint" style="display:block">${t('po.auto.hint')}</small>
@@ -681,6 +681,7 @@ function pixCard(me, checks, payouts, cur, lang) {
           </div>
           <div class="field"><label for="pix-holder">${t('su.pix.holder')}</label><input id="pix-holder" name="holder" required minlength="3" maxlength="120" autocomplete="off" value="${esc(me.pixHolder || '')}"></div>
           <p class="hint">${t('pix.change.hint')}</p>
+          <p class="hint">${t('pix.resp')}</p>
           <button class="btn small">${t('common.save')}</button>
         </form>
       </details>

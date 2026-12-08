@@ -965,4 +965,6 @@ export default {
   "nf.p.toma": "der Betrieb",
   "nf.p.env": "keine Produktionsrechnung",
   "nf.p.used": "Rechnung bereits verwendet",
+  "pix.resp": "Sie bestätigen Ihren Schlüssel nur einmal (Test über 1,00 R$). Danach zahlt Kombrio immer auf diesen Schlüssel: Wenn er sich ändert, müssen Sie ihn hier selbst aktualisieren. Wir erinnern Sie jeden Monat per E-Mail daran.",
+  "pix.resp.once": "Diese Bestätigung gilt für alle künftigen Auszahlungen. Wenn sich Ihr Schlüssel ändert, aktualisieren Sie ihn selbst in der App.",
 };
