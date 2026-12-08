@@ -1532,3 +1532,7 @@ export const pushSave = async (endpoint, p256dh, auth, ua) => check(await sb.rpc
 export const pushRemove = async (endpoint) => check(await sb.rpc('guide_push_remove', { p_endpoint: endpoint }));
 export const adminPushTest = async (guideId) => check(await sb.rpc('admin_push_test', { p_guide: guideId }));
 export async function adminPushDevices() { const { data, error } = await sb.rpc('admin_push_devices'); return error ? null : data || {}; }
+/* ---------- v206 : relevé mensuel de Kombrio (Admin) et interrupteurs des e-mails automatiques (script 129) ---------- */
+export async function adminMonthStatement(month) { const { data, error } = await sb.rpc('admin_month_statement', { p_month: `${month}-01` }); return error ? null : data; }
+export async function adminAutoMails() { const { data, error } = await sb.rpc('admin_auto_mails'); return error ? null : data || {}; }
+export const adminAutoMailSet = async (kind, active) => check(await sb.rpc('admin_auto_mail_set', { p_kind: kind, p_active: !!active }));
