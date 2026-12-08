@@ -8,7 +8,7 @@ begin
     (g, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'xp-g@kombrio.test', '{"role":"guide","name":"Guia XP","city_id":"rio","cpf":"52998224725","pix_key":"xp-g@kombrio.test"}', now(), now());
   update guides set verified_at = now(), status = 'validated', pix_status = 'verified', photo_status = 'validated' where id = g;
   insert into partners (id, city_id, type, name, token, manager_token, commission_rate, report_token) values (a, 'rio', 'flight', 'XP Voo', 'P-XP', 'G-XP', 0.1, 'R-XP');
-  insert into stays (guide_id, client, people, start_day, end_day, token) values (g, 'Familia XP', 4, today, today + 3, 'C-XPT') returning id into st;
+  insert into stays (guide_id, client, people, start_day, end_day, token) values (g, 'Familia XP', 4, today - 6, today, 'C-XPT') returning id into st;
 
   -- 1. La carte : fixe (Rio2Fly), % avec palier (ROC Sail privé), par adulte / enfant (ROC Sail partagé). Mauvaises saisies refusées.
   i_fix := (partner_item_save('G-XP', '{"grp":"Carioquinha","label":"1 passageiro","rule":"fixed","price_cents":109900,"amount_cents":19900}')->>'id')::uuid;
@@ -21,25 +21,25 @@ begin
   if (partner_items_list('P-XP')->0->>'amount_cents') is null then pass := pass + 1; else fail := fail + 1; out := out || ' [2 caisse]'; end if;
 
   -- 2. Fixe : R$ 199 quel que soit le prix ; facture = prix de la carte.
-  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 1, 1, today) returning * into v;
+  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 1, 1, today - 6) returning * into v;
   r := declare_experience('G-XP', v.id, i_fix, 1, 0, null, 'client'); select * into v from visits where id = v.id;
   if (r->>'ok')::boolean and v.declared_cents = 19900 and v.invoice_cents = 109900 and v.status = 'declared' and v.item_id = i_fix then pass := pass + 1; else fail := fail + 1; out := out || ' [3 fixe ' || r::text || ']'; end if;
   -- 3. Par adulte et enfant : 3 × 48 + 1 × 33 = 177.
-  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 4, 4, today) returning * into v;
+  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 4, 4, today - 5) returning * into v;
   perform declare_experience('G-XP', v.id, i_pp, 3, 1, null, 'client'); select * into v from visits where id = v.id;
   if v.declared_cents = 17700 and v.invoice_cents = 3 * 32000 + 22000 and v.children = 1 then pass := pass + 1; else fail := fail + 1; out := out || format(' [4 pp %s %s]', v.declared_cents, v.invoice_cents); end if;
   -- 4. % avec palier : 10 % les deux premières, 15 % dès la 3e vente de la saison (prix basse saison saisi la 1re fois).
   perform set_commission_rules('G-XP', null, null, null, 2, 0.15, null); perform set_tier_scope('G-XP', 'sales', today - 30);
-  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 2, 2, today) returning * into v;
+  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 2, 2, today - 4) returning * into v;
   perform declare_experience('G-XP', v.id, i_pct, 2, 0, 230000, 'client'); select * into v from visits where id = v.id;
   n := v.declared_cents;
-  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 2, 2, today) returning * into v;
+  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 2, 2, today - 3) returning * into v;
   perform declare_experience('G-XP', v.id, i_pct, 2, 0, null, 'client');
-  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 2, 2, today) returning * into v;
+  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 2, 2, today - 2) returning * into v;
   perform declare_experience('G-XP', v.id, i_pct, 2, 0, null, 'client'); select * into v from visits where id = v.id;
   if n = 23000 and v.declared_cents = 37500 and v.commission_rate = 0.15 then pass := pass + 1; else fail := fail + 1; out := out || format(' [5 palier 1re=%s 3e=%s]', n, v.declared_cents); end if;
   -- 5. « O guia cobrou » : commission 0, statut zero, trace gardée ; deuxième saisie refusée.
-  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 1, 1, today) returning * into v;
+  insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (st, a, g, 1, 1, today - 1) returning * into v;
   perform declare_experience('G-XP', v.id, i_fix, 1, 0, null, 'guide'); select * into v from visits where id = v.id;
   if v.declared_cents = 0 and v.status = 'zero' and v.paid_by = 'guide' and v.item_label like 'Carioquinha%'
      and declare_experience('G-XP', v.id, i_fix, 1, 0, null, 'client')->>'reason' = 'already' then pass := pass + 1; else fail := fail + 1; out := out || ' [6 guia cobrou]'; end if;
