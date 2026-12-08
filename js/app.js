@@ -2,7 +2,7 @@
 // Chaque application a son dossier (client/, partner/, guide/, admin/) et sa page index.html
 // qui indique laquelle elle est (window.KOMBRIO_APP). Elle n'ouvre que ses propres écrans.
 import { t, tRaw, LANGS, GUIDE_ONLY_LANGS, RICH_APPS, chosenLang, chooseLang, useLang, getLang, browserLang, setLangScope } from './i18n.js';
-import { esc } from './util.js';
+import { esc, maskMoney } from './util.js';
 import * as store from './store.js';
 import { VERSION, VERSION_DATE } from './version.js';
 import { homeView } from './views/home.js';
@@ -41,6 +41,9 @@ function appliquerTheme(th) {
   if (th && th !== 'fresh') document.documentElement.setAttribute('data-theme', th); else document.documentElement.removeAttribute('data-theme');
 }
 appliquerTheme(themeActuel());
+
+// v202 : montants à la brésilienne dans tous les champs data-money (écoute en premier : les totaux lisent déjà le bon chiffre).
+document.addEventListener('input', (e) => { const el = e.target; if (el && el.hasAttribute && el.hasAttribute('data-money')) maskMoney(el); }, true);
 
 let flash = null;
 

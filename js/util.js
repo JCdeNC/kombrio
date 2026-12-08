@@ -20,9 +20,21 @@ export function money(amount, currency, lang) {
 export function cents(n, currency, lang) {
   return money((n || 0) / 100, currency, lang);
 }
+// v202 : saisie des montants à la brésilienne (comme les apps des banques) : on tape seulement des chiffres, les deux
+// derniers sont les centavos. 1 → 0,01 ; 1000 → 10,00 ; 123456 → 1.234,56. Champs marqués data-money (voir app.js).
+export function maskMoney(el) {
+  const d = String(el.value || '').replace(/\D/g, '').replace(/^0+/, '').slice(0, 11);
+  if (!d) { el.value = ''; return; }
+  const p = d.padStart(3, '0');
+  el.value = `${p.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${p.slice(-2)}`;
+  try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { /* champ sans curseur */ }
+}
+
 // Saisie « 12,50 » ou « 12.50 » → 1250 centavos. null si la saisie n'est pas un montant.
 export function parseCents(text) {
-  const t = String(text ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  // v202 : « 1.234,56 » (saisie à la brésilienne) : les points de milliers sont enlevés quand il y a une virgule.
+  let t = String(text ?? '').trim().replace(/\s/g, '');
+  t = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
   if (t === '' || !/^\d+(\.\d{0,2})?$/.test(t)) return null;
   const [i, d = ''] = t.split('.');
   return Number(i) * 100 + Number((d + '00').slice(0, 2));

@@ -30,7 +30,7 @@ export async function partnerCampaignsView(space, ctx) {
       <div class="row" style="gap:8px"><div style="flex:1"><label for="cp-s">${t('camp.f.start')}</label><input id="cp-s" type="date" value="${today}"></div>
         <div style="flex:1"><label for="cp-e">${t('camp.f.end')}</label><input id="cp-e" type="date" value="${addDays(today, 30)}"></div></div>
       <div class="row" style="gap:8px"><div style="flex:1"><label for="cp-n">${t('camp.f.target')}</label><input id="cp-n" type="number" min="1" max="1000" value="20"></div>
-        <div style="flex:1"><label for="cp-b">${t('camp.f.bonus')}</label><input id="cp-b" inputmode="decimal" value="100,00"></div></div>
+        <div style="flex:1"><label for="cp-b">${t('camp.f.bonus')}</label><input id="cp-b" inputmode="numeric" data-money value="100,00"></div></div>
       <p class="notice" id="cp-total"></p>
       <button class="btn block">${t('camp.create')}</button></form>
     ${list.length ? list.map((x) => `<div class="card"><div class="spread"><h2 style="margin:0">${esc(x.title)}</h2>

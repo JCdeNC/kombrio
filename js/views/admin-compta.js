@@ -140,7 +140,7 @@ async function tableau(ov, accounts, lang) {
           <p class="hint">${t('ac.debts.hint')}</p>` : `<p class="hint">${t('ac.debts.none')}</p>`}
         <form id="ac-pay" class="card" style="display:none;margin-top:8px"><input type="hidden" name="account">
           <p><b id="ac-pay-t"></b></p>
-          <div class="grid2"><div class="field"><label>${t('ac.amount')}</label><input name="amount" inputmode="decimal" required></div>
+          <div class="grid2"><div class="field"><label>${t('ac.amount')}</label><input name="amount" inputmode="numeric" data-money required></div>
             <div class="field"><label>${t('ac.date')}</label><input type="date" name="day" max="${today()}" value="${today()}" required></div>
             <div class="field"><label>${t('ac.ref')}</label><input name="doc" maxlength="60" placeholder="DARF / DAS nº"></div>
             <div class="field"><label>${t('ac.file')}</label><input type="file" name="file" accept="image/*,application/pdf"></div></div>
@@ -346,7 +346,7 @@ async function journal(ov, accounts, lang) {
       <div class="field"><label>${t('ac.file')}</label><input type="file" name="file" accept="image/*,application/pdf"></div>
       <button class="btn">${t('ac.man.save')}</button></form>
     <form class="card" id="ac-cap"><h2>${t('ac.cap.title')}</h2><p class="hint">${t('ac.cap.hint')}</p>
-      <div class="grid2"><div class="field"><label>${t('ac.amount')}</label><input name="amount" inputmode="decimal" required></div>
+      <div class="grid2"><div class="field"><label>${t('ac.amount')}</label><input name="amount" inputmode="numeric" data-money required></div>
         <div class="field"><label>${t('ac.date')}</label><input type="date" name="day" max="${today()}" value="${esc(ov.start)}" required></div></div>
       <button class="btn secondary">${t('ac.cap.save')}</button></form>`;
   return {
@@ -444,7 +444,7 @@ async function reglages(ov, accounts, lang) {
     <form class="card" id="ac-pl"><h2>${t('ac.pl.title')}</h2><p class="hint">${t('ac.pl.hint')}</p>
       ${(ov.prolabore || []).length ? `<ul class="list">${ov.prolabore.map((p) => `<li class="spread"><span>${t('ac.pl.from', { m: monthLabel(p.from, lang) })}${p.note ? ` · ${esc(p.note)}` : ''}</span><b>${brl(p.cents)}</b></li>`).join('')}</ul>` : ''}
       <div class="grid2"><div class="field"><label>${t('ac.pl.month')}</label><input type="month" name="from" required value="${today().slice(0, 7)}"></div>
-        <div class="field"><label>${t('ac.pl.amount')}</label><input name="amount" inputmode="decimal" required placeholder="0,00"></div></div>
+        <div class="field"><label>${t('ac.pl.amount')}</label><input name="amount" inputmode="numeric" data-money required placeholder="0,00"></div></div>
       <button class="btn secondary">${t('common.save')}</button></form>
     <div class="card"><h2>${t('ac.plan.title')}</h2><p class="hint">${t('ac.plan.hint')}</p>
       <div class="table-wrap"><table class="small"><tr><th>${t('ac.code')}</th><th>${t('ac.account')}</th><th>${t('ac.ext')}</th></tr>
@@ -500,7 +500,7 @@ async function frais(ov, accounts, lang) {
       <div class="grid2">
         <div class="field"><label>${t('ac.date')}</label><input type="date" name="day" max="${today()}" value="${today()}" required></div>
         <div class="field"><label>${t('fr.supplier')}</label><input name="supplier" required maxlength="120" placeholder="Supabase, OVH, contador…"></div>
-        <div class="field"><label>${t('ac.amount')}</label><input name="amount" inputmode="decimal" required placeholder="0,00"></div>
+        <div class="field"><label>${t('ac.amount')}</label><input name="amount" inputmode="numeric" data-money required placeholder="0,00"></div>
         <div class="field"><label>${t('fr.cat')}</label><select name="account" required><option value="">${t('ac.pick')}</option>${cats.map((a) => `<option value="${esc(a.code)}">${esc(accName(a, lang))}</option>`).join('')}</select></div>
       </div>
       <div class="field"><label>${t('fr.paidby')}</label>

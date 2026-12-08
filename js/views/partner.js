@@ -366,10 +366,10 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
               <input id="rs-g" autocomplete="off" placeholder="${esc(tRaw('bill.guide.code.ph'))}" autocapitalize="characters"></div>
             <p class="hint" style="margin:4px 0 0">${t('bill.ask.yes.hint')}</p></div></div>` : ''}
         <div class="field"><label for="rs-b1">${t('rs.bill')}</label>
-          <div id="rs-bills"><input id="rs-b1" class="rs-bill rs-big ios-amount" inputmode="decimal" placeholder="${esc(cents(0, city.currency, getLang()))}" aria-label="${esc(tRaw('rs.bill'))}" value="${amount0}"></div>
+          <div id="rs-bills"><input id="rs-b1" class="rs-bill rs-big ios-amount" inputmode="numeric" data-money placeholder="${esc(cents(0, city.currency, getLang()))}" aria-label="${esc(tRaw('rs.bill'))}" value="${amount0}"></div>
           <button type="button" class="btn ghost small" id="rs-add">${t('rs.bill.add')}</button></div>
         ${partner.excludedLabel ? `<div class="field"><label for="rs-ex">${t('rs.excluded', { label: esc(partner.excludedLabel) })}</label>
-          <input id="rs-ex" name="ex" inputmode="decimal" placeholder="${esc(cents(0, city.currency, getLang()))}" value="${fixing && visit.excludedCents ? (visit.excludedCents / 100).toFixed(2).replace('.', ',') : ''}">
+          <input id="rs-ex" name="ex" inputmode="numeric" data-money placeholder="${esc(cents(0, city.currency, getLang()))}" value="${fixing && visit.excludedCents ? (visit.excludedCents / 100).toFixed(2).replace('.', ',') : ''}">
           <p class="hint" style="margin:4px 0 0">${t('rs.excluded.hint')}</p></div>` : ''}
         ${staff ? `<div class="field">${photoField}</div>` : ''}
         <div class="field" id="rs-note-f" hidden><label for="rs-note">${t('rs.note')}</label><input id="rs-note" name="note" maxlength="200"></div>
@@ -465,7 +465,7 @@ export function scannedView({ partner, city, key, role, visits }, visit, action)
       f.addEventListener('input', (e) => { if (e.target === f.com) comTouched = f.com.value.trim() !== ''; upd(); });
       f.addEventListener('change', upd);
       root.querySelector('#rs-add').onclick = () => {
-        const i = document.createElement('input'); i.className = 'rs-bill rs-big'; i.inputMode = 'decimal'; i.placeholder = cents(0, city.currency, getLang()); i.style.marginTop = '6px';
+        const i = document.createElement('input'); i.className = 'rs-bill rs-big'; i.inputMode = 'numeric'; i.setAttribute('data-money', ''); i.placeholder = cents(0, city.currency, getLang()); i.style.marginTop = '6px';
         root.querySelector('#rs-bills').appendChild(i); i.focus();
       };
       const people = async () => {
@@ -687,7 +687,7 @@ export function billView({ partner, city, key, role }, preset = '') {
         </div>
         <div id="b-rest" class="card ios-card" hidden>
           <div class="field"><label for="b-v">${t('bill.amount')}</label>
-            <input id="b-v" name="amount" class="rs-big ios-amount" inputmode="decimal" placeholder="${esc(cents(0, city.currency, getLang()))}">
+            <input id="b-v" name="amount" class="rs-big ios-amount" inputmode="numeric" data-money placeholder="${esc(cents(0, city.currency, getLang()))}">
             ${staff ? '' : `<p class="hint ios-live" id="b-live"></p>`}</div>
           <div class="grid2 rs-keep2">
             <div class="field"><label for="b-n">${t('rs.people')}</label>${stepper('b-n', 'n', 1)}</div>
@@ -947,7 +947,7 @@ export function spaceView(space, tab = 'painel') {
   const row = (v) => {
     const can = ['visited', 'declared'].includes(v.status) && partner.status !== 'paused';
     const inv = v.status === 'visited'
-      ? `<input class="pd-inv" data-inv="${esc(v.id)}" inputmode="decimal" placeholder="${t('pd.col.bill')}" aria-label="${esc(tRaw('pd.col.bill'))} ${esc(v.client || '')}">${partner.excludedLabel && !v.parentVisitId ? `<input class="pd-inv pd-ex" data-ex="${esc(v.id)}" inputmode="decimal" placeholder="${esc(partner.excludedLabel)}" aria-label="${esc(tRaw('rs.excluded', { label: partner.excludedLabel }))}">` : ''}`
+      ? `<input class="pd-inv" data-inv="${esc(v.id)}" inputmode="numeric" data-money placeholder="${t('pd.col.bill')}" aria-label="${esc(tRaw('pd.col.bill'))} ${esc(v.client || '')}">${partner.excludedLabel && !v.parentVisitId ? `<input class="pd-inv pd-ex" data-ex="${esc(v.id)}" inputmode="decimal" placeholder="${esc(partner.excludedLabel)}" aria-label="${esc(tRaw('rs.excluded', { label: partner.excludedLabel }))}">` : ''}`
       : `<span class="pd-num">${v.invoiceCents == null ? '—' : c(v.invoiceCents)}</span>`;
     return `<label class="pd-row${v.parentVisitId ? ' pd-child' : ''}" data-v="${v.status}">
       <span class="pd-c">${can ? `<input type="checkbox" data-sel="${esc(v.id)}" data-st="${v.status}" aria-label="${esc(v.client || '')}">` : ''}</span>
@@ -1063,10 +1063,10 @@ export function spaceView(space, tab = 'painel') {
         <div class="field"><select name="rate">${[...(rate === 0 || partner.rateTc > 0 || partner.rateAgency > 0 ? [0] : []), 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20].map((n) => `<option value="${n / 100}"${rate === n ? ' selected' : ''}>${n} %${n === 10 ? ` (${t('partner.rate.suggested')})` : n === 0 ? ` (${t('partner.rate.zero')})` : ''}</option>`).join('')}</select></div></div>
         <div id="m-pp"${partner.commissionModel === 'per_person' ? '' : ' hidden'}>
           <div class="field"><label for="m-amount">${t('partner.model.amount')}</label>
-            <input id="m-amount" name="pp" inputmode="decimal" placeholder="${esc(cents(1000, city.currency, getLang()))}" value="${partner.perPersonCents ? (partner.perPersonCents / 100).toFixed(2).replace('.', ',') : ''}"></div>
+            <input id="m-amount" name="pp" inputmode="numeric" data-money placeholder="${esc(cents(1000, city.currency, getLang()))}" value="${partner.perPersonCents ? (partner.perPersonCents / 100).toFixed(2).replace('.', ',') : ''}"></div>
           <p class="hint">${t('partner.model.hint')}</p>
           <div class="field"><label for="m-child">${t('partner.model.child')}</label>
-            <input id="m-child" name="child" inputmode="decimal" placeholder="${t('partner.model.child.ph')}" value="${partner.childCents ? (partner.childCents / 100).toFixed(2).replace('.', ',') : ''}"></div></div>
+            <input id="m-child" name="child" inputmode="numeric" data-money placeholder="${t('partner.model.child.ph')}" value="${partner.childCents ? (partner.childCents / 100).toFixed(2).replace('.', ',') : ''}"></div></div>
         <button class="btn block">${t('common.save')}</button>
       </form>`;
   const setRoles = `<form class="card" id="roles">
@@ -1083,7 +1083,7 @@ export function spaceView(space, tab = 'painel') {
         <p class="hint">${t('partner.extras.hint')}</p>
         <div class="grid2 rs-keep2">
           <div class="field"><label for="x-bc">${t('partner.extras.bonus')}</label>
-            <input id="x-bc" name="bc" inputmode="decimal" placeholder="0,00" value="${partner.bonusCents ? (partner.bonusCents / 100).toFixed(2).replace('.', ',') : ''}"></div>
+            <input id="x-bc" name="bc" inputmode="numeric" data-money placeholder="0,00" value="${partner.bonusCents ? (partner.bonusCents / 100).toFixed(2).replace('.', ',') : ''}"></div>
           <div class="field"><label for="x-be">${t('partner.extras.every')}</label>
             <input id="x-be" name="be" type="number" min="0" max="50" step="1" inputmode="numeric" value="${partner.bonusEvery || ''}" placeholder="3"></div>
         </div>
@@ -1104,8 +1104,8 @@ export function spaceView(space, tab = 'painel') {
         <div class="field"><input name="offer" value="${esc(partner.offer || '')}" maxlength="120" placeholder="${t('partner.offer.none')}"></div>
         <p class="hint" style="margin:8px 0 4px"><b>${t('offer.price.title')}</b> ${t('offer.price.hint')}</p>
         <div class="grid2 rs-keep2">
-          <div class="field"><label for="o-pr">${t('offer.price.normal')}</label><input id="o-pr" name="price" inputmode="decimal" placeholder="75,00" value="${partner.offerPriceCents ? (partner.offerPriceCents / 100).toFixed(2).replace('.', ',') : ''}"></div>
-          <div class="field"><label for="o-pm">${t('offer.price.kombrio')}</label><input id="o-pm" name="promo" inputmode="decimal" placeholder="60,00" value="${partner.offerPromoCents ? (partner.offerPromoCents / 100).toFixed(2).replace('.', ',') : ''}"></div>
+          <div class="field"><label for="o-pr">${t('offer.price.normal')}</label><input id="o-pr" name="price" inputmode="numeric" data-money placeholder="75,00" value="${partner.offerPriceCents ? (partner.offerPriceCents / 100).toFixed(2).replace('.', ',') : ''}"></div>
+          <div class="field"><label for="o-pm">${t('offer.price.kombrio')}</label><input id="o-pm" name="promo" inputmode="numeric" data-money placeholder="60,00" value="${partner.offerPromoCents ? (partner.offerPromoCents / 100).toFixed(2).replace('.', ',') : ''}"></div>
         </div>
         <div class="grid2 rs-keep2">
           <div class="field"><label for="o-st">${t('offer.start')}</label><input id="o-st" name="start" type="date" value="${esc(partner.offerStart)}"></div>
@@ -1441,7 +1441,7 @@ function declareManyView({ partner, city, visits, key }) {
           <div class="spread" style="align-items:center">
             <span><b>${esc(v.client || '?')}</b><br><span class="hint">${esc(store.visitRef(v))} · ${fmtDay(v.at.slice(0, 10), lang)} · ${t('scan.people', { n: v.peopleServed })} · ${t('partner.visit.guide', { guide: v.guideName || '?' })}</span></span>
             <span class="row" style="gap:6px;align-items:center">
-              <input name="a-${esc(v.id)}" inputmode="decimal" placeholder="${esc(city.currency)}" style="width:110px" aria-label="${t('partner.declare.amount', { currency: city.currency })}">
+              <input name="a-${esc(v.id)}" inputmode="numeric" data-money placeholder="${esc(city.currency)}" style="width:110px" aria-label="${t('partner.declare.amount', { currency: city.currency })}">
               <label style="font-weight:400;margin:0;white-space:nowrap"><input type="checkbox" name="z-${esc(v.id)}" style="width:auto"> ${t('partner.declare.zero')}</label>
             </span>
           </div></li>`).join('')}</ul>

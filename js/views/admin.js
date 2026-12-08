@@ -637,7 +637,7 @@ async function payments({ paymentList, visits, partner, cur, city }) {
         ${bankBadge(chk && chk.payments[y.id])}
         <div style="margin:8px 0">${receiptCell(y)}</div>
         <form class="verify row" data-id="${esc(y.id)}" style="align-items:flex-end">
-          <div class="field" style="margin:0"><label>${t('admin.pay.received')}</label><input name="cents" inputmode="decimal" style="width:130px" placeholder="${(y.cents / 100).toFixed(2).replace('.', ',')}"></div>
+          <div class="field" style="margin:0"><label>${t('admin.pay.received')}</label><input name="cents" inputmode="numeric" data-money style="width:130px" placeholder="${(y.cents / 100).toFixed(2).replace('.', ',')}"></div>
           <div class="field" style="margin:0;flex:1"><label>${t('admin.pay.pixref')}</label><input name="ref" value="${esc(y.pixRef || '')}"></div>
           <button class="btn small">${t('admin.pay.confirm')}</button>
         </form>
@@ -1040,7 +1040,7 @@ async function pixAdmin({ guides, pixChecks, expenses, cur, guide }) {
         ${receiptZone()}
         <div class="row" style="align-items:flex-end;gap:6px;margin-top:6px">
         <div class="field" style="margin:0;flex:2"><label>${t('admin.pix.e2e')}</label><input name="e2e" placeholder="E2E…" required></div>
-        <div class="field" style="margin:0;flex:1"><label>${t('admin.pix.fee')}</label><input name="fee" inputmode="decimal" placeholder="0,00"></div>
+        <div class="field" style="margin:0;flex:1"><label>${t('admin.pix.fee')}</label><input name="fee" inputmode="numeric" data-money placeholder="0,00"></div>
         <button class="btn small">${t('admin.pix.sent')}</button></div></form>`;
     if (o) actions += `<form class="pixfail row" data-id="${esc(o.id)}" style="align-items:flex-end;gap:6px;margin-top:6px">
         <div class="field" style="margin:0;flex:1"><input name="reason" placeholder="${t('admin.pix.reason')}" required></div>
@@ -1138,7 +1138,7 @@ async function transactions({ visits, adjustments, guide, partner, cur, city }) 
               ${acts.length ? `<details><summary class="hint">${t('admin.tx.act')}</summary>
                 <form class="txact" data-id="${esc(v.id)}" style="margin-top:6px;min-width:220px">
                   <select name="act">${acts.map((k) => `<option value="${k}">${t(`admin.tx.${k}`)}</option>`).join('')}</select>
-                  <input name="cents" inputmode="decimal" placeholder="${t('admin.tx.newamount')}" style="margin-top:4px">
+                  <input name="cents" inputmode="numeric" data-money placeholder="${t('admin.tx.newamount')}" style="margin-top:4px">
                   <input name="reason" placeholder="${t('admin.tx.reason')}" style="margin-top:4px" required>
                   <button class="btn small" style="margin-top:4px">${t('common.save')}</button>
                 </form></details>` : ''}</td></tr>`;
