@@ -2,6 +2,7 @@
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, fmtDay, notify, appLink } from '../util.js';
 import { withOrigin } from '../origin.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 
 export async function originsAdmin() {
@@ -26,12 +27,12 @@ export async function originsAdmin() {
         <button type="button" class="btn small secondary" data-or-copy="${esc(g)}">${t('or.copy.g')}</button></p>` : ''}</li>`;
   };
   return {
-    html: `<div class="card"><h2>${t('or.title')}</h2><p class="hint">${t('or.hint')}</p>
+    html: `<div class="card"><h2>${t('or.title')}${tip('or.hint')}</h2>
         ${rows.length ? `<div class="table-wrap"><table><tr><th>${t('or.col.from')}</th><th>${t('or.col.n')}</th><th>${t('or.col.ok')}</th></tr>
           ${rows.map((r) => `<tr><td>${esc(r.name)}${['guide', 'partner', 'accountant'].includes(r.source) ? ` <span class="hint">${t(`or.s.${r.source}`)}</span>` : ''}</td><td>${r.n}</td><td>${r.ok}</td></tr>`).join('')}</table></div>
           <details><summary>${t('or.detail', { n: d.list.length })}</summary><ul class="list">${d.list.map((x) => `<li class="spread"><span><b>${esc(x.name)}</b> <span class="hint">${t(kinds[x.kind === 'partner' ? 'partner' : x.actor] || 'or.k.guide')} · ${fmtDay(String(x.at).slice(0, 10), lang)}</span></span>
             <span class="hint">${esc(label(x))}</span></li>`).join('')}</ul></details>` : `<p class="hint">${t('or.none')}</p>`}</div>
-      <div class="card"><h2>${t('or.links')}</h2><p class="hint">${t('or.links.hint')}</p>
+      <div class="card"><h2>${t('or.links')}${tip('or.links.hint')}</h2>
         <form id="or-new" class="row" style="gap:8px;flex-wrap:wrap"><input name="label" required minlength="2" maxlength="60" placeholder="${esc(tRaw('or.links.ph'))}" style="flex:1;min-width:180px"><button class="btn">${t('or.links.add')}</button></form>
         <ul class="list">${d.links.map(linkRow).join('')}</ul></div>
       <div class="card"><div class="spread"><h2 style="margin:0">${t('or.nudge')}</h2><span class="badge ${d.on ? 'ok' : ''}">${t(d.on ? 'or.nudge.on' : 'or.nudge.off')}</span></div>

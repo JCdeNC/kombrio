@@ -8,6 +8,7 @@ import { esc, cents, notify, parseCents, weekdayShort } from '../util.js';
 import { rulesSentence, simulate, saveRules } from './rules-wizard.js';
 import { boostWhen, boostValue } from './boosts.js';
 
+import { tip } from './shared.js';
 const RATES = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20];
 const money = (x) => (x ? (x / 100).toFixed(2).replace('.', ',') : '');
 const pctIn = (r) => (r ? String(Math.round(r * 10000) / 100).replace('.', ',') : '');
@@ -71,9 +72,9 @@ export function simulatorView(space, ctx, opts = {}) {
             <div class="field"><label for="st-d">${t('rw.sim.when')}</label><div class="row" style="gap:6px;flex-wrap:nowrap"><select id="st-d">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<option value="${d}"${d === 2 ? ' selected' : ''}>${esc(weekdayShort(d, lang))}</option>`).join('')}</select><input id="st-h" type="time" value="13:00"></div></div></div>
           <label class="bo-all" id="st-tierf"><input type="checkbox" id="st-t"><span id="st-t-l"></span></label>
           <p class="sim-big" id="st-res"></p></div>
-        <div class="card"><h2>${t('sim.compare')}</h2><p class="hint">${t('sim.compare.hint')}</p>
+        <div class="card"><h2>${t('sim.compare')}${tip('sim.compare.hint')}</h2>
           <div class="table-wrap"><table id="sim-cases"></table></div></div>
-        <div class="card"><h2>${t('sim.month')}</h2><p class="hint">${t('sim.month.hint')}</p>
+        <div class="card"><h2>${t('sim.month')}${tip('sim.month.hint')}</h2>
           <div class="grid2 rs-keep2">
             <div class="field"><label for="sm-g">${t('sim.m.groups')}</label><input id="sm-g" type="number" min="0" max="5000" value="40"></div>
             <div class="field"><label for="sm-a">${t('sim.m.bill')}</label><input id="sm-a" inputmode="decimal" value="300,00"></div>

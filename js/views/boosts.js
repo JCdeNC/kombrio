@@ -4,6 +4,7 @@
 //   Les guides connectés voient les turbos et paliers (jamais la page du client) ; le plus avantageux pour le guide l'emporte.
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, notify, locale, parseCents, weekdayShort } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 
 const money = (cents) => (cents ? (cents / 100).toFixed(2).replace('.', ',') : '');
@@ -26,8 +27,7 @@ export const boostValue = (b, c) => (b.ppCents ? tRaw('rate.per_person', { amoun
 export function rulesCard(partner, c, base = '', tierLocked = false) {
   const pp = partner.commissionModel === 'per_person';
   return `<form class="card" id="rules">
-    <h2>${t('rules.title')}</h2>
-    <p class="hint">${t('rules.hint')}</p>
+    <h2>${t('rules.title')}${tip('rules.hint')}</h2>
     ${base ? `<div class="notice ok rw-entry"><b>${t('rw.entry')}</b><span class="hint">${t('rw.entry.hint')}</span>
       <span class="row" style="gap:6px"><a class="btn small" href="${base}/regras">${t('rw.entry.btn')}</a><a class="btn secondary small" href="${base}/comissao/sim">${t('sim.open')}</a><a class="btn ghost small" href="#/tuto/rules">${t('tu.see')}</a></span></div>` : ''}
     <div class="field"><label for="ru-ex">${t('rules.excluded')}</label>
@@ -77,8 +77,7 @@ export function loyalCard(partner, c) {
   const on = partner.loyalDays > 0;
   const base = pp ? c(partner.perPersonCents) : `${pct(partner.commissionRate)} %`;
   return `<form class="card" id="loyal">
-    <h2>${t('loyal.title')}</h2>
-    <p class="hint">${t('loyal.hint')}</p>
+    <h2>${t('loyal.title')}${tip('loyal.hint')}</h2>
     <div class="field"><label style="font-weight:400;display:flex;gap:10px;align-items:center"><input type="checkbox" name="on" style="width:auto"${on ? ' checked' : ''}> ${t('loyal.on')}</label></div>
     <div id="loyal-f"${on ? '' : ' hidden'}>
       <div class="grid2 rs-keep2">
@@ -121,8 +120,7 @@ export function boostCard(space, c) {
   const pp = space.partner.commissionModel === 'per_person';
   const lang = getLang();
   return `<div class="card" id="bst-card">
-    <h2>${t('bst.p.title')}</h2>
-    <p class="hint">${t('bst.p.hint')}</p>
+    <h2>${t('bst.p.title')}${tip('bst.p.hint')}</h2>
     <div class="field" style="display:grid;gap:6px">
       <label style="font-weight:400;display:flex;gap:10px;align-items:center"><input type="radio" name="bst-kind" value="week" style="width:auto" checked> ${t('bst.p.week')}</label>
       <label style="font-weight:400;display:flex;gap:10px;align-items:center"><input type="radio" name="bst-kind" value="day" style="width:auto"> ${t('bst.p.day')}</label></div>

@@ -6,6 +6,7 @@
 // de jeton ni de solde, et notent chaque lecture au journal. Aucun bouton ici ne paie, ne valide ni n'envoie rien.
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, notify, fmtTaxId, fmtDay, fmtMoment } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 import { downloadText, openDataUrl } from './admin-inss.js';
 
@@ -322,7 +323,7 @@ export async function contadoresAdmin() {
   const day = (x) => (x ? fmtDay(String(x).slice(0, 10), lang) : '');
   const evt = (e) => tRaw(`cl.ev.${e}`) === `cl.ev.${e}` ? e : tRaw(`cl.ev.${e}`);
   return {
-    html: `<div class="card"><h2>${t('admin.tab.ltda')}</h2><p class="hint">${t('cl.adm.hint')}</p>
+    html: `<div class="card"><h2>${t('admin.tab.ltda')}${tip('cl.adm.hint')}</h2>
         <form id="cl-inv" style="margin-top:10px"><div class="grid2">
           <div class="field"><label for="cl-n">${t('cl.adm.name')}</label><input id="cl-n" name="name" required maxlength="120"></div>
           <div class="field"><label for="cl-e">${t('auth.email')}</label><input id="cl-e" name="email" type="email" required maxlength="160"></div>

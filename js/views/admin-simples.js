@@ -2,6 +2,7 @@
 // (simples_core) : un seul pour la comptabilité, cette page et le comparateur. Estimations : rien n'est déclaré ni payé d'ici.
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, parseCents, fmtDay, notify } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 
 // « 1.621,00 » comme « 1621,00 ».
@@ -53,7 +54,7 @@ async function calc(d) {
       <ol class="sn-steps">${steps(x).map((s) => `<li>${s}</li>`).join('')}</ol></div>`;
   return {
     html: `${d.forced ? `<div class="notice warn">${t('sn.forced', { a: d.forced })}</div>` : ''}${now ? card(now, mon(now.mes)) : ''}
-      <div class="card"><h2>${t('sn.months')}</h2><p class="hint">${t('sn.months.hint')}</p><div class="table-wrap"><table class="small"><tr><th>${t('sn.c.month')}</th><th class="num">${t('sn.rev')}</th><th>${t('sn.c.window')}</th><th>Fator R</th><th>Anexo</th><th class="num">${t('sn.das.est')}</th><th class="num">${t('sn.das.off')}</th></tr>
+      <div class="card"><h2>${t('sn.months')}${tip('sn.months.hint')}</h2><div class="table-wrap"><table class="small"><tr><th>${t('sn.c.month')}</th><th class="num">${t('sn.rev')}</th><th>${t('sn.c.window')}</th><th>Fator R</th><th>Anexo</th><th class="num">${t('sn.das.est')}</th><th class="num">${t('sn.das.off')}</th></tr>
         ${d.months.map((x) => { const o = d.filings.find((f) => String(f.month).slice(0, 7) === x.mes); const gap = o && Number(o.das_cents) !== Number(x.das_cents);
           return `<tr${x.mes === cur ? ' style="font-weight:600"' : ''}><td>${mon(x.mes)}${x.mes > cur ? ` <span class="hint">${t('sn.future')}</span>` : ''}</td><td class="num">${brl(x.receita_cents)}</td><td>${x.janela_meses ? `${mon(x.janela_de)} → ${mon(x.janela_ate)}` : '—'}</td><td>${frBadge(x)}</td><td>${x.anexo}</td><td class="num">${brl(x.das_cents)}</td><td class="num">${o ? `${brl(o.das_cents)}${gap ? ` <span class="badge warn">${brl(o.das_cents - x.das_cents)}</span>` : ' ✓'}` : '—'}</td></tr>`; }).join('')}</table></div></div>`,
   };
@@ -63,7 +64,7 @@ async function calc(d) {
 async function prolabore(d) {
   const live = d.payments.filter((p) => !p.cancelled_at);
   return {
-    html: `<div class="card"><h2>${t('sn.pl.title')}</h2><p class="hint">${t('sn.pl.hint')}</p>
+    html: `<div class="card"><h2>${t('sn.pl.title')}${tip('sn.pl.hint')}</h2>
         ${live.length ? `<ul class="list">${live.map((p) => `<li><div class="spread"><b>${mon(String(p.competence).slice(0, 7))} · ${brl(p.gross_cents)}</b><span class="badge ${p.esocial_ref ? 'ok' : 'warn'}">${t(p.esocial_ref ? 'sn.pl.esocial' : 'sn.pl.noesocial')}</span></div>
           <div class="hint">${t('sn.pl.paid', { d: day(p.paid_on) })}${p.esocial_ref ? ` · eSocial ${esc(p.esocial_ref)}` : ''}${p.ref ? ` · ${esc(p.ref)}` : ''}</div>
           <form class="row" data-plx="${p.id}" style="gap:6px;margin-top:6px"><input name="why" required minlength="3" placeholder="${esc(tRaw('sn.pl.why'))}" style="flex:1;min-width:0"><button class="btn small ghost">${t('sn.pl.cancel')}</button></form></li>`).join('')}</ul>` : `<p class="hint">${t('sn.pl.none')}</p>`}</div>
@@ -81,10 +82,10 @@ async function prolabore(d) {
 /* ---------- DAS officiel ---------- */
 async function das(d) {
   return {
-    html: `<div class="card"><h2>${t('sn.d.title')}</h2><p class="hint">${t('sn.d.hint')}</p><p><a class="btn small secondary" href="https://www8.receita.fazenda.gov.br/SimplesNacional/" target="_blank" rel="noopener">PGDAS-D</a></p>
+    html: `<div class="card"><h2>${t('sn.d.title')}${tip('sn.d.hint')}</h2><p><a class="btn small secondary" href="https://www8.receita.fazenda.gov.br/SimplesNacional/" target="_blank" rel="noopener">PGDAS-D</a></p>
         ${d.filings.length ? `<ul class="list">${d.filings.map((f) => `<li><div class="spread"><b>${mon(String(f.month).slice(0, 7))} · ${brl(f.das_cents)}</b><span class="badge ${f.paid_on || !Number(f.das_cents) ? 'ok' : 'warn'}">${t(f.paid_on ? 'sn.d.paid' : Number(f.das_cents) ? 'sn.d.topay' : 'sn.d.zero')}</span></div>
           <div class="hint">${t('sn.d.line', { r: brl(f.revenue_cents), d: day(f.declared_on), n: f.receipt })}${f.anexo ? ` · Anexo ${f.anexo}` : ''}${f.paid_on ? ` · ${day(f.paid_on)}${f.pay_ref ? ` · ${esc(f.pay_ref)}` : ''}` : ''}</div></li>`).join('')}</ul>` : `<p class="hint">${t('sn.d.none')}</p>`}</div>
-      <p><a class="btn small" href="#/declaracoes">${t('admin.tab.declaracoes')}</a></p><form class="card" id="sd-f"><h2>${t('sn.d.add')}</h2><p class="hint">${t('sn.d.add.hint')}</p><div class="grid2"><div class="field"><label>${t('sn.c.month')}</label><input type="month" name="m" required min="${String(d.opened).slice(0, 7)}"></div>
+      <p><a class="btn small" href="#/declaracoes">${t('admin.tab.declaracoes')}</a></p><form class="card" id="sd-f"><h2>${t('sn.d.add')}${tip('sn.d.add.hint')}</h2><div class="grid2"><div class="field"><label>${t('sn.c.month')}</label><input type="month" name="m" required min="${String(d.opened).slice(0, 7)}"></div>
         <div class="field"><label>${t('sn.d.anexo')}</label><select name="ax"><option value="">—</option><option>III</option><option>V</option></select></div>
         <div class="field"><label>${t('sn.rev')}</label><input name="rev" inputmode="decimal" required placeholder="0,00"></div><div class="field"><label>DAS</label><input name="das" inputmode="decimal" required placeholder="0,00"></div>
         <div class="field"><label>${t('sn.d.on')}</label><input type="date" name="on" required max="${d.today}" value="${d.today}"></div><div class="field"><label>${t('sn.d.rec')}</label><input name="rec" required minlength="3" maxlength="80"></div>
@@ -101,7 +102,7 @@ async function das(d) {
 async function simulador(d) {
   const sm = Number(d.salario_minimo_cents || 0) || 162100;
   return {
-    html: `<form class="card" id="sm-f"><h2>${t('sn.s.title')}</h2><p class="hint">${t('sn.s.hint', { m: mon(String(d.opened).slice(0, 7)) })}</p>
+    html: `<form class="card" id="sm-f"><h2>${t('sn.s.title')}${tip('sn.s.hint', { m: mon(String(d.opened).slice(0, 7)) })}</h2>
         <div class="grid2"><div class="field"><label>${t('sn.s.first')}</label><input type="number" name="first" min="0" max="24" value="${sim.first}"></div><div class="field"><label>${t('sn.s.start')}</label><input name="start" inputmode="decimal" value="${(sim.start / 100).toFixed(2).replace('.', ',')}"></div>
         <div class="field"><label>${t('sn.s.growth')}</label><input type="number" name="growth" min="-50" max="200" value="${sim.growth}"></div><div class="field"><label>${t('sn.s.cap')}</label><input name="cap" inputmode="decimal" value="${(sim.cap / 100).toFixed(2).replace('.', ',')}"></div>
         <div class="field"><label>${t('sn.s.horizon')}</label><select name="horizon">${[12, 24, 36].map((h) => `<option${h === sim.horizon ? ' selected' : ''}>${h}</option>`).join('')}</select></div><div class="field"><label>${t('sn.s.target')}</label><input type="number" name="target" min="28" max="60" value="${sim.target}"></div>

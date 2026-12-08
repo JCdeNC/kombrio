@@ -1493,3 +1493,11 @@ body.has-adm main { max-width: 1240px; }
 .ve-url { word-break: break-all; }
 .ve-dos h3 { margin: 14px 0 6px; font-size: 1em; }
 @media print { .ve-snap { max-height: none; overflow: visible; } .ve-dos { break-inside: auto; } .ve-dos h2 { break-after: avoid; } }
+
+/* v205 : bulle d'aide « i » (partout) : un bouton rond à côté d'un titre ou d'un chiffre ; le texte s'ouvre dans une petite bulle. */
+.itip { display: inline-grid; place-items: center; width: 22px; height: 22px; margin: 0 0 0 6px; padding: 0; border-radius: 50%; border: 1.5px solid var(--brand); background: transparent; color: var(--brand); font: italic 800 .8rem Georgia, serif; line-height: 1; vertical-align: middle; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.itip:hover, .itip[aria-expanded="true"] { background: var(--brand); color: var(--brand-ink); }
+.itip-pop { position: absolute; z-index: 60; max-width: 300px; padding: 12px 14px; border-radius: 14px; background: var(--deep); color: #fff; font: 400 .92rem/1.45 var(--font-body, system-ui, sans-serif); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); white-space: pre-line; text-align: left; }
+.itip-pop::before { content: ''; position: absolute; top: -6px; left: var(--ax, 16px); width: 12px; height: 12px; background: var(--deep); transform: rotate(45deg); }
+.itip-pop.up::before { top: auto; bottom: -6px; }
+@media print { .itip, .itip-pop { display: none !important; } }

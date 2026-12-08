@@ -3,6 +3,7 @@ import { t, tRaw, getLang } from '../i18n.js';
 import { esc, fmtDay, fmtMoment, notify, fmtTaxId, cents, parseCents } from '../util.js';
 import { agendaLabel } from './admin-agenda.js';
 import { alertList } from './admin-optim.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 
 const L = () => getLang();
@@ -98,7 +99,7 @@ export async function vaultAdmin() {
       <p class="row" style="gap:6px;margin:6px 0 0"><button type="button" class="btn small ghost" data-new="${esc(v.series)}">${t('va.new')}</button><button type="button" class="btn small ghost" data-arch="${esc(v.id)}">${t('va.archive')}</button></p>
       ${prev.length ? `<details><summary class="hint">${t('va.prev', { n: prev.length })}</summary>${prev.map((w) => `<p class="hint">v${w.version} · ${fmtMoment(w.created_at, L())} <button type="button" class="link-btn" data-dl="${esc(w.path)}" data-n="${esc(w.file_name)}">${t('va.open')}</button></p>`).join('')}</details>` : ''}</li>`; };
   return {
-    html: `<form class="card" id="va-f"><h2>${t('va.add')}</h2><p class="hint">${t('va.hint')}</p><input type="hidden" name="series">
+    html: `<form class="card" id="va-f"><h2>${t('va.add')}${tip('va.hint')}</h2><input type="hidden" name="series">
         <div class="grid2"><div class="field"><label>${t('va.cat')}</label><select name="category">${CATS.map((c) => `<option value="${c}">${esc(tRaw(`va.c.${c}`))}</option>`).join('')}</select></div>
           <div class="field"><label>${t('va.title')}</label><input name="title" required minlength="2" maxlength="160"></div>
           <div class="field"><label>${t('va.issuer')}</label><input name="issuer" maxlength="120"></div><div class="field"><label>${t('va.ref')}</label><input name="ref" maxlength="120"></div>
@@ -162,7 +163,7 @@ function taxRefsCard(tr) {
       <button class="btn small">${t('tr.f.save')}</button></form></details>` : '';
     return `<div style="margin:4px 0 8px">${head}${src}${form}</div>`;
   };
-  return `<div class="card"><h2>${t('tr.title')}</h2><p class="hint">${t('tr.hint')}</p>
+  return `<div class="card"><h2>${t('tr.title')}${tip('tr.hint')}</h2>
     ${[y, y + 1].map((yr, i) => `<details class="pf-more"${i === 0 || missing[i] ? ' open' : ''}><summary><b>${yr}</b> ${missing[i] ? `<span class="badge ${i === 0 ? 'bad' : 'warn'}">${t('tr.todo', { n: missing[i] })}</span>` : `<span class="badge ok">${t('tr.complete')}</span>`}</summary>
       <ul class="list">${TR.filter((kind) => kind !== 'irpfm' || live(kind, yr)).map((kind) => `<li><span class="hint">${t(`tr.k.${kind}`)}</span>${cell(kind, yr)}</li>`).join('')}</ul></details>`).join('')}
     ${old.length ? `<details class="pf-more"><summary>${t('tr.history', { n: old.length })}</summary><ul class="list">${old.map((x) => `<li>${t(`tr.k.${x.kind}`)} ${x.year} : ${esc(trValue(x) || '—')} <span class="hint">${esc(x.source)}</span></li>`).join('')}</ul></details>` : ''}</div>`;
@@ -200,7 +201,7 @@ export async function dteAdmin({ agenda }) {
   const it = agenda ? [...(agenda.overdue || []), ...(agenda.items || [])].filter((x) => x.code === 'dte_sn' && ['late', 'soon', 'todo'].includes(x.status)).sort((a, b) => a.due.localeCompare(b.due))[0] : null;
   const open = d.dte.filter((m) => !m.done_on); const done = d.dte.filter((m) => m.done_on);
   return {
-    html: `<div class="card"><h2>${t('dt.title')}</h2><p class="hint">${t('dt.hint')}</p><p>${d.dte_last ? t('dt.last', { d: day(d.dte_last) }) : t('dt.never')}${it ? ` · ${t('dt.next', { d: day(it.due) })}` : ''}</p>
+    html: `<div class="card"><h2>${t('dt.title')}${tip('dt.hint')}</h2><p>${d.dte_last ? t('dt.last', { d: day(d.dte_last) }) : t('dt.never')}${it ? ` · ${t('dt.next', { d: day(it.due) })}` : ''}</p>
         <p class="row" style="gap:8px;flex-wrap:wrap"><a class="btn" href="https://www8.receita.fazenda.gov.br/SimplesNacional/" target="_blank" rel="noopener">${t('dt.open')}</a><a class="btn secondary" href="#/agenda">${t('dt.mark')}</a></p></div>
       <form class="card" id="dt-f"><h2>${t('dt.add')}</h2><div class="field"><label>${t('dt.subject')}</label><input name="subject" required minlength="3" maxlength="200"></div>
         <div class="grid2"><div class="field"><label>${t('dt.received')}</label><input type="date" name="received" required max="${today()}" value="${today()}"></div><div class="field"><label>${t('dt.due')}</label><input type="date" name="due"></div></div>

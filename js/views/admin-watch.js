@@ -2,6 +2,7 @@
 // v194 (script 118) : une fiche par nouvelle — copie datée du texte, résumé, « concerné ? », preuve, changement, validation — et le dossier de contrôle.
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, fmtDay, fmtMoment, notify } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 
 const L = () => getLang();
@@ -90,10 +91,10 @@ export async function watchAdmin({ rest = [] } = {}) {
   return {
     html: `<div class="card"><div class="spread"><h2 style="margin:0">${t('ve.title')}</h2><span class="badge ${state[0]}">${state[1]}</span></div><p class="hint">${t('ve.hint')}</p>
         <p class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small secondary" id="ve-run">${t('ve.run')}</button><a class="btn small ghost" href="#/veille/dossier">${t('ve.d.title')}</a></p><p class="hint" id="ve-msg" aria-live="polite"></p></div>
-      ${hold.length ? `<div class="card"><h2>${t('ve.hold')}</h2><p class="hint">${t('ve.hold.hint')}</p><ul class="list">${hold.map(item).join('')}</ul></div>` : ''}
+      ${hold.length ? `<div class="card"><h2>${t('ve.hold')}${tip('ve.hold.hint')}</h2><ul class="list">${hold.map(item).join('')}</ul></div>` : ''}
       <div class="card"><h2>${t('ve.news')} <span class="badge">${news.length}</span></h2>${news.length ? `<ul class="list">${news.map(item).join('')}</ul>` : `<p class="hint">${t('ve.none')}</p>`}</div>
       <div class="pf-cols"><div>
-        <div class="card"><h2>${t('ve.agenda')}</h2><p class="hint">${t('ve.agenda.hint')}</p>${d.agenda.length ? `<ul class="list">${d.agenda.map((a) => `<li class="spread"><span>${kind(a.kind)} · <a class="ve-l" href="${safe(a.url)}" target="_blank" rel="noopener">${day(a.expected)}</a></span><span class="badge ${a.status === 'ok' ? 'ok' : a.status === 'diff' ? 'bad' : 'warn'}">${t(`ve.ag.${a.status}`)}</span></li>`).join('')}</ul>` : `<p class="hint">${t('ve.st.never')}</p>`}${pend.length ? `<p class="hint">${t('ve.ag.wait')}</p>` : ''}</div>
+        <div class="card"><h2>${t('ve.agenda')}${tip('ve.agenda.hint')}</h2>${d.agenda.length ? `<ul class="list">${d.agenda.map((a) => `<li class="spread"><span>${kind(a.kind)} · <a class="ve-l" href="${safe(a.url)}" target="_blank" rel="noopener">${day(a.expected)}</a></span><span class="badge ${a.status === 'ok' ? 'ok' : a.status === 'diff' ? 'bad' : 'warn'}">${t(`ve.ag.${a.status}`)}</span></li>`).join('')}</ul>` : `<p class="hint">${t('ve.st.never')}</p>`}${pend.length ? `<p class="hint">${t('ve.ag.wait')}</p>` : ''}</div>
         <div class="card"><h2>${t('ve.sources')}</h2><ul class="list">${d.sources.map((s) => `<li><div class="spread"><a class="ve-l" href="${safe(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a><span class="badge ${s.last_status === 'ok' && s.silent < 2 ? 'ok' : !s.last_try ? 'warn' : 'bad'}">${t(s.last_status === 'ok' && s.silent < 2 ? 've.src.ok' : !s.last_try ? 've.src.wait' : 've.src.bad')}</span></div><div class="hint">${s.last_ok ? t('ve.src.last', { d: fmtMoment(s.last_ok, L()) }) : t('ve.src.never')}${s.last_status && s.last_status !== 'ok' ? ` · ${esc(s.last_status)}` : ''}</div></li>`).join('')}</ul><p class="hint">${t('ve.limits')}</p></div>
       </div><div>
         ${d.drafts.length ? `<div class="card"><h2>${t('ve.drafts')}</h2><ul class="list">${d.drafts.map(draft).join('')}</ul></div>` : ''}

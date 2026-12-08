@@ -3,6 +3,7 @@
 import { bankBadge, bankImportHtml, mountBankImport, confirmWithBank } from './pix-check.js';
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, parseCents, fmtDay, notify } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 import { adminInvoicesHtml, mountAdminInvoices } from './plan-pay.js';
 
@@ -42,7 +43,7 @@ export async function plansAdmin({ partnerList }) {
       ${open == null ? '' : `<div class="card spread"><span><b>${t('plans.open.title')}</b><br><span class="hint">${t('plans.open.hint')}</span></span><button type="button" class="btn small ${open ? 'ghost' : ''}" id="plans-open">${t(open ? 'plans.open.off' : 'plans.open.on')}</button></div>`}
       ${open || invs.length ? `${invs.some((i) => i.status === 'submitted') ? bankImportHtml(chk) : ''}${adminInvoicesHtml(invs, (id) => (partnerList.find((p) => p.id === id) || {}).name || '?', (id) => bankBadge(chk && chk.invoices[id]))}` : ''}
       <div class="grid2">${d.plans.map(card).join('')}</div>
-      ${groups.length ? `<div class="card"><h2>${t('plans.groups')}</h2><p class="hint">${t('plans.groups.hint')}</p><ul class="list">${groups.map((g) => row('group', g, subOf('groupId', g.id))).join('')}</ul></div>` : ''}
+      ${groups.length ? `<div class="card"><h2>${t('plans.groups')}${tip('plans.groups.hint')}</h2><ul class="list">${groups.map((g) => row('group', g, subOf('groupId', g.id))).join('')}</ul></div>` : ''}
       <div class="card"><h2>${t('plans.partners')}</h2><p class="hint">${counts}</p><p class="hint">${t('plans.price.hint')}</p>
         ${partnerList.length ? `<ul class="list">${[...partnerList].sort((a, b) => a.name.localeCompare(b.name)).map((p) => row('partner', p, subOf('partnerId', p.id), p.groupId && p.ownership === 'own' && subOf('groupId', p.groupId))).join('')}</ul>` : ''}</div>`,
     mount(root, ctx) {

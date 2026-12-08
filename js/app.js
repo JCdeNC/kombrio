@@ -43,6 +43,27 @@ function appliquerTheme(th) {
 appliquerTheme(themeActuel());
 
 // v202 : montants à la brésilienne dans tous les champs data-money (écoute en premier : les totaux lisent déjà le bon chiffre).
+// v205 : bulles d'aide « i » (.itip[data-tip]) : une seule ouverte à la fois, fermée en touchant ailleurs, en défilant ou avec Échap.
+let tipOpen = null;
+const tipClose = () => { if (!tipOpen) return; tipOpen.pop.remove(); tipOpen.btn.setAttribute('aria-expanded', 'false'); tipOpen = null; };
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('.itip[data-tip]') : null;
+  if (!b) { if (tipOpen && !(e.target.closest && e.target.closest('.itip-pop'))) tipClose(); return; }
+  e.preventDefault(); e.stopPropagation();
+  if (tipOpen && tipOpen.btn === b) { tipClose(); return; }
+  tipClose();
+  const pop = document.createElement('div'); pop.className = 'itip-pop'; pop.setAttribute('role', 'tooltip'); pop.textContent = b.getAttribute('data-tip');
+  document.body.appendChild(pop);
+  const r = b.getBoundingClientRect(); const w = Math.min(300, document.documentElement.clientWidth - 24); pop.style.maxWidth = `${w}px`;
+  const pw = pop.offsetWidth; const left = Math.max(12, Math.min(r.left + window.scrollX - 16, window.scrollX + document.documentElement.clientWidth - pw - 12));
+  let top = r.bottom + window.scrollY + 10;
+  if (r.bottom + pop.offsetHeight + 16 > window.innerHeight && r.top > pop.offsetHeight + 16) { top = r.top + window.scrollY - pop.offsetHeight - 10; pop.classList.add('up'); }
+  pop.style.left = `${left}px`; pop.style.top = `${top}px`; pop.style.setProperty('--ax', `${Math.max(8, r.left + window.scrollX - left + 5)}px`);
+  b.setAttribute('aria-expanded', 'true'); tipOpen = { btn: b, pop };
+}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tipClose(); });
+window.addEventListener('scroll', tipClose, { passive: true });
+window.addEventListener('hashchange', tipClose);
 document.addEventListener('input', (e) => { const el = e.target; if (el && el.hasAttribute && el.hasAttribute('data-money')) maskMoney(el); }, true);
 
 let flash = null;

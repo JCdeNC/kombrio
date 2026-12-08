@@ -2,6 +2,7 @@
 // impôts et obligations de la LTDA, contrôles. Une obligation cochée « fait » garde sa référence (traçabilité).
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, fmtDay, notify, fmtTaxId } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 
 const AUTO = ['ctrl_restauration'];   // fait chaque dimanche par GitHub : jamais une tâche pour JC
@@ -116,7 +117,7 @@ export async function agendaAdmin() {
       <button class="btn ghost small" id="ag-all" hidden>${t('ag.showall')}</button></div>
       ${items.length ? `<ul class="list">${items.map((x) => itemRow(x, lang)).join('')}</ul>` : `<p class="hint">${t('ag.none')}</p>`}</div>`;
 
-  const settingsCard = `<form class="card" id="ag-settings"><h2>${t('ag.set.title')}</h2><p class="hint">${t('ag.set.hint')}</p>
+  const settingsCard = `<form class="card" id="ag-settings"><h2>${t('ag.set.title')}${tip('ag.set.hint')}</h2>
       <div class="grid2">
         <div class="field"><label>${t('ag.set.name')}</label><input name="name" value="${esc(s.company_name || '')}" placeholder="Kombrio … LTDA"></div>
         <div class="field"><label>CNPJ</label><input name="cnpj" inputmode="numeric" value="${esc(s.cnpj ? fmtTaxId(s.cnpj) : '')}" placeholder="00.000.000/0001-00"></div>
@@ -125,7 +126,7 @@ export async function agendaAdmin() {
       </div>
       <button class="btn small">${t('common.save')}</button></form>`;
 
-  const obsCard = `<div class="card"><h2>${t('ag.obs.title')}</h2><p class="hint">${t('ag.obs.hint')}</p>
+  const obsCard = `<div class="card"><h2>${t('ag.obs.title')}${tip('ag.obs.hint')}</h2>
       <ul class="list">${obs.map((o) => `<li><details><summary class="spread" style="cursor:pointer">
         <span><span class="ag-dot ag-${esc(o.category)}"></span><b>${esc(pick(o, 'title'))}</b><br><span class="hint">${t(`ag.freq.${o.freq}`)}${o.day ? ` · ${t('ag.day', { d: o.day })}` : ''}${o.business ? ` · ${t(`ag.bus.${o.business}`)}` : ''}${o.months ? ` · ${t('ag.months', { m: o.months.join(', ') })}` : ''}${o.once_on ? ` · ${fmtDay(o.once_on, lang)}` : ''} · ${t(`ag.reg.${o.regime}`)}</span></span>
         <span class="badge ${o.active ? 'ok' : ''}">${t(o.active ? 'ag.on' : 'ag.off')}</span></summary>${obligationForm(o)}</details></li>`).join('')}</ul>

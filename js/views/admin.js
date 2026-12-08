@@ -4,7 +4,7 @@ import { t, tRaw, getLang, LANGS } from '../i18n.js';
 import { esc, money, cents, parseCents, fmtMoment, fmtDay, qrSvg, appLink, notify, confirmTwice, validTaxId, fmtTaxId, onlyDigits } from '../util.js';
 import * as store from '../store.js';
 import { receiptZone, mountReceipts } from '../receipt.js';
-import { forgotLink, mountForgot, resetView, statusBadge, lastMonths, shortMonth, monthKeyOf, barChart } from './shared.js';
+import { forgotLink, mountForgot, resetView, statusBadge, lastMonths, shortMonth, monthKeyOf, barChart, tip } from './shared.js';
 import { maskTaxId, photoToJpeg, fmtCadastur, maskCadastur, cadasturLink, waLink, waText, maskPixTyped } from '../util.js';
 import { topicLabel, alertStatus } from './help.js';
 import { GUIDE_TERMS_VERSION } from './guide.js';
@@ -629,8 +629,7 @@ async function payments({ paymentList, visits, partner, cur, city }) {
   const covered = (y) => visits.filter((v) => v.paymentId === y.id);
   return {
     html: `<div class="card">
-      <h2>${t('admin.pay.title')}</h2>
-      <p class="hint">${t('admin.pay.hint2')}</p>
+      <h2>${t('admin.pay.title')}${tip('admin.pay.hint2')}</h2>
       ${bankImportHtml(chk)}
       ${open.length ? `<ul class="list">${open.map((y) => {
         const p = partner(y.partnerId);
@@ -734,8 +733,7 @@ async function referral({ cur, guide }) {
     </li>`;
   return {
     html: `<div class="card">
-      <h2>${t('admin.ref.title')}</h2>
-      <p class="hint">${t('admin.ref.hint')}</p>
+      <h2>${t('admin.ref.title')}${tip('admin.ref.hint')}</h2>
       ${list.length ? `<ul class="list">${list.map(item).join('')}</ul>` : `<p class="hint">${t('admin.ref.none')}</p>`}
     </div>
     <form class="card" id="ref-close">
@@ -878,8 +876,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
   return {
     html: `${weekCard}<div class="card" id="j1"><h2>${t('admin.j1.title')}</h2><p class="hint">…</p></div>
     <div class="card">
-      <h2>${t('admin.out.title')}</h2>
-      <p class="hint">${t('admin.out.hint2')}</p>
+      <h2>${t('admin.out.title')}${tip('admin.out.hint2')}</h2>
       ${due.length ? `<ul class="list">${due.map(({ g, items, adj, total }) => `<li>
         <div class="spread"><b>${esc(g.name)}</b><b>${cur(total, g.cityId)}</b></div>
         <div class="hint">${t('admin.out.line', { n: items.length, pix: g.pixKey || tRaw('admin.missing'), cpf: g.taxKind === 'cnpj' && g.cnpj ? `CNPJ ${fmtTaxId(g.cnpj)}` : g.cpf ? `CPF ${fmtTaxId(g.cpf)}` : tRaw('admin.missing') })}</div>
@@ -914,14 +911,12 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
       </table></div>` : `<p class="hint">${t('admin.out.history.none')}</p>`}
     </div>
     <div class="card">
-      <h2>${t('admin.books.title')}</h2>
-      <p class="hint">${t('admin.books.hint')}</p>
+      <h2>${t('admin.books.title')}${tip('admin.books.hint')}</h2>
       <button class="btn small" id="books-go">${t('admin.books.go')}</button>
       <div id="books-out" style="margin-top:10px"></div>
     </div>
     <div class="card">
-      <h2>${t('admin.close.title')}</h2>
-      <p class="hint">${t('admin.close.hint')}</p>
+      <h2>${t('admin.close.title')}${tip('admin.close.hint')}</h2>
       <div class="row" style="align-items:flex-end;gap:8px">
         <div class="field" style="margin:0"><label>${t('admin.inss.month')}</label><input type="month" id="close-month" value="${new Date().toISOString().slice(0, 7)}"></div>
         <button class="btn small" id="close-go">${t('admin.close.go')}</button>
@@ -958,7 +953,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
       const j1 = root.querySelector('#j1');
       if (j1) store.expressPayoutsDue().then((rows) => {
         const today = new Date().toISOString().slice(0, 10);
-        j1.innerHTML = `<h2>${t('admin.j1.title')}</h2><p class="hint">${t('admin.j1.hint')}</p>${rows.length ? `<ul class="list">${rows.map((r) => {
+        j1.innerHTML = `<h2>${t('admin.j1.title')}${tip('admin.j1.hint')}</h2>${rows.length ? `<ul class="list">${rows.map((r) => {
           const g = guides.find((x) => x.id === r.guide_id) || {};
           const late = r.due <= today;
           return `<li><div class="spread"><b>${esc(g.name || '?')}</b><b>${cur(Number(r.cents), g.cityId)}</b></div>
@@ -1154,7 +1149,7 @@ async function pixAdmin({ guides, pixChecks, expenses, cur, guide }) {
         <div class="stat"><b>${cur(net)}</b><span>${t('admin.pix.k.net')}</span></div>
         <div class="stat"><b>${verifiedGuides ? cur(Math.round(net / verifiedGuides)) : '—'}</b><span>${t('admin.pix.k.avg')}</span></div>
       </div>
-      <div class="card"><h2>${t('admin.pix.title')}</h2><p class="hint">${t('admin.pix.hint')}</p>
+      <div class="card"><h2>${t('admin.pix.title')}${tip('admin.pix.hint')}</h2>
         ${list.length ? `<ul class="list">${list.map(row).join('')}</ul>` : `<p class="hint">${t('admin.pix.none')}</p>`}</div>
       <div class="card"><h2>${t('admin.pix.history')}</h2>
         ${pixChecks.length ? `<div class="table-wrap"><table>
@@ -1207,8 +1202,7 @@ async function transactions({ visits, adjustments, guide, partner, cur, city }) 
   };
   return {
     html: `<div class="card">
-      <h2>${t('admin.tx.title')}</h2>
-      <p class="hint">${t('admin.tx.hint')}</p>
+      <h2>${t('admin.tx.title')}${tip('admin.tx.hint')}</h2>
       <div class="row" style="gap:10px;align-items:flex-end"><div class="field"><label for="tx-find">${t('admin.tx.find')}</label><input id="tx-find" autocomplete="off" spellcheck="false" placeholder="KTR-BMX · KB-000123" style="max-width:260px"></div>
         <div class="field"><label for="tx-role">${t('admin.role.filter')}</label><select id="tx-role" style="width:auto">${['', 'guide', 'tc', 'agency'].map((k) => `<option value="${k}">${k ? t(`role.${k}`) : t('admin.role.all')}</option>`).join('')}</select></div></div>
       ${rows.length ? `<div class="table-wrap"><table>
@@ -1234,8 +1228,7 @@ async function transactions({ visits, adjustments, guide, partner, cur, city }) 
       </table></div>` : `<p class="hint">${t('admin.tx.none')}</p>`}
     </div>
     <div class="card">
-      <h2>${t('admin.adj.title')}</h2>
-      <p class="hint">${t('admin.adj.hint')}</p>
+      <h2>${t('admin.adj.title')}${tip('admin.adj.hint')}</h2>
       ${adjustments.length ? `<div class="table-wrap"><table>
         <tr><th>ID</th><th>${t('common.date')}</th><th>${t('admin.part.title')}</th><th>${t('common.guide')}</th><th>${t('guide.col.diff')}</th><th>${t('common.guide')}</th><th>Kombrio</th><th>${t('guide.col.reason')}</th><th>${t('admin.col.status')}</th></tr>
         ${adjustments.map((a) => {
@@ -1321,8 +1314,7 @@ async function journal({ visits, paymentList, payoutList }) {
   const detail = (d) => Object.entries(d || {}).filter(([k]) => k !== 'visits').map(([k, v]) => `${esc(k)}: ${esc(typeof v === 'object' ? JSON.stringify(v) : v)}`).join(' · ');
   return {
     html: `${mailCard}<div class="card">
-      <h2>${t('admin.log.title')}</h2>
-      <p class="hint">${t('admin.log.hint')}</p>
+      <h2>${t('admin.log.title')}${tip('admin.log.hint')}</h2>
       ${rows.length ? `<div class="table-wrap"><table>
         <tr><th>${t('common.date')}</th><th>${t('admin.log.who')}</th><th>${t('admin.log.event')}</th><th>${t('admin.log.ref')}</th><th>${t('admin.log.detail')}</th></tr>
         ${rows.map((r) => `<tr><td style="white-space:nowrap">${fmtMoment(r.at, lang)}</td><td>${esc(r.actor_kind)}</td><td>${esc(evLabel(r.event))}</td><td>${esc(ref(r))}</td><td class="hint">${detail(r.data)}</td></tr>`).join('')}
@@ -1438,7 +1430,7 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
   const trial = await store.getTrialSettings();   // v160 : gratuité
   const m2 = await store.getMode2Defaults();   // v157 : valeur générale des frais du mode « guide présent »
   const groupName = (id) => (groups.find((g) => g.id === id) || {}).name || '';
-  const groupsCard = `<div class="card" id="groups"><h2>${t('admin.grp.title')}</h2><p class="hint">${t('admin.grp.hint')}</p>
+  const groupsCard = `<div class="card" id="groups"><h2>${t('admin.grp.title')}${tip('admin.grp.hint')}</h2>
     ${groups.length ? `<ul class="list">${groups.map((g) => `<li><div class="spread"><b>${esc(g.name)}</b>
         <select data-gmode="${esc(g.id)}" style="width:auto">${['single', 'each'].map((m) => `<option value="${m}"${g.payMode === m ? ' selected' : ''}>${t(`admin.grp.mode.${m}`)}</option>`).join('')}</select></div>
       <div class="hint">${partnerList.filter((p) => p.groupId === g.id).map((p) => `${esc(p.name)}${p.ownership === 'franchise' ? ` <span class="badge">${t('admin.grp.own.franchise')}</span>` : ''}${p.status === 'pending' ? ` <span class="badge warn">${t('co.pending')}</span>` : ''}`).join(' · ') || t('admin.grp.empty')}</div>
@@ -1708,8 +1700,7 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
 async function cities({ cityList }) {
   return {
     html: `<div class="card">
-      <h2>${t('admin.city.title')}</h2>
-      <p class="hint">${t('admin.city.hint')}</p>
+      <h2>${t('admin.city.title')}${tip('admin.city.hint')}</h2>
       <div class="table-wrap"><table>
         <tr><th>${t('admin.city.name')}</th><th>${t('admin.city.currency')}</th><th>${t('admin.city.tz')}</th><th>${t('admin.city.methods')}</th><th>${t('admin.city.license')}</th><th>${t('admin.city.code')}</th></tr>
         ${cityList.map((c) => `<tr><td>${esc(c.name)} (${esc(c.country)})</td><td>${esc(c.currency)}</td><td>${esc(c.timezone)}</td><td>${c.methods.map((m) => t(`method.${m}`)).join(', ')}</td><td>${esc(c.licenseLabel)}</td><td><b>${esc(c.code || '—')}</b></td></tr>`).join('')}

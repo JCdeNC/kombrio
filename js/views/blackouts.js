@@ -3,6 +3,7 @@
 //   Client et guide : le message s'affiche pour les jours à venir.
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, fmtDay, notify, locale } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -29,8 +30,7 @@ export function blackoutCard(space) {
   if (space.blackouts == null) return '';
   const inGroup = !!(space.group && space.partner.ownership !== 'franchise');
   return `<div class="card" id="bo-card">
-    <h2>${t('bo.p.title')}</h2>
-    <p class="hint">${t('bo.p.hint')}</p>
+    <h2>${t('bo.p.title')}${tip('bo.p.hint')}</h2>
     <div class="bo-cal" id="bo-cal"></div>
     <div class="field"><label for="bo-note">${t('bo.p.note')}</label>
       <input id="bo-note" maxlength="160" required placeholder="${esc(tRaw('bo.p.note.ph'))}"></div>

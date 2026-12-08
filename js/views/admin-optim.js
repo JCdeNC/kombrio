@@ -1,6 +1,7 @@
 // Admin › Société › Optimisation (v183, script 114) : alertes, bénéfices. Informatif : rien n'est payé, déclaré ni décidé d'ici.
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, parseCents, fmtDay, fmtMoment, notify } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 
 const brl = (n) => cents(Math.round(Number(n) || 0), 'BRL', getLang());
@@ -48,7 +49,7 @@ export async function optimAdmin() {
     ? `<form data-pa="pay" data-id="${x.id}" style="margin-top:6px"><div class="grid2"><div class="field"><label>${t('de.f.paid')}</label><input type="date" name="date" required max="${d.today}" value="${d.today}"></div><div class="field"><label>${t('de.f.payref')}</label><input name="ref" required minlength="3"></div><div class="field"><label>${t('op.withheld')}</label><input name="withheld" inputmode="decimal" placeholder="${esc(tRaw('op.withheld.auto'))}"></div></div><button class="btn small">${t('op.a.pay')}</button></form>` : '');
   return {
     html: `${adviceCard(d)}<div class="card"><h2>${t('so.alerts')}</h2>${d.alerts.length ? alertList(d.alerts) : `<p class="hint">${t('so.alerts.none')}</p>`}<p class="hint">${t('op.hint')}</p></div>
-      <div class="pf-cols"><div><div class="card"><h2>${t('op.profit')}</h2><p class="hint">${t('op.profit.hint')}</p><ul class="list">${li('lucro', b.lucro)}${li('banco', b.banco)}${li('terceiros', b.terceiros, 1)}${li('impostos', b.impostos, 1)}${li('socio', b.socio, 1)}<li class="spread"><span>${t('op.b.proprio')}</span><b>${brl(own)}</b></li>${li('reserva', b.reserva, 1)}${li('previsto', b.previsto, 1)}<li class="spread"><span><b>${t('op.b.disponivel')}</b></span><b>${brl(b.disponivel)}</b></li></ul>
+      <div class="pf-cols"><div><div class="card"><h2>${t('op.profit')}${tip('op.profit.hint')}</h2><ul class="list">${li('lucro', b.lucro)}${li('banco', b.banco)}${li('terceiros', b.terceiros, 1)}${li('impostos', b.impostos, 1)}${li('socio', b.socio, 1)}<li class="spread"><span>${t('op.b.proprio')}</span><b>${brl(own)}</b></li>${li('reserva', b.reserva, 1)}${li('previsto', b.previsto, 1)}<li class="spread"><span><b>${t('op.b.disponivel')}</b></span><b>${brl(b.disponivel)}</b></li></ul>
           ${b.meses_abertos ? `<div class="notice warn">${t('op.open', { n: b.meses_abertos })}</div>` : ''}
           <form id="op-f" style="margin-top:10px"><div class="field"><label>${t('op.amount')}</label><input name="cents" inputmode="decimal" required placeholder="0,00"${b.disponivel ? '' : ' disabled'}></div><button class="btn small"${b.disponivel ? '' : ' disabled'}>${t('op.a.propose')}</button></form></div></div>
         <div><div class="card"><h2>${t('op.list')}</h2>${b.mes_pago > 5000000 ? `<div class="notice warn">${t('op.50k')}</div>` : ''}${d.list.length ? `<ul class="list">${d.list.map((x) => `<li><div class="spread"><b>${brl(x.cents)}</b><span class="badge ${x.status === 'paid' ? 'ok' : x.status === 'cancelled' ? '' : 'warn'}">${t(`op.s.${x.status}`)}</span></div><div class="hint">${[fmtMoment(x.created_at, getLang()), x.decision, x.paid_on ? `${day(x.paid_on)} · ${x.pay_ref}${x.withheld_cents ? ` · ${tRaw('op.withheld')} ${brl(x.withheld_cents)}` : ''}` : '', x.note].filter(Boolean).map(esc).join(' · ')}</div>${act(x)}

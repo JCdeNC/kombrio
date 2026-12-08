@@ -7,7 +7,7 @@ import * as store from '../store.js';
 import { readReceiptImage } from '../receipt.js';
 import { inssBadge, inssTimeline, inssLinesTable, inssCsv, downloadText, openDataUrl } from './admin-inss.js';
 import { broadcastGate, broadcastBanners, mountBroadcastBanners } from './broadcast.js';
-import { statusBadge, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, delta, barChart, appTabs, infoTip } from './shared.js';
+import { statusBadge, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, delta, barChart, appTabs, infoTip, tip } from './shared.js';
 import { readPendingStay, clearPendingStay } from './scan.js';
 import { helpButton, problemLink, mountHelp, topicLabel, alertStatus } from './help.js';
 import { installCard, mountInstallCard, installEnv } from './install.js';
@@ -1045,10 +1045,10 @@ export function spaceView(space, tab = 'painel') {
         : `<div class="spread" style="margin-top:10px"><span><b>${t('doc.b')}</b><br><span class="hint">${t('doc.b.soon')}</span></span><span class="badge">${t('doc.b.badge')}</span></div>`}
       <p class="hint" style="margin-top:10px">${t('mes.s3.accountant')} <a href="${base}/relatorio">${t('report.share.title')}</a></p></div>`;
   // v84 : INSS retenu au nom du partenaire sur les reversements aux guides CPF — déclarations et preuves, en toute transparence.
-  const inssCard = `<div class="card"><h2>${t('pinss.card')}</h2><p class="hint">${t('pinss.card.hint')}</p>
+  const inssCard = `<div class="card"><h2>${t('pinss.card')}${tip('pinss.card.hint')}</h2>
       <a class="btn secondary small" href="${base}/inss">${t('pinss.open')}</a></div>`;
 
-  const payHistory = `<div class="card"><h2>${t('partner.payments')}</h2>${payments.length ? `<ul class="list">${payments.map((y) => `<li>
+  const payHistory = `<div class="card"><h2>${t('partner.payments')}${tip('tip.p.payments')}</h2>${payments.length ? `<ul class="list">${payments.map((y) => `<li>
       <div class="spread"><b>${t('partner.payment.line', { num: y.num, amount: c(y.cents) })}</b>${payBadge(y)}</div>
       <div class="hint">${fmtMoment(y.submittedAt, lang, city.timezone)}${y.note ? ` · ${esc(y.note)}` : ''}</div></li>`).join('')}</ul>` : `<p class="hint">${t('pd.last.none')}</p>`}</div>`;
 
@@ -1070,7 +1070,7 @@ export function spaceView(space, tab = 'painel') {
         <button class="btn block">${t('common.save')}</button>
       </form>`;
   const setRoles = `<form class="card" id="roles">
-        <h2>${t('roles.title')}</h2><p class="hint">${t('roles.hint')}</p>
+        <h2>${t('roles.title')}${tip('roles.hint')}</h2>
         <div class="grid2 rs-keep2">
           <div class="field"><label for="r-tc">${t('roles.tc')} (%)</label><input id="r-tc" name="tc" inputmode="decimal" value="${partner.rateTc ? String(Math.round(partner.rateTc * 10000) / 100).replace('.', ',') : ''}" placeholder="0"></div>
           <div class="field"><label for="r-ag">${t('roles.agency')} (%)</label><input id="r-ag" name="agency" inputmode="decimal" value="${partner.rateAgency ? String(Math.round(partner.rateAgency * 10000) / 100).replace('.', ',') : ''}" placeholder="5"></div>
@@ -1079,8 +1079,7 @@ export function spaceView(space, tab = 'painel') {
         <button class="btn block">${t('common.save')}</button>
       </form>`;
   const setExtras = `<form class="card" id="extras">
-        <h2>${t('partner.extras.title')}</h2>
-        <p class="hint">${t('partner.extras.hint')}</p>
+        <h2>${t('partner.extras.title')}${tip('partner.extras.hint')}</h2>
         <div class="grid2 rs-keep2">
           <div class="field"><label for="x-bc">${t('partner.extras.bonus')}</label>
             <input id="x-bc" name="bc" inputmode="numeric" data-money placeholder="0,00" value="${partner.bonusCents ? (partner.bonusCents / 100).toFixed(2).replace('.', ',') : ''}"></div>
@@ -1099,8 +1098,7 @@ export function spaceView(space, tab = 'painel') {
         <button type="button" class="btn ${partner.j1Enabled ? 'ghost' : 'secondary'} small" id="j1-toggle" data-on="${partner.j1Enabled ? '1' : ''}">${t(partner.j1Enabled ? 'j1.p.cut' : 'j1.p.enable')}</button>
       </div>`;
   const setOffer = `<form class="card" id="offer">
-        <h2>${t('partner.offer.title')}</h2>
-        <p class="hint">${t('partner.offer.hint')}</p>
+        <h2>${t('partner.offer.title')}${tip('partner.offer.hint')}</h2>
         <div class="field"><input name="offer" value="${esc(partner.offer || '')}" maxlength="120" placeholder="${t('partner.offer.none')}"></div>
         <p class="hint" style="margin:8px 0 4px"><b>${t('offer.price.title')}</b> ${t('offer.price.hint')}</p>
         <div class="grid2 rs-keep2">
@@ -1119,13 +1117,13 @@ export function spaceView(space, tab = 'painel') {
         <button class="btn block">${t('common.save')}</button>
       </form>`;
   const setQr = `<div class="card" style="text-align:center" id="qrcard">
-        <h2>${t('partner.qr.title')}</h2>
+        <h2>${t('partner.qr.title')}${tip('tip.p.qr')}</h2>
         ${partner.counterEnabled ? '' : `<div class="notice warn">${t('team.counter.off')}</div>`}
         <p class="hint">${t('partner.qr.hint')} ${t('team.counter.see')} <a href="${base}/equipe">${t('pd.tab.equipe')}</a></p>
         <div class="qr">${qrSvg(appLink('partner', `p/${partner.token}`))}</div>
         <button class="btn ghost no-print" id="print">${t('partner.qr.print')}</button>
       </div>`;
-  const setReport = `<div class="card no-print" id="repcard"><h2>${t('report.card')}</h2><p class="hint">${t('report.card.hint')}</p>
+  const setReport = `<div class="card no-print" id="repcard"><h2>${t('report.card')}${tip('report.card.hint')}</h2>
         <div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn" href="${base}/extrato">${t('st.open')}</a><a class="btn secondary" href="${base}/dossie">${t('st.dossier')}</a><a class="btn ghost" href="${base}/relatorio">${t('report.open')}</a></div></div>
       <p class="hint no-print">${t('partner.linked', { name: partner.name })} <a href="#" id="unlink">${t('partner.unlink')}</a></p>`;
 
@@ -1524,7 +1522,7 @@ function groupView(space) {
           : `<p class="hint" style="margin-top:12px">${t('grp.each.hint')}</p>`}
         ${sumOf('toDeclare') ? `<p class="hint">${t('grp.declare.hint')}</p>` : ''}
       </div>
-      ${(group.franchises || []).length ? `<div class="card"><h2>${t('grp.fr.title')}</h2><p class="hint">${t('grp.fr.hint')}</p>
+      ${(group.franchises || []).length ? `<div class="card"><h2>${t('grp.fr.title')}${tip('grp.fr.hint')}</h2>
         <ul class="list">${group.franchises.map((f) => `<li><b>${esc(f.name)}</b>${f.area ? ` <span class="hint">· ${esc(f.area)}</span>` : ''} <span class="badge">${t('grp.fr.badge')}</span></li>`).join('')}</ul></div>` : ''}
       ${group.payments.length ? `<div class="card"><h2>${t('grp.payments')}</h2><ul class="list">${group.payments.map((y) => `<li><div class="spread"><span>${t('grp.pay.num', { num: y.num })} · ${fmtDay(String(y.submittedAt).slice(0, 10), lang)}</span><b>${c(y.cents)}</b></div>
         <div class="hint">${t(`payment.${y.status}`)}${y.note ? ` · ${esc(y.note)}` : ''}</div></li>`).join('')}</ul></div>` : ''}
@@ -1872,8 +1870,7 @@ function reportPage(space, month) {
       <a class="ios-back no-print" href="#/p/${encodeURIComponent(key)}"><span aria-hidden="true">‹</span> ${t('ios.back.home')}</a>
       ${block.html}
       <div class="card no-print">
-        <h2>${t('report.share.title')}</h2>
-        <p class="hint">${t('report.share.hint')}</p>
+        <h2>${t('report.share.title')}${tip('report.share.hint')}</h2>
         ${link ? `<input readonly value="${esc(link)}" id="replink" style="margin-bottom:10px">
           <div class="row">
             <button type="button" class="btn" id="copylink">${t('report.share.copy')}</button>
@@ -1904,7 +1901,7 @@ export async function reportView([reportToken, month, sub]) {
   if (month === 'inss') return inssPage(data.partner, data.city, reportToken, false, `#/r/${encodeURIComponent(reportToken)}`);
   if (month === 'dossie') return dossierView(reportToken, sub, `r/${reportToken}/dossie`, `#/r/${encodeURIComponent(reportToken)}`);   // v171
   const block = reportBlock(data, month, `r/${reportToken}`, await store.reportFeatures(reportToken));
-  return { html: `<p class="hint no-print">${t('report.readonly')}</p><p class="no-print"><a class="btn" href="#/r/${encodeURIComponent(reportToken)}/dossie">${t('st.dossier')}</a></p>${block.html}<div class="card no-print"><h2>${t('pinss.card')}</h2><p class="hint">${t('pinss.card.hint')}</p><a class="btn secondary small" href="#/r/${encodeURIComponent(reportToken)}/inss">${t('pinss.open')}</a></div>`, mount: block.mount };
+  return { html: `<p class="hint no-print">${t('report.readonly')}</p><p class="no-print"><a class="btn" href="#/r/${encodeURIComponent(reportToken)}/dossie">${t('st.dossier')}</a></p>${block.html}<div class="card no-print"><h2>${t('pinss.card')}${tip('pinss.card.hint')}</h2><a class="btn secondary small" href="#/r/${encodeURIComponent(reportToken)}/inss">${t('pinss.open')}</a></div>`, mount: block.mount };
 }
 
 /* ---------- Étape 2 du plan : « Mon mois » en 3 gestes + Document A (v54) ---------- */
@@ -2183,7 +2180,7 @@ function teamHtml({ partner, city, team = [] }) {
         </div>
         <button class="btn">${t('team.add.button')}</button>
       </form>
-      <div class="card"><h2>${t('team.list')}</h2>
+      <div class="card"><h2>${t('team.list')}${tip('tip.p.team')}</h2>
         ${team.length ? `<ul class="list">${team.map(line).join('')}</ul>` : `<p class="hint">${t('team.none')}</p>`}</div>
     </div><div class="pd-side">
       <div class="card"><h2>${t('team.sees.title')}</h2>

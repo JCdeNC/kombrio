@@ -2,6 +2,7 @@
 // traçabilité de chaque virement jusqu'au DARF payé. Tout ce qui est fait ici est visible par le partenaire et son comptable.
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, parseCents, fmtMoment, fmtDay, notify, confirmTwice, fmtTaxId, readFileAsDataUrl } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 
 export const INSS_STEPS = ['draft', 'esocial', 'dctfweb', 'darf', 'paid'];
@@ -128,12 +129,12 @@ export async function inssAdmin({ cityList, partnerList }) {
   const city = (id) => cityList.find((c) => c.id === id);
   const active = partnerList.filter((p) => p.status !== 'archived');
 
-  const todoCard = `<div class="card"><h2>${t('inss.todo.title')}</h2><p class="hint">${t('inss.todo.hint')}</p>
+  const todoCard = `<div class="card"><h2>${t('inss.todo.title')}${tip('inss.todo.hint')}</h2>
     ${todo && todo.length ? `<ul class="list">${todo.map((x) => `<li><a href="#/inss/${esc(x.month)}" class="spread" style="text-decoration:none;color:inherit">
       <span><b>${esc(x.name)}</b> · ${esc(x.month)}<br><span class="hint">${t('inss.dues', { dctf: fmtDay(x.dctf_due, lang), darf: fmtDay(x.darf_due, lang) })}</span></span>
       <span>${inssBadge(x.status, x.gap)} <b>${brl(x.inss_cents)}</b></span></a></li>`).join('')}</ul>` : `<p class="hint">${t('inss.todo.none')}</p>`}</div>`;
 
-  const monthCard = `<div class="card"><h2>${t('inss.month.title')}</h2><p class="hint">${t('inss.month.hint')}</p>
+  const monthCard = `<div class="card"><h2>${t('inss.month.title')}${tip('inss.month.hint')}</h2>
     <div class="row" style="align-items:flex-end;gap:8px;flex-wrap:wrap">
       <div class="field" style="margin:0"><label>${t('admin.inss.month')}</label><input type="month" id="inss-m" value="${esc(month)}"></div>
       <button class="btn small" id="inss-prepare">${t('inss.prepare')}</button>
@@ -149,7 +150,7 @@ export async function inssAdmin({ cityList, partnerList }) {
     ${decls.length ? `<ul class="list">${decls.map((d) => declCard(d, lang)).join('')}</ul>` : `<p class="hint">${t('inss.month.none')}</p>`}
   </div>`;
 
-  const filingCard = `<div class="card"><h2>${t('inss.filing.title')}</h2><p class="hint">${t('inss.filing.hint')}</p>
+  const filingCard = `<div class="card"><h2>${t('inss.filing.title')}${tip('inss.filing.hint')}</h2>
     <ul class="list">${active.map((p) => `<li><form class="inss-filing" data-id="${esc(p.id)}">
       <div class="spread"><b>${esc(p.name)}</b><span class="hint">${p.taxId ? esc(fmtTaxId(p.taxId)) : t('inss.no.taxid')}</span></div>
       <div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:6px">
@@ -162,7 +163,7 @@ export async function inssAdmin({ cityList, partnerList }) {
       </div></form></li>`).join('')}</ul></div>`;
 
   const today = new Date().toISOString().slice(0, 10);
-  const rulesCard = `<div class="card"><h2>${t('inss.rules.title')}</h2><p class="hint">${t('inss.rules.hint')}</p>
+  const rulesCard = `<div class="card"><h2>${t('inss.rules.title')}${tip('inss.rules.hint')}</h2>
     <div class="table-wrap"><table>
       <tr><th>${t('admin.city.name')}</th><th>${t('inss.rules.rate')}</th><th>${t('inss.rules.ceiling')}</th><th>${t('inss.rules.from')}</th><th>${t('inss.rules.to')}</th><th>${t('inss.rules.source')}</th></tr>
       ${rules.filter((r) => r.kind === 'inss_ci').map((r) => { const on = r.valid_from <= today && (!r.valid_to || r.valid_to >= today);
@@ -196,7 +197,7 @@ export async function inssAdmin({ cityList, partnerList }) {
       <div class="field"><label>${last ? t('irrf.above') : `${t('irrf.upto')} (R$)`}</label><input name="up${i}" inputmode="decimal" ${last ? 'disabled placeholder="—"' : ''}></div>
       <div class="field"><label>${t('irrf.rate')} (%)</label><input name="rate${i}" inputmode="decimal"></div>
       <div class="field"><label>${t('irrf.deduction')} (R$)</label><input name="ded${i}" inputmode="decimal"></div></div>`;
-  const irrfCard = `<div class="card" id="irrf"><h2>${t('irrf.title')}</h2><p class="hint">${t('irrf.hint')}</p>
+  const irrfCard = `<div class="card" id="irrf"><h2>${t('irrf.title')}${tip('irrf.hint')}</h2>
     ${irrfRules.length ? `<div class="table-wrap"><table><tr><th>${t('admin.city.name')}</th><th>${t('irrf.kind')}</th><th>${t('inss.rules.from')}</th><th>${t('irrf.values')}</th><th>${t('inss.rules.source')}</th></tr>
       ${irrfRules.map((r) => { const on = r.valid_from <= today && (!r.valid_to || r.valid_to >= today);
         return `<tr><td>${esc(city(r.city_id)?.name || r.city_id)}${on ? ` <span class="badge ok">${t('inss.rules.current')}</span>` : ''}</td><td>${t(`irrf.kind.${r.kind}`)}</td>
@@ -226,7 +227,7 @@ export async function inssAdmin({ cityList, partnerList }) {
       <div class="field"><label>${t('inss.rules.note')}</label><input name="note"></div>
       <button class="btn small">${t('irrf.save')}</button></form></div>`;
 
-  const reportCard = `<div class="card"><h2>${t('admin.inss.title')}</h2><p class="hint">${t('admin.inss.hint')}</p>
+  const reportCard = `<div class="card"><h2>${t('admin.inss.title')}${tip('admin.inss.hint')}</h2>
     <button class="btn small ghost" id="inss-show">${t('admin.inss.show')} · ${esc(month)}</button><div id="inss-out" style="margin-top:10px"></div></div>`;
 
   return {

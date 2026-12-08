@@ -3,6 +3,7 @@
 //   Niveau : info (bandeau) · important (bandeau + e-mail) · legal (bandeau + e-mail + « Li e entendi » obligatoire).
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, fmtMoment, notify } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 import { bcPick, bcBody } from './broadcast.js';
 
@@ -61,8 +62,7 @@ export async function avisosAdmin({ guides = [], partnerList = [] }) {
 
   return {
     html: `<div class="card">
-        <h2>${t('admin.bc.new')}</h2>
-        <p class="hint">${t('admin.bc.intro')}</p>
+        <h2>${t('admin.bc.new')}${tip('admin.bc.intro')}</h2>
         <p class="row" style="gap:6px;flex-wrap:wrap">${t('admin.bc.tpl')} ${Object.keys(TEMPLATES).map((k) => `<button type="button" class="btn ghost small" data-tpl="${k}">${t(`admin.bc.tpl.${k}`)}</button>`).join('')}</p>
         <form id="bc-form">
           <fieldset class="bc-fs"><legend>${t('admin.bc.who.title')}</legend>

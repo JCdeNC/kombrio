@@ -7,6 +7,7 @@
 // Les écritures automatiques viennent de la base (acc_sync, chaque nuit) : rien ici ne paie ni ne valide un virement.
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, parseCents, fmtDay, fmtMoment, notify, readFileAsDataUrl } from '../util.js';
+import { tip } from './shared.js';
 import * as store from '../store.js';
 import { downloadText, openDataUrl } from './admin-inss.js';
 import { accTable, toCsv } from './contador.js';
@@ -232,7 +233,7 @@ async function banque(ov, accounts, lang) {
   const st = (s) => `<span class="badge ${s === 'pending' ? 'warn' : s === 'ignored' ? '' : 'ok'}">${t(`ac.bl.${s}`)}</span>`;
   const name = (code) => { const a = accounts.find((x) => x.code === code); return a ? `${code} · ${accName(a, lang)}` : code; };
   const html = `
-    <div class="card"><h2>${t('ac.bank.import')}</h2><p class="hint">${t('ac.bank.import.hint')}</p>
+    <div class="card"><h2>${t('ac.bank.import')}${tip('ac.bank.import.hint')}</h2>
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
         <button class="btn" id="ac-inter">${t('ac.bank.inter')}</button>
         <button class="btn ghost" id="ac-ping">${t('ac.bank.ping')}</button>
@@ -255,7 +256,7 @@ async function banque(ov, accounts, lang) {
               <button class="btn small">${t('ac.classify')}</button>
               <button type="button" class="btn small ghost" data-ignore="${esc(l.id)}">${t('ac.ignore')}</button></form>` : ''}</li>`).join('')}</ul>`
     : `<p class="hint">${t(bankFilter === 'pending' ? 'ac.bank.allgood' : 'cl.empty')}</p>`}</div>
-    <div class="card"><h2>${t('ac.rules')}</h2><p class="hint">${t('ac.rules.hint')}</p>
+    <div class="card"><h2>${t('ac.rules')}${tip('ac.rules.hint')}</h2>
       ${rules.length ? `<ul class="list">${rules.map((r) => `<li class="spread"><span>« ${esc(r.pattern)} » ${r.direction === 'C' ? '↘' : r.direction === 'D' ? '↗' : ''} → ${esc(name(r.account))} <span class="hint">· ${t('ac.rule.uses', { n: r.uses })}</span></span>
           <button class="btn small ghost" data-rdel="${r.id}">${t('ac.del')}</button></li>`).join('')}</ul>` : ''}</div>`;
   return {
@@ -337,7 +338,7 @@ async function journal(ov, accounts, lang) {
             <td>${esc(l.conta)} · ${esc(lang === 'fr' ? l.conta_nome_fr : l.conta_nome)}</td><td class="num">${l.debito_cents ? brl(l.debito_cents) : ''}</td><td class="num">${l.credito_cents ? brl(l.credito_cents) : ''}</td>
             ${i === 0 ? `<td rowspan="${e.lines.length}">${e.anexo ? `<a href="#" data-file="${e.id}">${t('ac.attach')}</a><br>` : ''}${['manual', 'capital'].includes(e.origem) && !e.annule && !e.estorno_de ? `<a href="#" data-rev="${e.id}">${t('ac.reverse')}</a>` : ''}</td>` : ''}</tr>`).join('')).join('')}
       </table></div>` : `<p class="hint">${t('cl.empty')}</p>`}</div>
-    <form class="card" id="ac-man"><h2>${t('ac.man.title')}</h2><p class="hint">${t('ac.man.hint')}</p>
+    <form class="card" id="ac-man"><h2>${t('ac.man.title')}${tip('ac.man.hint')}</h2>
       <div class="grid2"><div class="field"><label>${t('ac.date')}</label><input type="date" name="day" max="${today()}" value="${today()}" required></div>
         <div class="field"><label>${t('ac.ref')}</label><input name="doc" maxlength="60"></div></div>
       <div class="field"><label>${t('ac.memo')}</label><input name="memo" required maxlength="300"></div>
@@ -345,7 +346,7 @@ async function journal(ov, accounts, lang) {
       <p><button type="button" class="btn small ghost" id="ac-addl">${t('ac.man.add')}</button> <span class="hint" id="ac-bal"></span></p>
       <div class="field"><label>${t('ac.file')}</label><input type="file" name="file" accept="image/*,application/pdf"></div>
       <button class="btn">${t('ac.man.save')}</button></form>
-    <form class="card" id="ac-cap"><h2>${t('ac.cap.title')}</h2><p class="hint">${t('ac.cap.hint')}</p>
+    <form class="card" id="ac-cap"><h2>${t('ac.cap.title')}${tip('ac.cap.hint')}</h2>
       <div class="grid2"><div class="field"><label>${t('ac.amount')}</label><input name="amount" inputmode="numeric" data-money required></div>
         <div class="field"><label>${t('ac.date')}</label><input type="date" name="day" max="${today()}" value="${esc(ov.start)}" required></div></div>
       <button class="btn secondary">${t('ac.cap.save')}</button></form>`;
@@ -441,12 +442,12 @@ async function reglages(ov, accounts, lang) {
         <div class="field"><label>${t('ac.set.anexo')}</label><select name="anexo">${['fator_r', 'III', 'V'].map((x) => `<option value="${x}"${x === ov.anexo ? ' selected' : ''}>${esc(tRaw(`ac.anexo.${x}`))}</option>`).join('')}</select><p class="hint">${t('ac.set.anexoh')}</p></div></div>
       <p class="hint">${t('ac.set.regime', { r: esc(ov.regime || '—') })}</p>
       <button class="btn">${t('common.save')}</button></form>
-    <form class="card" id="ac-pl"><h2>${t('ac.pl.title')}</h2><p class="hint">${t('ac.pl.hint')}</p>
+    <form class="card" id="ac-pl"><h2>${t('ac.pl.title')}${tip('ac.pl.hint')}</h2>
       ${(ov.prolabore || []).length ? `<ul class="list">${ov.prolabore.map((p) => `<li class="spread"><span>${t('ac.pl.from', { m: monthLabel(p.from, lang) })}${p.note ? ` · ${esc(p.note)}` : ''}</span><b>${brl(p.cents)}</b></li>`).join('')}</ul>` : ''}
       <div class="grid2"><div class="field"><label>${t('ac.pl.month')}</label><input type="month" name="from" required value="${today().slice(0, 7)}"></div>
         <div class="field"><label>${t('ac.pl.amount')}</label><input name="amount" inputmode="numeric" data-money required placeholder="0,00"></div></div>
       <button class="btn secondary">${t('common.save')}</button></form>
-    <div class="card"><h2>${t('ac.plan.title')}</h2><p class="hint">${t('ac.plan.hint')}</p>
+    <div class="card"><h2>${t('ac.plan.title')}${tip('ac.plan.hint')}</h2>
       <div class="table-wrap"><table class="small"><tr><th>${t('ac.code')}</th><th>${t('ac.account')}</th><th>${t('ac.ext')}</th></tr>
         ${accounts.map((a) => `<tr${a.analytic ? '' : ' style="font-weight:600"'}><td>${esc(a.code)}</td><td>${esc(accName(a, lang))}${a.active ? '' : ` <span class="badge">${t('ac.inactive')}</span>`}</td>
           <td>${a.analytic ? `<input class="ac-ext" data-code="${esc(a.code)}" value="${esc(a.ext_code || '')}" maxlength="40" style="max-width:120px">` : ''}</td></tr>`).join('')}</table></div>
@@ -456,7 +457,7 @@ async function reglages(ov, accounts, lang) {
           <div class="field"><label>${t('ac.plan.namept')}</label><input name="pt" required maxlength="120"></div>
           <div class="field"><label>${t('ac.plan.namefr')}</label><input name="fr" maxlength="120"></div></div>
         <button class="btn secondary">${t('ac.plan.add')}</button></form></div>
-    <div class="card"><h2>${t('ac.simples.title')}</h2><p class="hint">${t('ac.simples.hint')}</p></div>`;
+    <div class="card"><h2>${t('ac.simples.title')}${tip('ac.simples.hint')}</h2></div>`;
   return {
     html,
     mount(root, ctx) {
@@ -496,7 +497,7 @@ async function frais(ov, accounts, lang) {
   const byCat = {}; active.forEach((x) => { byCat[x.account] = (byCat[x.account] || 0) + Number(x.cents); });
   const total = active.reduce((t, x) => t + Number(x.cents), 0);
   const html = `
-    <form class="card" id="fr-add"><h2>${t('fr.title')}</h2><p class="hint">${t('fr.hint')}</p>
+    <form class="card" id="fr-add"><h2>${t('fr.title')}${tip('fr.hint')}</h2>
       <div class="grid2">
         <div class="field"><label>${t('ac.date')}</label><input type="date" name="day" max="${today()}" value="${today()}" required></div>
         <div class="field"><label>${t('fr.supplier')}</label><input name="supplier" required maxlength="120" placeholder="Supabase, OVH, contador…"></div>

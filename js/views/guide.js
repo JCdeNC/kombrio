@@ -3,7 +3,7 @@ import { t, tRaw, getLang } from '../i18n.js';
 import { dayRange, fmtDayShort, esc, money, cents, locale, fmtDay, fmtMoment, todayIn, addDays, stayIsValid, qrSvg, appLink, notify, validCpf, validCnpj, onlyDigits, maskCadastur, validCadastur, validPixKey, phoneField, phoneValue, maskPixTyped } from '../util.js';
 import { pushCard, mountPush } from '../push.js';
 import * as store from '../store.js';
-import { validity, statusBadge, guideAmounts, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, monthKeyOf, delta, barChart, appTabs, iosBack, infoTip } from './shared.js';
+import { validity, statusBadge, guideAmounts, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, monthKeyOf, delta, barChart, appTabs, iosBack, infoTip, tip } from './shared.js';
 import { maskTaxId, fmtTaxId, qrCardBlob, shareOrDownload, photoToJpeg, weekdayList } from '../util.js';
 import { helpButton, problemLink, mountHelp, topicLabel, alertStatus } from './help.js';
 import { installView, installCard, mountInstallCard, installEnv } from './install.js';
@@ -405,7 +405,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const staysCard = (all, full) => {
     const list = all.filter((s) => !s.direct);  // v63 : les ventes directes ne sont pas des clients
     const shown = list.filter((s) => !isArchived(s));
-    const head = `<div class="spread"><h2 style="margin:0">${t('guide.stays')}</h2>${full ? '' : `<a class="btn small" href="#/clientes">${t('g.newqr')}</a>`}</div>`;
+    const head = `<div class="spread"><h2 style="margin:0">${t('guide.stays')}${tip('tip.g.stays')}</h2>${full ? '' : `<a class="btn small" href="#/clientes">${t('g.newqr')}</a>`}</div>`;
     if (!full) return `<div class="card">${head}${shown.length ? groupList(shown) : `<p class="hint">${t('g.stays.none')}</p>`}</div>`;
     const groups = [['active', shown.filter((s) => stayState(s) === 'active').sort(byStart)],
       ['soon', shown.filter((s) => stayState(s) === 'soon').sort(byStart)],
@@ -439,7 +439,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   // v75 : « guide présent » (mode 2) : commission intégrale au guide, virement J+1, affichée à part du virement mensuel.
   const j1Names = partners.filter((p) => p.j1Enabled).map((p) => p.name);
   const presentCents = visits.filter((v) => v.mode === 2 && v.status === 'received').reduce((a, v) => a + (v.guideCents || 0), 0);
-  const nextCard = `<div class="card"><div class="spread"><h2 style="margin:0">${t('g.next.title')}</h2>
+  const nextCard = `<div class="card"><div class="spread"><h2 style="margin:0">${t('g.next.title')}${tip('tip.g.next')}</h2>
       <span class="badge ${blocked ? 'bad' : sum.available > 0 ? 'ok' : ''}">${t(blocked ? 'g.next.blocked' : sum.available > 0 ? 'g.next.planned' : 'g.next.nothing')}</span></div>
       <div class="spread" style="margin-top:8px"><span>${t('g.next.clients', { pct })}</span><b>${cur(Math.max(0, sum.available - presentCents))}</b></div>
       <p class="hint" style="margin:4px 0 0">${t(me.weeklyPayout ? 'g.next.clients.hint.w' : 'g.next.clients.hint', { pct })}</p>
@@ -520,7 +520,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const filters = `<div class="row" style="margin:8px 0">
       <select id="g-fp" style="width:auto"><option value="">${t('g.f.allpartners')}</option>${[...new Set(visits.map((v) => v.partnerId))].map((id) => `<option value="${esc(id)}">${esc(pname(id))}</option>`).join('')}</select>
       <select id="g-fs" style="width:auto"><option value="">${t('g.f.allstatus')}</option>${statuses.map((k) => `<option value="${k}">${t(`status.${k}`)}</option>`).join('')}</select></div>`;
-  const payoutsCard = `<div class="card"><h2>${t('g.payouts')}</h2>${payouts.length ? `<ul class="list">${payouts.map((p) => `<li><div class="spread"><b>${t('g.payout.line', { num: p.num, amount: cur(p.cents) })}</b>
+  const payoutsCard = `<div class="card"><h2>${t('g.payouts')}${tip('tip.g.payouts')}</h2>${payouts.length ? `<ul class="list">${payouts.map((p) => `<li><div class="spread"><b>${t('g.payout.line', { num: p.num, amount: cur(p.cents) })}</b>
       <span class="badge ${p.status === 'paid' ? 'ok' : 'warn'}">${t(p.status === 'paid' ? 'g.payout.paid' : 'status.payout_pending')}</span></div>
       ${p.inssCents ? `<div class="hint">${t('g.payout.inss', { gross: cur(p.grossCents), inss: cur(p.inssCents) })}</div>` : ''}
       <div class="hint">${fmtDay(String(p.paidAt || p.at).slice(0, 10), lang)}${p.reference ? ` · ${esc(p.reference)}` : ''} · <a href="#/repasse/${esc(p.id)}">${t('po.detail')}</a></div></li>`).join('')}</ul>` : `<p class="hint">${t('g.payouts.none')}</p>`}</div>`;
@@ -528,7 +528,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
       <div class="hint">${t(a.payoutId ? 'g.adj.done' : 'g.adj.next')}</div></li>`).join('')}</ul></div>` : '';
 
   // v64 : identification — CPF obligatoire (à compléter s'il manque), CNPJ facultatif.
-  const idCard = `<form class="card" id="taxids"><h2>${t('id.title')}</h2>
+  const idCard = `<form class="card" id="taxids"><h2>${t('id.title')}${tip('tip.g.id')}</h2>
       ${me.cpf ? `<p style="margin:0 0 8px">CPF <b>${esc(fmtTaxId(me.cpf).replace(/^\d{3}\.\d{3}/, '•••.•••'))}</b></p>`
         : `<div class="notice bad" style="margin:0 0 8px">${t('id.cpf.missing')}</div>
            <div class="field"><label for="id-cpf">CPF</label><input id="id-cpf" name="cpf" inputmode="numeric" placeholder="000.000.000-00" required></div>`}
@@ -541,7 +541,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const contaBody = `${pixCard(me, pixChecks, payouts, cur, lang)}${idCard}
       ${WEEKLY_OPTION || me.weeklyPayout ? `<label class="card" style="display:block"><input type="checkbox" id="weekly"${me.weeklyPayout ? ' checked' : ''}> <b>${t('guide.weekly.title')}</b>
         <span class="hint" style="display:block">${t('guide.weekly.hint')}</span></label>` : ''}
-      <div class="card"><div class="spread"><h2 style="margin:0">${t('g.cad.title')}</h2>
+      <div class="card"><div class="spread"><h2 style="margin:0">${t('g.cad.title')}${tip('tip.g.cad')}</h2>
         <span class="badge ${!cad ? '' : cad < today ? 'bad' : cad < soon60 ? 'warn' : 'ok'}">${t(!cad ? 'g.cad.unknown' : cad < today ? 'g.cad.st.expired' : cad < soon60 ? 'g.cad.st.soon' : 'g.cad.st.ok')}</span></div>
         <p class="hint" style="margin:6px 0 0">${[esc(me.license || ''), cad ? t('g.cad.until', { date: fmtDay(cad, lang) }) : ''].filter(Boolean).join(' · ')}</p></div>
       <a class="card" href="#/cracha" style="display:block;text-decoration:none;color:inherit"><div class="spread"><b>${t('bdg.card.title')}</b><span>→</span></div>
@@ -670,7 +670,7 @@ function pixCard(me, checks, payouts, cur, lang) {
   const open = checks.find((c) => c.status === 'sent' && !c.verifiedAt && c.confirmation === 'waiting' && c.keyVersion === me.pixKeyVersion);
   const masked = me.pixKey ? `${me.pixKey.slice(0, 2)}•••${me.pixKey.slice(-3)}` : '—';
   return `<div class="card" id="pix-card">
-      <h2>${t('pix.title')}</h2>
+      <h2>${t('pix.title')}${tip('tip.g.pix')}</h2>
       <div class="spread"><span>${t('pix.key')} <b>${esc(masked)}</b>${me.pixKeyType ? ` · ${t(`pix.type.${me.pixKeyType}`)}` : ''}${me.pixHolder ? `<br><span class="hint">${t('su.pix.holder')} : ${esc(me.pixHolder)}</span>` : ''}</span>
         <span class="badge ${me.pixStatus === 'verified' ? 'ok' : me.pixStatus === 'failed' ? 'bad' : 'warn'}">${t(`pix.st.${me.pixStatus}`)}</span></div>
       ${me.pixStatus === 'verified' && me.pixVerifiedAt ? `<p class="hint">${t('pix.verified.on', { date: fmtDay(me.pixVerifiedAt.slice(0, 10), lang) })}</p>` : ''}
@@ -1067,7 +1067,7 @@ function splitCard(split, city, lang) {
     : l.declared_cents == null ? null : { v: Math.floor(Number(l.declared_cents) * (1 - (l.platform_share == null ? 0.2 : Number(l.platform_share)))), est: true });
   const line = (l) => { const n = net(l); return `<li class="split-line"><span><span class="badge">${t(`role.${l.role}`)}</span> ${esc(l.name || '?')}${l.mine ? ` <span class="hint">(${t('grp.split.you')})</span>` : ''}</span>
     <span>${n ? `<b>${n.est ? '≈ ' : ''}${cur(n.v)}</b>` : '<span class="hint">—</span>'} ${statusBadge({ status: l.status })}</span></li>`; };
-  return `<div class="card"><h2>${t('grp.split.title')}</h2><p class="hint">${t('grp.split.hint')}</p>
+  return `<div class="card"><h2>${t('grp.split.title')}${tip('grp.split.hint')}</h2>
     ${split.length ? `<ul class="list">${split.map((v) => `<li>
       <div class="spread"><b>${esc(v.partner || '?')}</b>${statusBadge({ status: v.status })}</div>
       <div class="hint">${fmtMoment(v.at, lang, city.timezone)} · ${t('stay.people', { n: v.people })}${v.invoice_cents != null ? ` · ${cur(Number(v.invoice_cents))}` : ''}</div>
@@ -1279,7 +1279,7 @@ async function placesView(me, city) {
   return {
     html: `${iosBack('#/', 'g.tab.inicio')}
       <div class="ios-head"><h1 class="ios-title">${t('pick.title')}</h1><p class="hint">${t('pick.intro')}</p></div>
-      ${link ? `<div class="card"><h2>${t('pick.share.title')}</h2><p class="hint">${t('pick.share.hint')}</p>
+      ${link ? `<div class="card"><h2>${t('pick.share.title')}${tip('pick.share.hint')}</h2>
         <div class="qr" style="max-width:220px;margin:8px auto">${qrSvg(link)}</div>
         <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" id="pk-copy">${t('pick.share.copy')}</button>
           <a class="btn secondary small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(tRaw('pick.share.text', { link }))}">WhatsApp</a>
