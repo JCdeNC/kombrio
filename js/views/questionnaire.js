@@ -9,6 +9,7 @@ import * as store from '../store.js';
 import { itemRule } from './experience.js';
 
 const ACTS = [['restaurant', '🍽️'], ['shop', '🛍️'], ['activity', '🧭'], ['boat', '⛵'], ['flight', '🚁'], ['transport', '🚐']];
+const XP_ACTS = ['activity', 'boat', 'flight', 'transport'];   // activités « à la sortie » : le palier compte les ventes
 const HOW = [['pct', '%'], ['pp', '👥'], ['net', '🏷️'], ['none', '💡']];
 const RATES = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20];
 const EXAMPLE = { restaurant: 50000, shop: 50000, activity: 30000, boat: 250000, flight: 110000, transport: 30000 };
@@ -30,7 +31,7 @@ export function questionnaireView(space, ctx) {
     rate: Math.round((partner.commissionRate || 0.1) * 100),
     pp: partner.perPersonCents || 1000, child: partner.childCents || 0, fixed: 0,
     tier: !!partner.tierClients, tierN: partner.tierClients || 2, tierRate: Math.round((partner.tierRate || 0.15) * 100),
-    tierUnit: partner.tierUnit || 'sales', tierFrom: partner.tierFrom || '',
+    tierUnit: partner.tierClients ? partner.tierUnit : (XP_ACTS.includes(partner.type) ? 'sales' : 'clients'), tierFrom: partner.tierFrom || '',
     ex: !!partner.excludedLabel, exLabel: partner.excludedLabel || '',
     meal: !!partner.mealEvery, mealN: partner.mealEvery || 10,
     tc: !!(partner.rateTc || partner.rateAgency), tcRate: Math.round((partner.rateTc || 0) * 100), agRate: Math.round((partner.rateAgency || 0) * 100),
@@ -133,7 +134,7 @@ export function questionnaireView(space, ctx) {
         } catch { btn.disabled = false; notify(tRaw('err.generic')); }
       };
       const bind = () => {
-        box.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => { s.act = b.dataset.act; draw(); }; });
+        box.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => { s.act = b.dataset.act; if (!partner.tierClients) s.tierUnit = XP_ACTS.includes(s.act) ? 'sales' : 'clients'; draw(); }; });
         box.querySelectorAll('[data-how]').forEach((b) => { b.onclick = () => {
           s.how = b.dataset.how;
           if (s.how === 'none') { const [h, v] = SUGGEST[s.act]; s.how = h; s.varies = v; if (h === 'pct') s.rate = 10; if (h === 'pp') s.pp = 2000; notify(tRaw('q.suggested')); }
