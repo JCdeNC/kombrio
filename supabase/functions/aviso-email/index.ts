@@ -1,4 +1,4 @@
-// Fonction Supabase « aviso-email » (v56 ; langue du destinataire v173 ; bienvenue partenaire v91 ; rappel des passages v59 ; bilan hebdomadaire admin + n° Brevo v66) : envoie les e-mails du cycle notés dans la boîte d'envoi (table mail_outbox).
+// Fonction Supabase « aviso-email » (v205 : textes à jour — plus de confirmation de réception, QR Pix Kombrio, Asaas ; v56 ; langue du destinataire v173 ; bienvenue partenaire v91 ; rappel des passages v59 ; bilan hebdomadaire admin + n° Brevo v66) : envoie les e-mails du cycle notés dans la boîte d'envoi (table mail_outbox).
 // Appelée par la base (script 031) avec le numéro interne de l'e-mail, juste après sa mise en file.
 // Sûre même si quelqu'un l'appelle à la main : elle n'envoie qu'un e-mail existant, encore « queued », une seule fois.
 // Secret déjà en place : BREVO_API_KEY.
@@ -32,11 +32,11 @@ const FOOTS: Record<string, string> = {
 const foot = (html: string, lang: unknown) => html.replace(FOOT_PT, FOOTS[String(lang)] || FOOT_PT);
 const pickL = <T,>(d: Record<string, T>, lang: unknown): T => d[String(lang)] || d.pt;
 const PAYOUT: Record<string, Record<string, string>> = {
-  pt: { s: 'repasse nº {n} enviado:', h: 'Olá {name}, seu repasse foi enviado', r1: 'Repasse', r2: 'Valor bruto (sua parte)', r3: 'INSS retido (em nome dos parceiros)', r4: 'Valor líquido por Pix', r5: 'Referência', t: 'Confirme o recebimento no aplicativo para liberar o próximo repasse.', rpa: 'O detalhe inclui o recibo (RPA) de cada parceiro, para imprimir.', b: 'Ver o detalhe e confirmar' },
-  fr: { s: 'virement nº {n} envoyé :', h: 'Bonjour {name}, votre virement est parti', r1: 'Virement', r2: 'Montant brut (votre part)', r3: 'INSS retenu (au nom des établissements)', r4: 'Montant net par Pix', r5: 'Référence', t: 'Confirmez la réception dans l’application pour débloquer le prochain virement.', rpa: 'Le détail contient le reçu (RPA) de chaque établissement, à imprimer.', b: 'Voir le détail et confirmer' },
-  en: { s: 'payout no. {n} sent:', h: 'Hello {name}, your payout has been sent', r1: 'Payout', r2: 'Gross amount (your share)', r3: 'INSS withheld (on behalf of the venues)', r4: 'Net amount by Pix', r5: 'Reference', t: 'Confirm receipt in the app to release the next payout.', rpa: 'The details include the receipt (RPA) of each venue, ready to print.', b: 'See the details and confirm' },
-  es: { s: 'pago nº {n} enviado:', h: 'Hola {name}, su pago fue enviado', r1: 'Pago', r2: 'Importe bruto (su parte)', r3: 'INSS retenido (en nombre de los establecimientos)', r4: 'Importe neto por Pix', r5: 'Referencia', t: 'Confirme el cobro en la aplicación para liberar el próximo pago.', rpa: 'El detalle incluye el recibo (RPA) de cada establecimiento, para imprimir.', b: 'Ver el detalle y confirmar' },
-  de: { s: 'Auszahlung Nr. {n} gesendet:', h: 'Hallo {name}, Ihre Auszahlung ist unterwegs', r1: 'Auszahlung', r2: 'Bruttobetrag (Ihr Anteil)', r3: 'Einbehaltener INSS (im Namen der Lokale)', r4: 'Nettobetrag per Pix', r5: 'Referenz', t: 'Bestätigen Sie den Eingang in der App, um die nächste Auszahlung freizugeben.', rpa: 'Die Details enthalten den Beleg (RPA) jedes Lokals zum Ausdrucken.', b: 'Details ansehen und bestätigen' },
+  pt: { s: 'repasse nº {n} enviado:', h: 'Olá {name}, seu repasse foi enviado', r1: 'Repasse', r2: 'Valor bruto (sua parte)', r3: 'INSS retido (em nome dos parceiros)', r4: 'Valor líquido por Pix', r5: 'Referência', t: 'O detalhe do repasse e o comprovante estão no aplicativo. Se não recebeu o Pix, avise pelo próprio repasse.', rpa: 'O detalhe inclui o recibo (RPA) de cada parceiro, para imprimir.', b: 'Ver o detalhe' },
+  fr: { s: 'virement nº {n} envoyé :', h: 'Bonjour {name}, votre virement est parti', r1: 'Virement', r2: 'Montant brut (votre part)', r3: 'INSS retenu (au nom des établissements)', r4: 'Montant net par Pix', r5: 'Référence', t: 'Le détail du virement et le reçu sont dans l’application. Si vous n’avez pas reçu le Pix, signalez-le depuis le virement.', rpa: 'Le détail contient le reçu (RPA) de chaque établissement, à imprimer.', b: 'Voir le détail' },
+  en: { s: 'payout no. {n} sent:', h: 'Hello {name}, your payout has been sent', r1: 'Payout', r2: 'Gross amount (your share)', r3: 'INSS withheld (on behalf of the venues)', r4: 'Net amount by Pix', r5: 'Reference', t: 'The payout details and the receipt are in the app. If you did not receive the Pix, report it from the payout.', rpa: 'The details include the receipt (RPA) of each venue, ready to print.', b: 'See the details' },
+  es: { s: 'pago nº {n} enviado:', h: 'Hola {name}, su pago fue enviado', r1: 'Pago', r2: 'Importe bruto (su parte)', r3: 'INSS retenido (en nombre de los establecimientos)', r4: 'Importe neto por Pix', r5: 'Referencia', t: 'El detalle del pago y el comprobante están en la aplicación. Si no recibió el Pix, avise desde el propio pago.', rpa: 'El detalle incluye el recibo (RPA) de cada establecimiento, para imprimir.', b: 'Ver el detalle' },
+  de: { s: 'Auszahlung Nr. {n} gesendet:', h: 'Hallo {name}, Ihre Auszahlung ist unterwegs', r1: 'Auszahlung', r2: 'Bruttobetrag (Ihr Anteil)', r3: 'Einbehaltener INSS (im Namen der Lokale)', r4: 'Nettobetrag per Pix', r5: 'Referenz', t: 'Details der Auszahlung und Beleg finden Sie in der App. Wenn Sie den Pix nicht erhalten haben, melden Sie es direkt bei der Auszahlung.', rpa: 'Die Details enthalten den Beleg (RPA) jedes Lokals zum Ausdrucken.', b: 'Details ansehen' },
 };
 const PARTNER_KINDS = ['payment_verified', 'payment_rejected', 'month_closed', 'visits_pending'];
 // Langue du destinataire : la file ne la donne pas pour ces e-mails ; on la lit, sans jamais bloquer l'envoi.
@@ -87,8 +87,8 @@ function build(kind: string, p: Record<string, unknown>): { subject: string; htm
         `<p>${fr ? `Le paiement nº ${esc(p.num)} de <b>${brl(p.amount_cents)}</b> (${esc(p.partner)}) n’a pas été confirmé.`
           : `O pagamento nº ${esc(p.num)} de <b>${brl(p.amount_cents)}</b> (${esc(p.partner)}) não foi confirmado.`}</p>
          ${p.note ? `<blockquote style="margin:0;padding:12px 16px;background:#F4F7F8;border-left:4px solid #F6B73C">${esc(p.note)}</blockquote>` : ''}
-         <p>${fr ? 'Les visites sont revenues dans « à payer ». Envoyez un nouveau Pix avec le reçu dans votre espace.'
-          : 'As visitas voltaram para « a pagar ». Envie um novo Pix com o comprovante no seu espaço.'}</p>`,
+         <p>${fr ? 'Les visites sont revenues dans « à payer ». Payez-les de nouveau avec le QR Pix Kombrio de votre espace : la confirmation est automatique.'
+          : 'As visitas voltaram para « a pagar ». Pague de novo pelo QR Pix da Kombrio no seu espaço: a confirmação é automática.'}</p>`,
         'https://app.kombrio.com.br/partner/', fr ? 'Ouvrir mon espace' : 'Abrir meu espaço'), fr ? 'fr' : 'pt'),
     };
   }
@@ -131,7 +131,7 @@ function build(kind: string, p: Record<string, unknown>): { subject: string; htm
       html: box(`Virements J+1 du ${esc(p.date)}`,
         `<p>Le partenaire a payé : ces guides étaient présents avec leurs clients et doivent être payés au plus tard le jour ouvré suivant.</p>
          <table style="border-collapse:collapse;width:100%;font-size:14px">${lines}</table>
-         <p style="margin:16px 0 0;color:#5B6F78;font-size:13px">Admin › Virements › « Virements J+1 » : Préparer le virement J+1, puis Envoyer par Inter.</p>`,
+         <p style="margin:16px 0 0;color:#5B6F78;font-size:13px">Admin › Virements › « Virements J+1 » : Préparer le virement J+1, puis Envoyer par Pix Asaas.</p>`,
         'https://app.kombrio.com.br/admin/', 'Ouvrir l’admin'),
     };
   }
