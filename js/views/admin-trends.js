@@ -4,6 +4,7 @@
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents } from '../util.js';
 import * as store from '../store.js';
+import { saveText } from '../fileview.js';   // v208
 
 const pct = (r) => (r == null || !Number.isFinite(r) ? '—' : `${String(Math.round(r * 1000) / 10).replace('.', ',')} %`);
 const rateOf = (x) => (x.base_cents > 0 ? x.commission_cents / x.base_cents : null);
@@ -53,10 +54,7 @@ export async function trendsAdmin() {
         const line = (kind, lbl) => (x) => [kind, lbl(x.key), x.month, x.visits || 0, num(x.base_cents), num(x.commission_cents), pct(rateOf(x))].map(cell);
         const lines = [...(data.groups || []).map(line(tRaw('ct.by.group'), groupLabel)), ...(data.types || []).map(line(tRaw('ct.by.type'), typeLabel))];
         const csv = '﻿' + [head, ...lines].map((r) => r.join(';')).join('\r\n');
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = 'kombrio-commissions-par-groupe.csv';
-        a.click();
+        saveText(csv, 'kombrio-commissions-par-groupe.csv');   // v208 : dans l'app
       };
     },
   };

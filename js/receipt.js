@@ -5,6 +5,7 @@
 // Le champ reste corrigeable : l'image est affichée à côté pour comparer.
 import { t, tRaw } from './i18n.js';
 import { esc, photoToJpeg } from './util.js';
+import { openFile } from './fileview.js';   // v208
 
 const TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 let loader = null;
@@ -101,7 +102,7 @@ export function mountReceipts(root, opts) {
     const say = (cls, html) => { msg.className = `rcpt-msg ${cls}`; msg.innerHTML = html; };
     form.addEventListener('focusin', () => { activeZone = zone; });
     form.addEventListener('pointerdown', () => { activeZone = zone; });
-    view.onclick = (e) => { e.preventDefault(); const w = window.open(); if (w) w.document.write(`<img src="${form._receipt?.data || ''}" style="max-width:100%">`); };
+    view.onclick = (e) => { e.preventDefault(); openFile({ src: form._receipt?.data, name: 'comprovante.jpg' }); };
     zone._handle = async (file) => {
       if (!file || !file.type.startsWith('image/')) { say('notice warn', esc(tRaw('rc.notimage'))); return; }
       activeZone = zone;

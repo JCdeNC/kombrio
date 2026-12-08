@@ -30,6 +30,7 @@ import { comptaAdmin } from './admin-compta.js';
 import { plansAdmin } from './admin-plans.js';
 
 import { TABS, PRIORITY, adminShell, mountAdminShell, foldCards } from './admin-nav.js';
+import { openFile } from '../fileview.js';   // v208
 
 // v201 : retour sur l'Admin après 15 s ailleurs (banque, Asaas, Authenticator) : les écrans d'argent se rechargent seuls,
 // sauf si une saisie est en cours (champ actif ou modifié). Plus besoin de fermer l'app pour voir le nouvel état.
@@ -290,7 +291,7 @@ async function alertas({ alerts }) {
         e.preventDefault();
         const src = await store.adminBillPhoto(b.dataset.bphoto).catch(() => null);
         if (!src) { notify(tRaw('admin.al.nophoto')); return; }
-        const w = window.open(); if (w) { w.document.title = 'Kombrio'; const img = w.document.createElement('img'); img.src = src; img.style.maxWidth = '100%'; w.document.body.appendChild(img); }
+        openFile({ src, name: 'foto.jpg' });   // v208
       }; });
       root.querySelectorAll('.al-form').forEach((f) => {
         f.querySelectorAll('[data-st]').forEach((b) => {
@@ -694,8 +695,7 @@ async function payments({ paymentList, visits, partner, cur, city }) {
         a.onclick = async (e) => {
           e.preventDefault();
           const y = open.find((x) => x.id === a.dataset.receipt);
-          const blob = await (await fetch(y.receipt.data)).blob();
-          window.open(URL.createObjectURL(blob), '_blank');
+          openFile({ src: y.receipt.data, type: y.receipt.type, name: y.receipt.name });   // v208
         };
       });
     },
@@ -1090,13 +1090,13 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
         const f = await store.payoutNfFile(a.dataset.nfPo, a.dataset.nfPa).catch(() => null);
         if (!f || !f.data) { notify(tRaw('err.generic')); return; }
         if (/xml/i.test(`${f.type} ${f.name}`)) { saveFile(f.name || 'nfse.xml', f.data); return; }
-        const w = window.open(); if (w) w.document.write(f.type === 'application/pdf' ? `<iframe src="${f.data}" style="border:0;width:100%;height:100vh"></iframe>` : `<img src="${f.data}" style="max-width:100%">`);
+        openFile({ src: f.data, type: f.type, name: f.name });   // v208
       }; });
       root.querySelectorAll('[data-rcpt-show]').forEach((a) => { a.onclick = async (e) => {
         e.preventDefault();
         const r = await store.getReceipt(a.dataset.rcptKind, a.dataset.rcptShow).catch(() => null);
         if (!r) { notify(tRaw('err.generic')); return; }
-        const w = window.open(); if (w) w.document.write(`<img src="${r.data}" style="max-width:100%">`);
+        openFile({ src: r.data, name: 'comprovante.jpg' });   // v208
       }; });
     },
   };

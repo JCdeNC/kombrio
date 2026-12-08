@@ -1000,4 +1000,7 @@ export default {
   "reco.row.hint": "Einem anderen Guide, mit Ihrem Link.",
   "reco.msg.g2g": "Hallo! Ich nutze Kombrio, um meine Guide-Provisionen bei den Betrieben zu verfolgen. Hier anmelden: {link}",
   "reco.msg.p2p": "Hallo! {name} nutzt Kombrio, um die Provisionen der Guides zu verwalten. Hier ansehen: {link}",
+  "fv.close": "Schließen",
+  "fv.save": "Speichern",
+  "fv.file": "Die Datei ist bereit. Tippen Sie auf „Speichern“, um sie zu behalten oder zu senden.",
 };

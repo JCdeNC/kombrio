@@ -18,6 +18,7 @@ import { tutoView } from './views/tuto.js';
 import { adminView } from './views/admin.js';
 import { captureOrigin } from './origin.js';
 import { verifyView } from './views/verify.js';
+import { openFile, inApp } from './fileview.js';   // v208
 
 const APP = window.KOMBRIO_APP || 'hub';
 const ICON = new URL('../icon.svg', import.meta.url).href;
@@ -64,6 +65,21 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tipClose(); });
 window.addEventListener('scroll', tipClose, { passive: true });
 window.addEventListener('hashchange', tipClose);
+// v208 : un lien « télécharger » (data:/blob:) ouvre le fichier DANS l'app sur téléphone (sinon pas de retour possible).
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[download]');
+  if (!a || !inApp()) return;
+  const h = a.getAttribute('href') || '';
+  if (!/^(data|blob):/.test(h)) return;
+  e.preventDefault();
+  openFile({ src: h, name: a.getAttribute('download') || undefined });
+}, true);
+// v208 : « ‹ Retour » qui revient à l'écran d'avant quand on ne connaît pas son adresse (ex. confidentialité ouverte depuis le QR client).
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('[data-hist-back]');
+  if (!a || history.length < 2) return;
+  e.preventDefault(); history.back();
+});
 document.addEventListener('input', (e) => { const el = e.target; if (el && el.hasAttribute && el.hasAttribute('data-money')) maskMoney(el); }, true);
 
 let flash = null;

@@ -1024,4 +1024,7 @@ export default {
   "reco.row.hint": "To another guide, with your link.",
   "reco.msg.g2g": "Hi! I use Kombrio to track my guide commissions at businesses. Sign up here: {link}",
   "reco.msg.p2p": "Hi! {name} uses Kombrio to manage guide commissions. Take a look here: {link}",
+  "fv.close": "Close",
+  "fv.save": "Save",
+  "fv.file": "The file is ready. Tap “Save” to keep it or send it.",
 };

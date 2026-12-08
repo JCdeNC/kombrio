@@ -5,6 +5,7 @@ import { esc, fmtDay, notify, fmtTaxId } from '../util.js';
 import * as store from '../store.js';
 import { agendaLabel } from './admin-agenda.js';
 import { alertText } from './admin-optim.js';
+import { openFile } from '../fileview.js';   // v208
 
 const loc = () => (getLang() === 'pt' ? 'pt-BR' : 'fr-FR');
 const day = (d) => (d ? fmtDay(String(d).slice(0, 10), getLang()) : '');
@@ -173,7 +174,7 @@ export async function calmDocs() {
         } catch (err) { notify(tRaw('err.generic')); b.disabled = false; }
       };
       root.querySelectorAll('[data-sc-link]').forEach((b) => { b.onclick = async () => { b.disabled = true; const r = await link(proof(b.dataset.scLink), b.dataset.v).catch(() => null); if (r && r.ok) ctx.refresh(tRaw('sc.bravo')); else { b.disabled = false; notify(tRaw('err.generic')); } }; });
-      root.querySelectorAll('[data-sc-dl]').forEach((b) => { b.onclick = async () => { const u = await store.vaultUrl(b.dataset.scDl, b.dataset.n).catch(() => null); if (u) window.open(u, '_blank', 'noopener'); else notify(tRaw('err.generic')); }; });
+      root.querySelectorAll('[data-sc-dl]').forEach((b) => { b.onclick = async () => { const u = await store.vaultUrl(b.dataset.scDl, b.dataset.n).catch(() => null); if (u) openFile({ src: u, name: b.dataset.n }); else notify(tRaw('err.generic')); }; });
     },
   };
 }

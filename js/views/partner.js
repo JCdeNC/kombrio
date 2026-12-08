@@ -25,6 +25,7 @@ import { importView } from './import.js';
 import { partnerCampaignsView } from './campaigns.js';
 import { partnerRecoView } from './recommend.js';   // v207
 import { ic, bento } from '../icons.js';   // v146 : refonte Bento
+import { openFile, saveFile, saveText } from '../fileview.js';   // v208
 
 const MAX_RECEIPT = 1.5 * 1024 * 1024;
 export const TERMS_VERSION = 'P-2 · 16/11/2026';   // v74 (v1 · 30/10/2026 avant)
@@ -1274,12 +1275,12 @@ export function spaceView(space, tab = 'painel') {
       root.querySelectorAll('[data-nfxml]').forEach((b) => { b.onclick = async () => {   // v182
         const x = await store.partnerInvoiceXml(key, b.dataset.nfxml);
         if (!x || !x.xml) { notify(tRaw('docb.noxml')); return; }
-        const u = URL.createObjectURL(new Blob([x.xml], { type: 'application/xml' })); const l = document.createElement('a'); l.href = u; l.download = x.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+        saveText(x.xml, x.name, 'application/xml');   // v208
       }; });
       root.querySelectorAll('[data-nfse]').forEach((b) => { b.onclick = async () => {
         const f = await store.partnerNfseFile(key, b.dataset.nfse).catch(() => null);
         if (!f || !f.data) { notify(tRaw('err.generic')); return; }
-        const w = window.open(); if (w) w.document.write(f.type === 'application/pdf' ? `<iframe src="${f.data}" style="border:0;width:100%;height:100vh"></iframe>` : `<img src="${f.data}" style="max-width:100%">`);
+        openFile({ src: f.data, type: f.type, name: f.name });   // v208
       }; });
       if (tab === 'painel') mountPending(root, ctx, key);
       if (tab === 'equipe') mountTeam(root, ctx, key);
@@ -1291,7 +1292,7 @@ export function spaceView(space, tab = 'painel') {
         e.preventDefault(); e.stopPropagation();
         const src = await store.visitBillPhoto(key, a.dataset.photo).catch(() => null);
         if (!src) { notify(tRaw('err.generic')); return; }
-        const w = window.open(); if (w) { w.document.title = 'Kombrio'; const img = w.document.createElement('img'); img.src = src; img.style.maxWidth = '100%'; w.document.body.appendChild(img); }
+        openFile({ src, name: 'foto.jpg' });   // v208
       }; });
       const out = root.querySelector('#logout');
       if (out) out.onclick = async () => { await store.signOut(); try { localStorage.removeItem(ME_KEY); } catch { /* rien */ } location.hash = ''; };
@@ -1837,10 +1838,7 @@ function reportBlock(space0, month, base, accFeat = null) {
       lines.push([cell(tRaw('report.total')), '', '', '', '', cell(num(declared)), '', '', '', '', '', '', '', '',
         cell(num(rows.reduce((s, v) => s + (v.feeCents || 0), 0))), cell(num(rows.reduce((s, v) => s + (v.dueCents || 0), 0))), '', '', '']);
       const csv = '﻿' + [head, ...lines].map((r) => r.join(';')).join('\r\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = `kombrio-${partner.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${m}.csv`;
-      a.click();
+      saveText(csv, `kombrio-${partner.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${m}.csv`);   // v208 : dans l'app
     };
     // v138 (lot D) : les Pix envoyés à Kombrio (pour le rapprochement bancaire du comptable), tous mois confondus.
     if (pixOk) root.querySelector('#csv-pix').onclick = () => {
@@ -1850,11 +1848,7 @@ function reportBlock(space0, month, base, accFeat = null) {
       const lines = (payments || []).map((y) => [`nº ${y.num}`, y.submittedAt ? shortMoment(y.submittedAt, lang, city.timezone) : '', num(y.cents), y.method || '',
         tRaw(`report.pix.st.${y.status}`), y.verifiedAt ? shortMoment(y.verifiedAt, lang, city.timezone) : ''].map(cell));
       const csv = '\ufeff' + [head, ...lines].map((r) => r.join(';')).join('\r\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = `kombrio-${partner.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-pix.csv`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      saveText(csv, `kombrio-${partner.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-pix.csv`);   // v208 : dans l'app
     };
   };
   return { html, mount };
@@ -2050,11 +2044,7 @@ function docPage(space, sel, closings, back) {
           [tRaw('doc.t.kombrio'), num(T.kombrio_cents)], [tRaw('doc.t.inss'), num(T.inss_cents)], [tRaw('doc.t.topay'), num(T.to_pay_cents)]].map(([a, b]) => [cell(a), cell(b)]);
         const csv = '﻿' + [[cell(tRaw('doc.a.title')), cell(doc.doc_code), cell(tRaw('doc.version', { v: doc.version }))], [], head, ...body, [], ...sum, [], [cell(tRaw('doc.mention'))], [cell(`SHA-256 ${doc.sha256}`)]]
           .map((r) => r.join(';')).join('\r\n');
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = `${doc.doc_code}.csv`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        saveText(csv, `${doc.doc_code}.csv`);   // v208 : dans l'app
       };
     },
   };

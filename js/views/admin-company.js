@@ -5,6 +5,7 @@ import { agendaLabel } from './admin-agenda.js';
 import { alertList } from './admin-optim.js';
 import { tip } from './shared.js';
 import * as store from '../store.js';
+import { openFile } from '../fileview.js';   // v208
 
 const L = () => getLang();
 const day = (d) => (d ? fmtDay(String(d).slice(0, 10), L()) : '');
@@ -131,7 +132,7 @@ export async function vaultAdmin() {
       root.querySelectorAll('[data-new]').forEach((b) => { b.onclick = () => { const v = cur.find((y) => y.series === b.dataset.new); const x = f.elements;
         x.series.value = v.series; x.category.value = v.category; x.title.value = v.title; x.issuer.value = v.issuer || ''; x.ref.value = v.ref || '';
         const n = root.querySelector('#va-ver'); n.hidden = false; n.textContent = tRaw('va.newof', { t: v.title, v: v.version + 1 }); f.scrollIntoView(); }; });
-      root.querySelectorAll('[data-dl]').forEach((b) => { b.onclick = async () => { const u = await store.vaultUrl(b.dataset.dl, b.dataset.n).catch(() => null); if (u) window.open(u, '_blank', 'noopener'); else notify(tRaw('err.generic')); }; });
+      root.querySelectorAll('[data-dl]').forEach((b) => { b.onclick = async () => { const u = await store.vaultUrl(b.dataset.dl, b.dataset.n).catch(() => null); if (u) openFile({ src: u, name: b.dataset.n }); else notify(tRaw('err.generic')); }; });
       const arch1 = (id, on) => async () => { if (on && !window.confirm(tRaw('va.archive.q'))) return; const r = await store.adminVaultArchive(id, on).catch(() => null); if (r && r.ok) ctx.refresh(tRaw('common.saved')); else fail(r); };
       root.querySelectorAll('[data-arch]').forEach((b) => { b.onclick = arch1(b.dataset.arch, true); });
       root.querySelectorAll('[data-unarch]').forEach((b) => { b.onclick = arch1(b.dataset.unarch, false); });

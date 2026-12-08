@@ -5151,4 +5151,7 @@ export default {
   "reco.row.hint": "A outro guia, com o seu link.",
   "reco.msg.g2g": "Olá! Eu uso o Kombrio para acompanhar as minhas comissões de guia nos estabelecimentos. Cadastre-se aqui: {link}",
   "reco.msg.p2p": "Olá! {name} usa o Kombrio para gerenciar as comissões dos guias. Conheça aqui: {link}",
+  "fv.close": "Fechar",
+  "fv.save": "Salvar",
+  "fv.file": "O arquivo está pronto. Toque em « Salvar » para guardar ou enviar.",
 };

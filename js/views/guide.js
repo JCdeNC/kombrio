@@ -18,6 +18,7 @@ import { broadcastGate, broadcastBanners, mountBroadcastBanners } from './broadc
 import { WEEKLY_OPTION } from '../config.js';
 import { scanQr } from './partner.js';
 import { ic, bento } from '../icons.js';   // v146 : refonte Bento   // v131 : scanner du crachá (rattacher un guide à un groupe)
+import { openFile, saveFile } from '../fileview.js';   // v208
 // Durée maximale d'un séjour (K-15, décidé le 06/11/2026) : les clients restent au plus une semaine. Même règle dans la base (script 014).
 const MAX_STAY_DAYS = 7;
 // v74 : version des conditions du guide à accepter (texte dans la base, script 047).
@@ -69,7 +70,7 @@ export async function guideView(params, ctx) {
   if (params[0] === 'sejour') return stayView(me, city, params[1]);
   if (params[0] === 'releve') return guideStatementView(me, city, params[1]);
   if (params[0] === 'repasse') return payoutView(me, city, params[1]);
-  if (params[0] === 'indicacao') return guideRecoView(`${guideTabs(me, 'conta')}`);   // v207 : recommandation
+  if (params[0] === 'indicacao') return guideRecoView(`${iosBack('#/conta', 'g.tab.conta')}${guideTabs(me, 'conta')}`);   // v207 : recommandation
   if (params[0] === 'cracha') return badgeView(me, city);
   if (params[0] === 'lugares') return placesView(me, city);   // v140 (lot F)
   if (params[0] === 'campanhas') return guideCampaignsView(city);   // v142 (lot H)
@@ -827,11 +828,7 @@ async function payoutView(me, city, payoutId) {
       if (rc) rc.onclick = async () => {
         const r = await store.guidePayoutReceipt(payoutId);
         if (!r || !r.data) { notify(tRaw('kc.receipt.none')); return; }
-        const w = window.open(); if (!w) return;
-        w.document.title = 'Comprovante';
-        const el = w.document.createElement(/^data:application\/pdf/.test(r.data) ? 'iframe' : 'img');
-        el.src = r.data; el.style.cssText = /^data:application\/pdf/.test(r.data) ? 'border:0;width:100%;height:100vh' : 'max-width:100%';
-        w.document.body.style.margin = '0'; w.document.body.appendChild(el);
+        openFile({ src: r.data, name: /^data:application\/pdf/.test(r.data) ? 'comprovante.pdf' : 'comprovante.jpg' });   // v208
       };
       root.querySelectorAll('.nf-form').forEach((f) => { f.onsubmit = async (e) => {
         e.preventDefault();
@@ -856,8 +853,8 @@ async function payoutView(me, city, payoutId) {
         e.preventDefault();
         const f = await store.payoutNfFile(P.id, a.dataset.nfView).catch(() => null);
         if (!f || !f.data) { notify(tRaw('err.generic')); return; }
-        if (/xml/i.test(`${f.type} ${f.name}`)) { const l = document.createElement('a'); l.href = f.data; l.download = f.name || 'nfse.xml'; l.click(); return; }
-        const w = window.open(); if (w) w.document.write(f.type === 'application/pdf' ? `<iframe src="${f.data}" style="border:0;width:100%;height:100vh"></iframe>` : `<img src="${f.data}" style="max-width:100%">`);
+        if (/xml/i.test(`${f.type} ${f.name}`)) { saveFile({ src: f.data, name: f.name || 'nfse.xml' }); return; }
+        openFile({ src: f.data, type: f.type, name: f.name });   // v208
       }; });
     },
   };

@@ -1,3 +1,4 @@
+import { saveFile } from './fileview.js';   // v208
 // Petits outils partagés : échappement, formats, dates, QR.
 
 export function esc(value) {
@@ -156,8 +157,7 @@ export async function shareOrDownload(blob, filename, text) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  saveFile({ blob, name: filename });   // v208 : dans l'app, avec « ‹ Fermer »
 }
 
 /* ---------- Pix « copia e cola » (BR Code statique, avec montant) ---------- */

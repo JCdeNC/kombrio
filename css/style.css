@@ -1501,3 +1501,18 @@ body.has-adm main { max-width: 1240px; }
 .itip-pop::before { content: ''; position: absolute; top: -6px; left: var(--ax, 16px); width: 12px; height: 12px; background: var(--deep); transform: rotate(45deg); }
 .itip-pop.up::before { top: auto; bottom: -6px; }
 @media print { .itip, .itip-pop { display: none !important; } }
+
+/* v208 : fichier ouvert DANS l'app (PDF, photo, Excel), avec « ‹ Fermer » — sur iPhone, une page à part n'avait aucun retour. */
+.fv { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; background: #fff; }
+.fv-bar { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px; background: var(--deep, #12303A); color: #fff; }
+.fv-bar button { border: 0; border-radius: 999px; padding: 10px 16px; font: 700 1rem/1 var(--font-body, system-ui, sans-serif); cursor: pointer; }
+.fv-close { background: #fff; color: var(--deep, #12303A); }
+.fv-save { background: rgba(255, 255, 255, .16); color: #fff; }
+.fv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; opacity: .85; text-align: center; }
+.fv-body { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; background: #F2F4F5; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.fv-body img { display: block; max-width: 100%; margin: 0 auto; }
+.fv-body iframe { display: block; border: 0; width: 100%; height: 100%; background: #fff; }
+.fv-file { max-width: 420px; margin: 18vh auto 0; padding: 24px; text-align: center; }
+.fv-file b { display: block; font-size: 1.1rem; word-break: break-all; margin-bottom: 8px; }
+html.fv-lock, html.fv-lock body { overflow: hidden; }
+@media print { .fv { display: none; } }

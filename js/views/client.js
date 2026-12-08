@@ -21,7 +21,8 @@ export async function clientHome(params, ctx) {
 export async function privacyView() {
   const tx = await store.termsText('privacy').catch(() => null);
   return {
-    html: `<article class="card terms">
+    html: `<a class="ios-back no-print" href="#/" data-hist-back><span aria-hidden="true">‹</span> ${t('common.back')}</a>
+      <article class="card terms">
       <h1>Política de privacidade · Kombrio</h1>
       ${getLang() !== 'pt' ? `<p class="hint">${t('privacy.ptonly')}</p>` : ''}
       ${tx ? `<p class="hint">Versão ${esc(tx.version)}</p>${tx.body}` : `<div class="notice bad">${t('err.generic')}</div>`}

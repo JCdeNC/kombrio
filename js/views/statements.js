@@ -3,6 +3,7 @@
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, fmtDay, fmtTaxId, notify, locale } from '../util.js';
 import * as store from '../store.js';
+import { saveFile } from '../fileview.js';   // v208
 
 const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 const loadXlsx = () => new Promise((ok, ko) => {
@@ -39,7 +40,7 @@ function mountBar(root, ctx, base, code, sheets) {
         ws['!cols'] = (rows[0] || []).map((_, j) => ({ wch: Math.min(40, Math.max(10, ...rows.map((r) => String(r[j] && r[j].c !== undefined ? r[j].c / 100 : r[j] ?? '').length + 2))) }));
         X.utils.book_append_sheet(wb, ws, name.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31));
       });
-      X.writeFile(wb, `${code}.xlsx`);
+      await saveFile({ blob: new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name: `${code}.xlsx` });   // v208
     } catch { notify(tRaw('err.generic')); }
     x.disabled = false;
   };
@@ -99,7 +100,7 @@ export async function dossierView(token, month, base, backHref) {
   return { html: `${backLink(backHref)}${bar(lastMonthsList(), m, true)}${files.length ? `<div class="card no-print"><h2>${t('st.files')}</h2><div class="row" style="gap:6px;flex-wrap:wrap">${files.join('')}</div></div>` : ''}${sheet(t('st.dossier'), `${esc(monthName(m, lang))} · ${t('st.d.comp')}`, code, `${esc(d.partner.name)}${d.partner.tax_id ? `<br>${esc(fmtTaxId(d.partner.tax_id))}` : ''}`, body)}`,
     mount(root, ctx) {
       mountBar(root, ctx, base, code, sheets);
-      const save = (f, name) => { if (!f || !f.data) { notify(tRaw('err.generic')); return; } const a = document.createElement('a'); a.href = f.data; a.download = f.name || `${name}.${/pdf/.test(f.type || '') ? 'pdf' : 'jpg'}`; a.click(); };
+      const save = (f, name) => { if (!f || !f.data) { notify(tRaw('err.generic')); return; } saveFile({ src: f.data, name: f.name || `${name}.${/pdf/.test(f.type || '') ? 'pdf' : 'jpg'}` }); };   // v208
       const nfx = root.querySelector('#st-nfx'); if (nfx) nfx.onclick = async () => { const x = await store.partnerInvoiceXml(token, m); if (!x || !x.xml) { notify(tRaw('docb.noxml')); return; } save({ data: `data:application/xml;charset=utf-8,${encodeURIComponent(x.xml)}`, name: x.name, type: 'application/xml' }, x.name); };   // v182
       const nf = root.querySelector('#st-nf'); if (nf) nf.onclick = async () => save(await store.partnerNfseFile(token, m).catch(() => null), `nfse-${m}`);
       root.querySelectorAll('[data-rc]').forEach((b) => { b.onclick = async () => save(await store.statementReceipt(token, b.dataset.rc).catch(() => null), `pix-${b.dataset.n}`); });

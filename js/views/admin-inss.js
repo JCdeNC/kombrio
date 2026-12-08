@@ -4,6 +4,7 @@ import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, parseCents, fmtMoment, fmtDay, notify, confirmTwice, fmtTaxId, readFileAsDataUrl } from '../util.js';
 import { tip } from './shared.js';
 import * as store from '../store.js';
+import { openFile as openFileV, saveText } from '../fileview.js';   // v208
 
 export const INSS_STEPS = ['draft', 'esocial', 'dctfweb', 'darf', 'paid'];
 const brl = (n) => cents(Number(n) || 0, 'BRL', getLang());
@@ -60,18 +61,10 @@ export function inssCsv(decls) {
   return '﻿' + [head, ...rows].map((r) => r.map(q).join(';')).join('\r\n');
 }
 export function downloadText(text, filename, type = 'text/csv;charset=utf-8') {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = filename; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  saveText(text, filename, type);   // v208 : dans l'app
 }
 // Ouvre une pièce jointe (data URL) dans un nouvel onglet.
-export function openDataUrl(src) {
-  const w = window.open();
-  if (!w) return;
-  w.document.title = 'Kombrio';
-  if (/^data:application\/pdf/.test(src)) { const f = w.document.createElement('iframe'); f.src = src; f.style.cssText = 'border:0;width:100%;height:100vh'; w.document.body.style.margin = '0'; w.document.body.appendChild(f); }
-  else { const i = w.document.createElement('img'); i.src = src; i.style.maxWidth = '100%'; w.document.body.appendChild(i); }
-}
+export function openDataUrl(src) { openFileV({ src }); }   // v208 : dans l'app, avec « ‹ Fermer »
 
 // Formulaire de l'étape suivante.
 function stepForm(d) {

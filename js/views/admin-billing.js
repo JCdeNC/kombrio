@@ -3,6 +3,7 @@
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, fmtDay, fmtMoment, notify, fmtTaxId, photoToJpeg } from '../util.js';
 import * as store from '../store.js';
+import { saveFile as saveFileV, saveText as saveTextV } from '../fileview.js';   // v208
 
 const brl = (n) => cents(Number(n) || 0, 'BRL', getLang());
 const ym = (d) => new Intl.DateTimeFormat(getLang() === 'pt' ? 'pt-BR' : 'fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${String(d).slice(0, 7)}-15T12:00:00Z`));
@@ -19,10 +20,8 @@ const SVC = { fee: 'fee', share: 'share', plan: 'plan', adjust: 'share' };
 export function fileToData(file) {
   return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok({ name: file.name, type: file.type, data: r.result }); r.onerror = ko; r.readAsDataURL(file); });
 }
-export function saveFile(name, data) {
-  const a = document.createElement('a'); a.href = data; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-}
-const saveText = (name, text) => { const u = URL.createObjectURL(new Blob([text], { type: 'application/xml' })); saveFile(name, u); setTimeout(() => URL.revokeObjectURL(u), 5000); };
+export function saveFile(name, data) { saveFileV({ src: data, name }); }   // v208 : dans l'app
+const saveText = (name, text) => saveTextV(text, name, 'application/xml');
 
 export async function billingAdmin({ rest = [] }) {
   const sub = rest[0] === 'servicos' ? 'servicos' : '';
