@@ -17,13 +17,13 @@ import { plansView, canUse, lockHtml } from './plans.js';
 import { planBlock, planPayView } from './plan-pay.js';
 import { partnerStatementView, dossierView } from './statements.js';
 import { companyEntryCard, companyView, groupInviteView } from './company.js';
-import { withOrigin, partnerOrigin } from '../origin.js';
 import { signupRefBanner, partnerAccountantView } from './accountants.js';
 import { rulesCard, mountRulesCard, boostCard, mountBoostCard, loyalCard, mountLoyalCard } from './boosts.js';
 import { rulesWizardView } from './rules-wizard.js';
 import { simulatorView, currentRulesHtml } from './simulator.js';
 import { importView } from './import.js';
 import { partnerCampaignsView } from './campaigns.js';
+import { partnerRecoView } from './recommend.js';   // v207
 import { ic, bento } from '../icons.js';   // v146 : refonte Bento
 
 const MAX_RECEIPT = 1.5 * 1024 * 1024;
@@ -291,6 +291,7 @@ async function partnerViewCore([token, action, visitId], ctx) {
   if (action === 'pagar') return payView(space);
   if (action === 'importar') return canUse(space, 'import') ? importView(space, ctx) : lockPage(space, t('aj.import'), 'config', 'pd.tab.config');   // v168
   if (action === 'contador') return partnerAccountantView(space, ctx);   // v144 (lot J)
+  if (action === 'recomendar') return partnerRecoView(space);   // v207 : recommandation
   if (action === 'campanhas') return partnerCampaignsView(space, ctx);   // v142 (lot H)   // v134 : relatório do mês (dossier Pierim)
   if (action === 'grupo' && space.group) return canUse(space, 'consolidation') || space.group.group.payMode === 'single' ? groupView(space) : lockPage(space, t('aj.grupo'), 'config', 'pd.tab.config', 'business');
   if (action === 'plano') return visitId ? planPayView(space, visitId, ctx) : plansView(space, ctx);   // v167, v169
@@ -1173,6 +1174,7 @@ export function spaceView(space, tab = 'painel') {
         ${ajRow(`href="${base}/importar"`, t('aj.import'))}
         ${ajRow(`href="${base}/config/relatorios"`, t('aj.report'))}
         ${ajRow(`href="${base}/contador"`, t('acc.p.row'))}
+        ${ajRow(`href="${base}/recomendar"`, t('reco.title'))}
         ${ajRow('href="#/instalar"', t('aj.install'))}
         ${ajRow('href="#/tuto"', t('aj.tutos'))}
         <li class="ios-lang"><label class="ios-lbl" for="lang-set">${t('common.language')}</label><select id="lang-set" data-lang-set></select></li><li class="ios-lang"><label class="ios-lbl" for="theme-set">${t('common.theme')}</label><select id="theme-set" data-theme-set></select></li>
@@ -1201,7 +1203,6 @@ export function spaceView(space, tab = 'painel') {
     .sort((a, b) => (a.at < b.at ? 1 : -1));
   const lastV = todayV[0];
   const hhmm = lastV ? new Intl.DateTimeFormat(locale(lang), { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date(lastV.at)) : '';
-  const inviteMsg = tRaw('bt.invite.wa', { name: partner.name, link: withOrigin(appLink('guide'), partnerOrigin(partner.id)) });
   const partnerBento = bento({
     main: { href: `${base}/visitas`, icon: 'list', soft: true,
       label: todayV.length ? (todayV.length === 1 ? t('bt.today.one') : t('bt.today', { n: todayV.length })) : t('bt.today.none'),
@@ -1209,7 +1210,7 @@ export function spaceView(space, tab = 'painel') {
     tiles: [{ href: `${base}/comissao`, icon: 'wallet', label: t('pd.tab.comissao') },
       { href: `${base}/config/relatorios`, icon: 'chart', label: t('aj.report') },
       { href: `${base}/equipe`, icon: 'users', label: t('aj.equipe') },
-      { href: `https://wa.me/?text=${encodeURIComponent(inviteMsg)}`, ext: true, icon: 'share', label: t('bt.invite') }],
+      { href: `${base}/recomendar`, icon: 'share', label: t('reco.title') }],   // v207
     row: { href: `${base}/campanhas`, icon: 'target', label: t('camp.row') },
   });
   const csub = tab === 'comissao' ? space.sub || '' : '';

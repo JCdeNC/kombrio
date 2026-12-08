@@ -2,6 +2,7 @@
 import { t, tRaw, getLang } from '../i18n.js';
 import { dayRange, fmtDayShort, esc, money, cents, locale, fmtDay, fmtMoment, todayIn, addDays, stayIsValid, qrSvg, appLink, notify, validCpf, validCnpj, onlyDigits, maskCadastur, validCadastur, validPixKey, phoneField, phoneValue, maskPixTyped } from '../util.js';
 import { pushCard, mountPush } from '../push.js';
+import { guideRecoView } from './recommend.js';   // v207
 import * as store from '../store.js';
 import { validity, statusBadge, guideAmounts, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, monthKeyOf, delta, barChart, appTabs, iosBack, infoTip, tip } from './shared.js';
 import { maskTaxId, fmtTaxId, qrCardBlob, shareOrDownload, photoToJpeg, weekdayList } from '../util.js';
@@ -68,7 +69,7 @@ export async function guideView(params, ctx) {
   if (params[0] === 'sejour') return stayView(me, city, params[1]);
   if (params[0] === 'releve') return guideStatementView(me, city, params[1]);
   if (params[0] === 'repasse') return payoutView(me, city, params[1]);
-  if (params[0] === 'indicacao') return referralView(me, city);
+  if (params[0] === 'indicacao') return guideRecoView(`${guideTabs(me, 'conta')}`);   // v207 : recommandation
   if (params[0] === 'cracha') return badgeView(me, city);
   if (params[0] === 'lugares') return placesView(me, city);   // v140 (lot F)
   if (params[0] === 'campanhas') return guideCampaignsView(city);   // v142 (lot H)
@@ -261,7 +262,7 @@ const G_TABS = ['inicio', 'clientes', 'ganhos', 'conta'];
 // v87 : barre d'onglets (pastilles sur ordinateur, barre fixée en bas sur téléphone).
 const G_ICONS = { inicio: 'home', clientes: 'users', ganhos: 'wallet', indicacao: 'gift', conta: 'user' };
 function guideTabs(me, tab, counts = {}) {
-  const tabs = me.referralEnabled ? ['inicio', 'clientes', 'ganhos', 'indicacao', 'conta'] : G_TABS;
+  const tabs = G_TABS;
   const co = me.actorKind && me.actorKind !== 'guide';   // v131 : agence / TC → « Grupos »
   const items = tabs.map((k) => ({ href: `#/${k === 'inicio' ? '' : k}`, label: t(co && k === 'clientes' ? 'g.tab.grupos' : `g.tab.${k}`), short: t(co && k === 'clientes' ? 'g.tab.grupos' : `g.tab.${k}.short`),
     icon: G_ICONS[k], on: k === tab, count: counts[k] }));
@@ -580,7 +581,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const newsList = visits.length ? `<h2 class="ios-sec">${t('gh.news')}</h2><ul class="ios-list">${visits.slice(0, 3).map((v) => { const sh = shareOf(v);
     return `<li><a href="#/ganhos"><span class="ios-lbl">${esc(pname(v.partnerId))} · ${esc(stayOf(v.stayId)?.client || '')}<small class="ios-sub-l">${fmtDayShort(v.at.slice(0, 10), lang)} · ${statusBadge(v)}</small></span>
       <span class="ios-val">${sh == null ? '' : `${CASHED.includes(v.status) ? '' : '≈ '}${cur(sh)}`}</span><span class="ios-chev" aria-hidden="true">›</span></a></li>`; }).join('')}</ul>` : '';
-  const refRow = me.referralEnabled ? `<ul class="ios-list" style="margin-top:14px"><li><a href="#/indicacao"><span class="ios-lbl">${t('ref.card.title')}<small class="ios-sub-l">${t('ref.card.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li></ul>` : '';
+  const refRow = me.status === 'validated' ? `<ul class="ios-list" style="margin-top:14px"><li><a href="#/indicacao"><span class="ios-lbl">${t('reco.row')}<small class="ios-sub-l">${t('reco.row.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li></ul>` : '';   // v207
   // v173 : page à montrer au gérant d'un établissement (portugais, le gérant lit).
   const mgrRow = `<ul class="ios-list" style="margin-top:14px"><li><a href="../demo/gerente.html${me.code ? `?o=${encodeURIComponent(me.code)}` : ''}" target="_blank" rel="noopener"><span class="ios-lbl">${t('gm.card.title')}<small class="ios-sub-l">${t('gm.card.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li>
     <li><a href="https://wa.me/?text=${encodeURIComponent(tRaw('gm.inv.wa', { link: `${appLink('hub')}demo/gerente.html${me.code ? `?o=${encodeURIComponent(me.code)}` : ''}` }))}" target="_blank" rel="noopener"><span class="ios-lbl">${t('gm.inv.title')}<small class="ios-sub-l">${t('gm.inv.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a></li></ul>`;
@@ -597,7 +598,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   }[tab];
 
   const counts = { inicio: todo.filter(([k]) => !done.has(k)).length, clientes: soonStays.length, ganhos: toConfirm.length + keyChecks.length, conta: !pixOk ? 1 : 0 };
-  const tabs = me.referralEnabled ? ['inicio', 'clientes', 'ganhos', 'indicacao', 'conta'] : G_TABS;
+  const tabs = G_TABS;
   const nav = guideTabs(me, tab, counts);
 
   return {
@@ -865,75 +866,6 @@ async function payoutView(me, city, payoutId) {
 // Lien d'invitation : https://app.kombrio.com.br/guide/?ref=RIO-KG-12345
 function refFromUrl() {
   try { return (new URLSearchParams(location.search).get('ref') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20); } catch { return ''; }
-}
-
-// Parrainage du guide : code, progression, filleuls, primes, règles.
-async function referralView(me, city) {
-  const r = await store.myReferral();
-  const lang = getLang();
-  const back = `${guideTabs(me, 'indicacao')}`;
-  if (!r) return { html: `${back}<div class="notice warn">${t('ref.off')}</div>` };
-  const cur = (n) => cents(n, city.currency, lang);
-  const day = (d) => (d ? fmtDay(String(d).slice(0, 10), lang) : '');
-  const st = r.settings;
-  const link = `${appLink('guide')}?ref=${encodeURIComponent(r.code)}`;
-  const qualified = r.filleuls.filter((f) => f.qualified_at).length;
-  const pct = (x) => `${Math.round(Number(x) * 100)} %`;
-  const sum = (s) => r.rewards.filter((w) => w.status === s).reduce((a, w) => a + Number(w.reward_cents), 0);
-  const msg = tRaw('ref.share.msg', { code: r.code, link });
-  const fItem = (f) => `<li><div class="spread"><b>${esc(f.label)}</b>
-      <span class="badge ${f.qualified_at ? 'ok' : ''}">${f.qualified_at ? t('ref.f.qualified') : (f.validated ? t('ref.f.active') : t('ref.f.pending'))}</span></div>
-      <div class="hint">${t('ref.f.tx', { n: f.tx, need: st.tx_needed })}${f.promo_until ? ` · ${t('ref.f.promo', { date: day(f.promo_until) })}` : ''}${f.qualified_at && !f.rewarded ? ` · ${t('ref.f.extra')}` : ''}</div></li>`;
-  const wItem = (w) => `<li><div class="spread"><b>${esc(new Date(`${w.month}T12:00:00`).toLocaleDateString(locale(lang), { month: 'long', year: 'numeric' }))} · ${esc(w.filleul || '')}</b>
-      <b>${cur(w.reward_cents)}</b></div>
-      <div class="hint">${t(`ref.w.${w.status}`)}${w.paid_at ? ` · ${day(w.paid_at)}` : ''}${w.pix_ref ? ` · Pix ${esc(w.pix_ref)}` : ''} · ${t('ref.w.base', { k: cur(w.k_cents), n: w.tx })}</div></li>`;
-  return {
-    html: `${back}
-      <div class="ios-head"><h1 class="ios-title">${t('ref.title')}</h1></div>
-      <div class="card">
-        <p class="hint">${t('ref.code')}</p>
-        <p style="font-size:1.6rem;font-weight:800;margin:0 0 12px">${esc(r.code)}</p>
-        <div class="grid2">
-          <button type="button" class="btn secondary" id="ref-copy">${t('ref.copy')}</button>
-          <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">${t('ref.share')}</a>
-        </div>
-      </div>
-      <div class="card">
-        <h2>${t('ref.progress', { n: Math.min(qualified, st.needed), need: st.needed })}</h2>
-        <progress max="${st.needed}" value="${Math.min(qualified, st.needed)}" style="width:100%"></progress>
-        <p class="hint">${r.qualified_at
-          ? t('ref.active', { start: day(r.qualified_at), end: day(r.period_end) })
-          : t('ref.todo', { need: st.needed, tx: st.tx_needed })}</p>
-      </div>
-      <div class="stats">
-        <div class="stat"><b>${cur(sum('estimated'))}</b><span>${t('ref.sum.estimated')}</span></div>
-        <div class="stat"><b>${cur(sum('validated'))}</b><span>${t('ref.sum.validated')}</span></div>
-        <div class="stat"><b>${cur(sum('paid'))}</b><span>${t('ref.sum.paid')}</span></div>
-      </div>
-      <div class="card">
-        <h2>${t('ref.filleuls')}</h2>
-        ${r.filleuls.length ? `<ul class="list">${r.filleuls.map(fItem).join('')}</ul>` : `<p class="hint">${t('ref.filleuls.none')}</p>`}
-      </div>
-      <div class="card">
-        <h2>${t('ref.history')}</h2>
-        ${r.rewards.length ? `<ul class="list">${r.rewards.map(wItem).join('')}</ul>` : `<p class="hint">${t('ref.history.none')}</p>`}
-      </div>
-      <details class="card">
-        <summary><b>${t('ref.rules')}</b></summary>
-        <ul>
-          <li>${t('ref.rule.1', { share: pct(st.filleul_share), days: st.promo_days })}</li>
-          <li>${t('ref.rule.2', { need: st.needed, tx: st.tx_needed })}</li>
-          <li>${t('ref.rule.3', { rate: pct(st.parrain_rate), months: st.months })}</li>
-          <li>${t('ref.rule.4')}</li>
-          <li>${t('ref.rule.5')}</li>
-        </ul>
-      </details>`,
-    mount(root) {
-      root.querySelector('#ref-copy').onclick = async () => {
-        try { await navigator.clipboard.writeText(link); notify(tRaw('ref.copied')); } catch { prompt(tRaw('ref.copy'), link); }
-      };
-    },
-  };
 }
 
 async function stayView(me, city, stayId) {
