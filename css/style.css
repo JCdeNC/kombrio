@@ -1547,3 +1547,25 @@ html.fv-lock, html.fv-lock body { overflow: hidden; }
 .xp-g { margin: 4px 0 2px; }
 .xp-g-row { margin: 4px 0; font-size: .9rem; }
 .xp-g-row .badge { margin: 3px 3px 0 0; }
+
+/* v214 · questionnaire de la commission et grille imprimable. */
+.q-prog { display: flex; gap: 5px; margin-bottom: 12px; }
+.q-prog i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+.q-prog i.on { background: var(--brand, #107E67); }
+.q-t { font-size: 1.3rem; margin: 0 0 6px; }
+.q-ch { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.q-c { display: flex; gap: 12px; align-items: center; text-align: left; border: 2px solid var(--line); background: var(--surface, #fff); border-radius: 16px; padding: 12px 14px; font: inherit; color: inherit; cursor: pointer; }
+.q-c.on { border-color: var(--brand, #107E67); background: var(--mint, #E3F5EE); }
+.q-c b { display: block; } .q-c small { color: var(--muted, #5D707A); font-size: .85rem; }
+.q-e { font-size: 1.4rem; width: 30px; text-align: center; flex: none; }
+.q-x { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 10px 0 6px; }
+.q-x input { width: auto; margin-top: 4px; } .q-x b { display: block; } .q-x small { color: var(--muted, #5D707A); font-size: .85rem; }
+.q-sub { margin: 0 0 6px 28px; }
+.q-sum { background: linear-gradient(135deg, #14957A, #107E67 70%, #0B6E5C); color: #fff; border-radius: 16px; padding: 14px 16px; margin: 6px 0 10px; line-height: 1.5; }
+.q-sim .q-big { display: block; font-size: 1.8rem; color: var(--brand, #107E67); margin-top: 2px; }
+.q-nav { gap: 8px; margin-top: 14px; }
+.q-tbl { width: 100%; border-collapse: collapse; }
+.q-tbl th, .q-tbl td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: .95rem; }
+.q-tbl th { width: 45%; font-weight: 600; }
+.q-grade .st-logo { font-weight: 800; }
+@media print { .q-grade { box-shadow: none; border: 0; } }

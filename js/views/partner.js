@@ -26,6 +26,7 @@ import { partnerCampaignsView } from './campaigns.js';
 import { partnerRecoView } from './recommend.js';   // v207
 import { changeDateField, saveOrSchedule, pendingChangesCard, mountPendingChanges } from './rule-changes.js';   // v211
 import { itemsCard, mountItemsCard, xpFormHtml, mountXpForm } from './experience.js';   // v213 : mode Expérience
+import { questionnaireView, gradeView } from './questionnaire.js';   // v214
 import { ic, bento } from '../icons.js';   // v146 : refonte Bento
 import { openFile, saveFile, saveText } from '../fileview.js';   // v208
 
@@ -297,6 +298,8 @@ async function partnerViewCore([token, action, visitId], ctx) {
   if (action === 'importar') return canUse(space, 'import') ? importView(space, ctx) : lockPage(space, t('aj.import'), 'config', 'pd.tab.config');   // v168
   if (action === 'contador') return partnerAccountantView(space, ctx);   // v144 (lot J)
   if (action === 'recomendar') return partnerRecoView(space);   // v207 : recommandation
+  if (action === 'questionario') return questionnaireView(space, ctx);   // v214 : questionnaire de la commission
+  if (action === 'grade') return gradeView(space);   // v214 : la grille en PDF
   if (action === 'campanhas') return partnerCampaignsView(space, ctx);   // v142 (lot H)   // v134 : relatório do mês (dossier Pierim)
   if (action === 'grupo' && space.group) return canUse(space, 'consolidation') || space.group.group.payMode === 'single' ? groupView(space) : lockPage(space, t('aj.grupo'), 'config', 'pd.tab.config', 'business');
   if (action === 'plano') return visitId ? planPayView(space, visitId, ctx) : plansView(space, ctx);   // v167, v169
@@ -1221,6 +1224,8 @@ export function spaceView(space, tab = 'painel') {
   const roleVal = [partner.rateTc > 0 ? `TC ${pct(partner.rateTc)}` : '', partner.rateAgency > 0 ? `${t('aj.agency.short')} ${pct(partner.rateAgency)}` : ''].filter(Boolean).join(' · ');
   const comissaoList = `<div class="ios-lists no-print">
       <h2 class="ios-sec">${t('aj.sec.rules')}</h2><ul class="ios-list">
+        ${ajRow(`href="${base}/questionario"`, t('q.row'))}
+        ${ajRow(`href="${base}/grade"`, t('q.g.title'))}
         ${ajRow(`href="${base}/comissao/passeios"`, t('xp.title'), (space.items || []).length ? String((space.items || []).length) : '')}
         ${ajRow(`href="${base}/comissao/taxa"`, t('aj.c.taxa'), esc(rateLbl))}
         ${ajRow(`href="${base}/comissao/tc"`, t('aj.c.tc'), esc(roleVal))}

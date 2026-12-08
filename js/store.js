@@ -609,6 +609,8 @@ export function commissionFor(partner, visit, invoiceCents, people, children = 0
   return raw > 0 ? Math.min(cap ?? raw, Math.max(min || 0, raw)) : raw;
 }
 // v123 : règles de commission du gérant (part non commissionnable, plafond, minimum, palier) et horaires turbo.
+// v214 (script 135) : l'activité choisie dans le questionnaire de la commission.
+export const partnerSetType = (managerToken, type) => rpcOk('partner_set_type', { p_manager_token: managerToken, p_type: type });
 // v213 (script 134) : mode Expérience — carte des sorties et embarquement.
 export const partnerItems = async (token) => (await rpcOk('partner_items_list', { p_token: token })) || [];
 export const partnerItemSave = (managerToken, x) => rpcOk('partner_item_save', { p_manager_token: managerToken, x });
