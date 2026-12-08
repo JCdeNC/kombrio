@@ -1003,4 +1003,7 @@ export default {
   "fv.close": "Schließen",
   "fv.save": "Speichern",
   "fv.file": "Die Datei ist bereit. Tippen Sie auf „Speichern“, um sie zu behalten oder zu senden.",
+  "bst.g.tier.cs": "Ab {n} Kunden mit Ihnen seit {date}: {value}",
+  "bst.g.tier.sm": "Nach {n} Verkäufen im Monat mit Ihnen: {value}",
+  "bst.g.tier.ss": "Nach {n} Verkäufen mit Ihnen seit {date}: {value}",
 };

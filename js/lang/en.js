@@ -1027,4 +1027,7 @@ export default {
   "fv.close": "Close",
   "fv.save": "Save",
   "fv.file": "The file is ready. Tap “Save” to keep it or send it.",
+  "bst.g.tier.cs": "From {n} clients with you since {date}: {value}",
+  "bst.g.tier.sm": "After {n} sales with you this month: {value}",
+  "bst.g.tier.ss": "After {n} sales with you since {date}: {value}",
 };

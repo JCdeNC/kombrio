@@ -21,7 +21,7 @@ export function rulesSentence(s, c, lang = getLang()) {
   if (s.min && s.cap) parts.push(tRaw('rw.s.minmax', { min: c(s.min), max: c(s.cap) }));
   else if (s.min) parts.push(tRaw('rw.s.min', { min: c(s.min) }));
   else if (s.cap) parts.push(tRaw('rw.s.max', { max: c(s.cap) }));
-  if (s.tierClients) parts.push(tRaw('rw.s.tier', { value: val(s.tierRate, s.tierPp), n: s.tierClients }));
+  if (s.tierClients) parts.push(tRaw(s.tierUnit === 'sales' ? 'rw.s.tier.sales' : 'rw.s.tier', { value: val(s.tierRate, s.tierPp), n: s.tierClients }) + (s.tierFrom ? tRaw('rw.s.tier.from', { date: s.tierFrom.split('-').reverse().join('/') }) : ''));   // v209
   if (s.boost.on) {
     const h = s.boost.from && s.boost.to ? tRaw('bo.range', { a: s.boost.from, b: s.boost.to }) : s.boost.from ? tRaw('bo.from', { t: s.boost.from }) : s.boost.to ? tRaw('bo.until', { t: s.boost.to }) : tRaw('bst.allday');
     parts.push(tRaw('rw.s.boost', { value: val(s.boost.rate, s.boost.pp), days: weekdayList(s.boost.weekdays, lang), hours: h }));
@@ -57,7 +57,7 @@ export function rulesWizardView(space, ctx) {
   const s = {
     model: partner.commissionModel, rate: rate0, pp: partner.perPersonCents || 1000,
     exLabel: partner.excludedLabel, min: partner.minCents, cap: partner.capCents,
-    tierClients: partner.tierClients, tierRate: partner.tierRate, tierPp: partner.tierPpCents,
+    tierClients: partner.tierClients, tierRate: partner.tierRate, tierPp: partner.tierPpCents, tierUnit: partner.tierUnit, tierFrom: partner.tierFrom,
     boost: { on: false, weekdays: [], from: '', to: '', rate: null, pp: null, note: '' },
     existing: space.boosts || [],
   };

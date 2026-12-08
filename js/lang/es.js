@@ -1027,4 +1027,7 @@ export default {
   "fv.close": "Cerrar",
   "fv.save": "Guardar",
   "fv.file": "El archivo está listo. Toque «Guardar» para conservarlo o enviarlo.",
+  "bst.g.tier.cs": "A partir de {n} clientes con usted desde el {date}: {value}",
+  "bst.g.tier.sm": "Después de {n} ventas en el mes con usted: {value}",
+  "bst.g.tier.ss": "Después de {n} ventas con usted desde el {date}: {value}",
 };

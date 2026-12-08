@@ -68,7 +68,7 @@ const toPartner = (r) => r && ({
   offerPriceCents: num(r.offer_price_cents), offerPromoCents: num(r.offer_promo_cents), offerStart: r.offer_start || '', offerEnd: r.offer_end || '', offerDays: (r.offer_days || []).map(Number),
   // v123 (script 074) : part non commissionnable (libellé), plafond / minimum par addition, palier du mois.
   excludedLabel: r.excluded_label || '', capCents: num(r.commission_cap_cents), minCents: num(r.commission_min_cents),
-  tierClients: num(r.tier_clients) || 0, tierRate: r.tier_rate == null ? null : Number(r.tier_rate), tierPpCents: num(r.tier_pp_cents),
+  tierClients: num(r.tier_clients) || 0, tierRate: r.tier_rate == null ? null : Number(r.tier_rate), tierPpCents: num(r.tier_pp_cents), tierUnit: r.tier_unit === 'sales' ? 'sales' : 'clients', tierFrom: r.tier_from || null,   // v209
   // v143 (script 083) : client fidèle — jours après le séjour (0 = désactivé) et commission du retour, plus basse.
   loyalDays: num(r.loyal_days) || 0, loyalRate: r.loyal_rate == null ? null : Number(r.loyal_rate), loyalPpCents: num(r.loyal_pp_cents),
 });
@@ -609,6 +609,8 @@ export function commissionFor(partner, visit, invoiceCents, people, children = 0
   return raw > 0 ? Math.min(cap ?? raw, Math.max(min || 0, raw)) : raw;
 }
 // v123 : règles de commission du gérant (part non commissionnable, plafond, minimum, palier) et horaires turbo.
+// v209 (script 131) : palier compté en clients ou en ventes, depuis le début du mois ou d'une saison.
+export const setTierScope = (managerToken, unit, from) => rpcOk('set_tier_scope', { p_manager_token: managerToken, p_unit: unit, p_from: from || null });
 export async function setCommissionRules(managerToken, { excludedLabel, capCents, minCents, tierClients, tierRate, tierPpCents }) {
   return check(await sb.rpc('set_commission_rules', { p_manager_token: managerToken, p_excluded_label: excludedLabel || null, p_cap_cents: capCents || null,
     p_min_cents: minCents || null, p_tier_clients: tierClients || null, p_tier_rate: tierRate || null, p_tier_pp_cents: tierPpCents || null }));
@@ -646,7 +648,7 @@ export async function setLateSettings(x) { return check(await sb.rpc('admin_set_
 export async function guideIncentives(cityId) {
   const { data, error } = await sb.rpc('guide_incentives', { p_city: cityId });
   return error ? [] : (data || []).map((x) => ({ partnerId: x.partner_id, model: x.model, rate: x.rate == null ? null : Number(x.rate), ppCents: num(x.pp_cents),
-    tier: x.tier ? { clients: Number(x.tier.clients), rate: x.tier.rate == null ? null : Number(x.tier.rate), ppCents: num(x.tier.pp_cents) } : null,
+    tier: x.tier ? { clients: Number(x.tier.clients), rate: x.tier.rate == null ? null : Number(x.tier.rate), ppCents: num(x.tier.pp_cents), unit: x.tier.unit === 'sales' ? 'sales' : 'clients', from: x.tier.from || null } : null,
     loyal: x.loyal ? { days: Number(x.loyal.days), rate: x.loyal.rate == null ? null : Number(x.loyal.rate), ppCents: num(x.loyal.pp_cents) } : null,
     excludedLabel: x.excluded_label || '', boosts: (x.boosts || []).map(toBoost) }));
 }

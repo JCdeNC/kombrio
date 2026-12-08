@@ -42,7 +42,17 @@ export function rulesCard(partner, c, base = '', tierLocked = false) {
     <p class="hint" style="margin:0 0 6px">${t('rules.tier.hint')}</p>
     ${tierLocked ? `<p class="notice">🔒 ${t('lock.kept', { plan: t('plan.profissional') })}</p>` : ''}
     <div class="grid2 rs-keep2">
-      <div class="field"><label for="ru-tc">${t('rules.tier.clients')}</label><input id="ru-tc" name="tc"${tierLocked ? ' disabled' : ''} type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="20" value="${partner.tierClients || ''}"></div>
+      <div class="field"><label for="ru-tu">${t('rules.tier.count')}</label><select id="ru-tu" name="tu"${tierLocked ? ' disabled' : ''}>
+        <option value="clients"${partner.tierUnit === 'sales' ? '' : ' selected'}>${t('rules.tier.count.clients')}</option>
+        <option value="sales"${partner.tierUnit === 'sales' ? ' selected' : ''}>${t('rules.tier.count.sales')}</option></select></div>
+      <div class="field"><label for="ru-tp">${t('rules.tier.period')}</label><select id="ru-tp" name="tp"${tierLocked ? ' disabled' : ''}>
+        <option value="month"${partner.tierFrom ? '' : ' selected'}>${t('rules.tier.period.month')}</option>
+        <option value="season"${partner.tierFrom ? ' selected' : ''}>${t('rules.tier.period.season')}</option></select></div>
+    </div>
+    <div class="field" id="ru-tf-w"${partner.tierFrom ? '' : ' hidden'}><label for="ru-tf">${t('rules.tier.from')}</label><input id="ru-tf" name="tf" type="date"${tierLocked ? ' disabled' : ''} value="${esc(partner.tierFrom || '')}"></div>
+    <p class="hint" style="margin:0 0 6px">${t('rules.tier.ex.sales')}</p>
+    <div class="grid2 rs-keep2">
+      <div class="field"><label for="ru-tc" id="ru-tc-l">${t(partner.tierUnit === 'sales' ? 'rules.tier.n.sales' : 'rules.tier.clients')}</label><input id="ru-tc" name="tc"${tierLocked ? ' disabled' : ''} type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="20" value="${partner.tierClients || ''}"></div>
       <div class="field"><label for="ru-tv">${t(pp ? 'rules.tier.pp' : 'rules.tier.rate')}</label><input id="ru-tv" name="tv"${tierLocked ? ' disabled' : ''} inputmode="decimal"
         placeholder="${pp ? '15,00' : '12'}" value="${pp ? money(partner.tierPpCents) : pct(partner.tierRate)}"></div>
     </div>
@@ -54,6 +64,9 @@ export function mountRulesCard(root, ctx, partner, key) {
   const f = root.querySelector('#rules');
   if (!f) return;
   const pp = partner.commissionModel === 'per_person';
+  // v209 : compter les clients ou les ventes, depuis le début du mois ou d'une saison.
+  const scope = () => { f.querySelector('#ru-tf-w').hidden = f.tp.value !== 'season'; f.querySelector('#ru-tc-l').textContent = tRaw(f.tu.value === 'sales' ? 'rules.tier.n.sales' : 'rules.tier.clients'); };
+  f.tu.onchange = scope; f.tp.onchange = scope;
   f.onsubmit = async (e) => {
     e.preventDefault();
     const minC = parseMoney(f.min.value); const capC = parseMoney(f.cap.value);
@@ -65,9 +78,13 @@ export function mountRulesCard(root, ctx, partner, key) {
     if (tc && (tv == null || Number.isNaN(tv) || (pp ? tv < 100 || tv > 50000 : tv <= 0 || tv > 50))) { notify(tRaw('rules.err.tier')); f.tv.focus(); return; }
     const base = pp ? partner.perPersonCents : Math.round(partner.commissionRate * 10000) / 100;
     if (tc && tv <= base) { notify(tRaw('rules.err.tier.low')); f.tv.focus(); return; }
+    const season = f.tp.value === 'season';
+    if (tc && season && !f.tf.value) { notify(tRaw('rules.err.from')); f.tf.focus(); return; }
     const ok = await store.setCommissionRules(key, { excludedLabel: f.ex.value.trim(), capCents: capC, minCents: minC,
       tierClients: tc || null, tierRate: tc && !pp ? Math.round(tv * 100) / 10000 : null, tierPpCents: tc && pp ? tv : null }).catch(() => false);
-    if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
+    const ok2 = ok && (f.tu.value !== partner.tierUnit || (season ? f.tf.value : null) !== (partner.tierFrom || null))
+      ? await store.setTierScope(key, f.tu.value, season ? f.tf.value : null).catch(() => false) : ok;
+    if (ok && ok2) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
   };
 }
 
