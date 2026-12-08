@@ -210,7 +210,7 @@ const total = (todo, keys) => keys.reduce((n, k) => n + (todo[k] || 0), 0);
 // Argent : ce qui entre, ce qui sort. L'INSS garde sa date dans les échéances, il n'allume pas le bandeau.
 export async function calmMoneyIn({ todo = {} }) {
   const n = total(todo, ['payments', 'payouts', 'pix', 'transactions']);
-  return { bare: true, html: `${head(n, 'sc.money.ok', 'sc.money.ok.d')}<div class="sc-tiles">${bigTile('payments', 'in', 'green', todo.payments)}${bigTile('payouts', 'out', 'yellow', todo.payouts)}${bigTile('transactions', 'list', 'blue', todo.transactions)}${bigTile('pix', 'key', 'violet', todo.pix)}</div>${section(t('sc.also'), ['inss'], todo, true)}` };
+  return { bare: true, html: `${head(n, 'sc.money.ok', 'sc.money.ok.d')}<div class="sc-tiles">${bigTile('payments', 'in', 'green', todo.payments)}${bigTile('payouts', 'out', 'yellow', todo.payouts)}${bigTile('transactions', 'list', 'blue', todo.transactions)}${bigTile('pix', 'key', 'violet', todo.pix)}</div>${section(t('sc.also'), ['releve', 'inss'], todo, true)}` };
 }
 export async function calmNetwork({ todo = {}, partnerList = [], guides = [] }) {
   const n = total(todo, ['partners', 'validations', 'accountants']); const g = guides.filter((x) => x.status === 'validated').length; const p = partnerList.filter((x) => x.status === 'active').length;

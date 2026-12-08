@@ -155,7 +155,7 @@
       + '<div class="dm-row"><span>Taxa Kombrio (5 % das comissões com guia presente)</span><b>' + brl(fee) + '</b></div>'
       + '<div class="dm-row total"><span>Total em um Pix</span><b>' + brl(com + fee) + '</b></div></div>'
       + (state.paid
-        ? '<div class="notice ok"><b>Simulação:</b> nenhum Pix foi feito. Na vida real, a Kombrio confirma o recebimento e repassa a cada guia a sua parte.</div>'
+        ? '<div class="notice ok"><b>Simulação:</b> nenhum Pix foi feito. Na vida real, você paga pelo QR Pix da Kombrio: a confirmação é automática e cada guia recebe a sua parte no repasse de segunda-feira.</div>'
         : '<button type="button" class="btn dm-big" id="dm-pay">Pagar com um único Pix (simulação)</button>')
       + '<p class="dm-muted" style="margin-top:10px">Um Pix para a Kombrio, em vez de pagar cada guia. Cada pagamento tem o seu comprovante.</p>';
   };
@@ -199,7 +199,7 @@
       + '</div>'
       + '<div class="card"><h3>Este mês no ' + REST + '</h3>'
       + Object.keys(byGuide).map(function (n) { return '<div class="dm-row"><span>' + esc(n) + '</span><b>' + brl(byGuide[n]) + ' bruto</b></div>'; }).join('')
-      + '<p class="dm-muted" style="margin:8px 0 0">Para cada guia, a Kombrio soma as comissões de todos os estabelecimentos e faz um único Pix.</p></div>';
+      + '<p class="dm-muted" style="margin:8px 0 0">Para cada guia, a Kombrio soma as comissões de todos os estabelecimentos e faz um único Pix, toda segunda-feira.</p></div>';
   };
 
   // Agências e Tour Companies : chaque rôle a son taux, tout est payé en un seul Pix.

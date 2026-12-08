@@ -136,3 +136,6 @@ export async function guideStatementView(me, city, month) {
   return { html: `${backLink('#/')}${bar(lastMonthsList(), m, true)}${sheet(t('st.title.g'), esc(monthName(m, lang)), code, `${esc(me.badgeName || me.name)}<br>${esc(me.code || '')}`, body)}`,
     mount(root, ctx) { mountBar(root, ctx, 'releve', code, sheets); } };
 }
+
+// v206 : partagés avec le relevé Kombrio de l'Admin (admin-releve.js).
+export { sheet, kpis, table, bar, mountBar, monthName, lastMonthsList, okMonth, nowMonth, M };

@@ -2,6 +2,7 @@
 // Accès réservé au compte qui a le rôle « admin » dans la base (le tout premier créé ici).
 import { t, tRaw, getLang, LANGS } from '../i18n.js';
 import { esc, money, cents, parseCents, fmtMoment, fmtDay, qrSvg, appLink, notify, confirmTwice, validTaxId, fmtTaxId, onlyDigits } from '../util.js';
+import { releveAdmin } from './admin-releve.js';
 import * as store from '../store.js';
 import { receiptZone, mountReceipts } from '../receipt.js';
 import { forgotLink, mountForgot, resetView, statusBadge, lastMonths, shortMonth, monthKeyOf, barChart, tip } from './shared.js';
@@ -69,7 +70,7 @@ export async function adminView([tab = 'dashboard', ...rest]) {
   const todo = todoCounts(data);
   data.todo = todo;
   data.rest = rest;   // v152 : sous-pages (#/compta/banque…)
-  const view = await ({ dinheiro: calmMoneyIn, rede: calmNetwork, ajustes: calmSettings, dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: calmHome, documentos: calmDocs, prazos: calmDates, financas: calmMoney, empresa: calmCompany, pilotage: companyAdmin, simples: simplesAdmin, factures: billingAdmin, declaracoes: filingsAdmin, veille: watchAdmin, provas: proofsAdmin, optim: optimAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: ltdaAdmin, compta: comptaAdmin })[tab](data);
+  const view = await ({ releve: releveAdmin, dinheiro: calmMoneyIn, rede: calmNetwork, ajustes: calmSettings, dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, societe: calmHome, documentos: calmDocs, prazos: calmDates, financas: calmMoney, empresa: calmCompany, pilotage: companyAdmin, simples: simplesAdmin, factures: billingAdmin, declaracoes: filingsAdmin, veille: watchAdmin, provas: proofsAdmin, optim: optimAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: ltdaAdmin, compta: comptaAdmin })[tab](data);
   return {
     html: adminShell({ tab, todo, email: me.email, html: (mfa.on ? '' : `<div class="notice warn no-print">${t('mfa.banner')} <a href="#/mfa">${t('mfa.banner.go')}</a></div>`) + view.html, bare: view.bare }),
     mount(root, ctx) {
