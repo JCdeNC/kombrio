@@ -520,8 +520,11 @@ async function validations({ guides, city, cadChecks, dups = [], visits = [], cu
         ${card(t('admin.gf.identity'), `<p class="hint" style="margin:0">CPF ${g.cpf ? esc(fmtTaxId(g.cpf)) : `<b>${t('admin.missing')}</b>`}${g.cnpj ? `<br>CNPJ ${esc(fmtTaxId(g.cnpj))} (${t('id.paid.short')})` : ''}<br>${t('admin.val.pix')} ${g.pixKey ? esc(g.pixKey) : `<b>${t('admin.missing')}</b>`}${g.pixHolder ? `<br>${t('su.pix.holder')} : <b>${esc(g.pixHolder)}</b>` : ''}</p>
         <p class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0 0"><a class="btn small secondary" href="#/pix">${t('admin.tab.pix')}</a><a class="btn small secondary" href="#/payouts">${t('admin.tab.payouts')}</a></p>
         <p class="hint" style="margin:10px 0 0" data-push-dev="${esc(g.id)}"></p>`)}
-        ${card(t('admin.gf.network'), `${termsLine('guide', g)}${g.status === 'validated' || g.status === 'suspended' ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn small ghost" data-close-guide="${esc(g.id)}" data-name="${esc(g.name)}">${t('admin.gclose.btn')}</button><button type="button" class="btn small ${g.isTest ? 'secondary' : 'ghost'}" data-test-kind="guide" data-test-id="${esc(g.id)}" data-test-on="${g.isTest ? '' : '1'}">${t(g.isTest ? 'so.test.off' : 'so.test.on')}</button></div>` : ''}`)}
-      </div></div>`;
+        ${card(t('admin.gf.network'), `${termsLine('guide', g)}${g.status === 'validated' || g.status === 'suspended' ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn small ${g.isTest ? 'secondary' : 'ghost'}" data-test-kind="guide" data-test-id="${esc(g.id)}" data-test-on="${g.isTest ? '' : '1'}">${t(g.isTest ? 'so.test.off' : 'so.test.on')}</button></div>` : ''}`)}
+      </div></div>
+      ${g.status === 'validated' || g.status === 'suspended' ? `<details class="card pf-more pf-close"><summary>${t('admin.gclose.zone')}</summary>
+        <p class="hint">${t('admin.gclose.zone.hint')}</p>
+        <button type="button" class="btn small ghost" data-close-guide="${esc(g.id)}" data-name="${esc(g.name)}">${t('admin.gclose.btn')}</button></details>` : ''}`;
   };
   const toValidate = `${dupCard}${photoCard}<div class="card">
       <h2>${t('admin.val.title')}</h2>

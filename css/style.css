@@ -1447,6 +1447,9 @@ body.has-adm main { max-width: 1240px; }
 .pf-steps li.ok { color: var(--ok); }
 .pf-cols h3 { margin: 16px 0 6px; font-size: 1rem; } .pf-cols h2 + h3 { margin-top: 0; }
 .pf-more { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* v221 : « Fermer ce compte » tout en bas de la fiche guide, replié, à l'écart des boutons courants. */
+details.card.pf-close { margin-top: 24px; padding-top: 14px; border-top: 0; }
+.pf-close summary { cursor: pointer; color: var(--muted); }
 @media (min-width: 1100px) { .pf-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; align-items: start; } }
 
 /* v180 : Société (KOMBRIO ADMIN). */

@@ -3854,6 +3854,8 @@ export default {
   "pi.disclaimer": "Estimations pour décider, pas un avis fiscal : à valider par le contador (salaire minimum, teto INSS, IRPF, tables du Simples 2027, situation personnelle).",
   // v158 : départ du guide
   "admin.gclose.btn": "Clôturer le compte",
+  "admin.gclose.zone": "Fermer ce compte",
+  "admin.gclose.zone.hint": "Seulement quand le guide quitte Kombrio. Un motif est demandé avant la clôture.",
   "admin.gclose.why": "Clôturer le compte de {name} : la photo est effacée, l'historique d'argent est gardé (5 ans), les commissions déjà dues restent payées. Motif (obligatoire) :",
   "admin.gclose.confirm": "Confirmer la clôture du compte de {name} ? Ce n'est pas réversible.",
   "admin.gclose.done": "Compte de {name} clôturé : photo effacée, historique gardé.",
