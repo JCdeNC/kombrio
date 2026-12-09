@@ -20,8 +20,7 @@ import { WEEKLY_OPTION } from '../config.js';
 import { scanQr } from './partner.js';
 import { ic, bento } from '../icons.js';   // v146 : refonte Bento   // v131 : scanner du crachá (rattacher un guide à un groupe)
 import { openFile, saveFile } from '../fileview.js';   // v208
-// Durée maximale d'un séjour (K-15, décidé le 06/11/2026) : les clients restent au plus une semaine. Même règle dans la base (script 014).
-const MAX_STAY_DAYS = 7;
+// Durée maximale d'un séjour : v216 (D4, script 137) réglable dans l'Admin, 14 jours par défaut (store.stayMaxDays ; 7 avant le 137).
 // v74 : version des conditions du guide à accepter (texte dans la base, script 047).
 export const GUIDE_TERMS_VERSION = 'G-2 · 16/11/2026';
 
@@ -68,6 +67,7 @@ export async function guideView(params, ctx) {
   if (gate) return gate;
   me.bcHtml = broadcastBanners(bcs);
   const city = await store.getCity(me.cityId);
+  if (params[0] === 'sejour' && params[2] === 'recos') return stayRecsView(me, city, params[1]);   // v216
   if (params[0] === 'sejour') return stayView(me, city, params[1]);
   if (params[0] === 'releve') return guideStatementView(me, city, params[1]);
   if (params[0] === 'repasse') return payoutView(me, city, params[1]);
@@ -672,7 +672,8 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
         if (f.end < f.start) { notify(tRaw('guide.stay.err.dates')); return; }
-        if (addDays(f.start, MAX_STAY_DAYS) < f.end) { notify(tRaw('guide.stay.err.long', { n: MAX_STAY_DAYS })); return; }
+        const maxDays = await store.stayMaxDays();
+        if (addDays(f.start, maxDays) < f.end) { notify(tRaw('guide.stay.err.long', { n: maxDays })); return; }
         const s = await store.addStay(me.id, { client: f.client.trim(), people: Number(f.people), start: f.start, end: f.end });
         ctx.go(`sejour/${s.id}`, tRaw('guide.stay.created'));
       };
@@ -892,6 +893,7 @@ async function stayView(me, city, stayId) {
   const valid = stayIsValid(stay, city);
   const visits = await store.listVisits({ stayId: stay.id });
   const partners = await store.publicPartners(city.id);
+  const recs = await store.stayRecs(stay.id).catch(() => undefined);   // v216 : recommandations de ce client
   const partnerName = (id) => partners.find((p) => p.id === id)?.name || '?';
   const clientLink = appLink('client', `c/${stay.token}`);
   const scanLink = appLink('partner', `s/${stay.token}`);
@@ -929,6 +931,8 @@ async function stayView(me, city, stayId) {
             <a class="btn ghost" target="_blank" rel="noopener" href="${esc(clientLink)}">${t('guide.stay.preview')}</a>
           </div></details>
       </div>
+      ${recs ? `<a class="card ios-row" href="#/sejour/${esc(stay.id)}/recos" style="text-decoration:none;color:inherit"><span style="flex:1;min-width:0"><b>${t('rec.g.card', { n: recs.recs.length })}</b><br>
+        <small class="hint">${t(valid ? 'rec.g.card.hint' : 'rec.g.card.ended')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a>` : ''}
       ${canLink ? splitCard(split, city, lang) : `<div class="card">
         <h2>${t('guide.stay.visits')}</h2>
         ${visits.length ? `<ul class="list">${visits.map(visitItem).join('')}</ul>` : `<p class="hint">${t('guide.stay.visits.none')}</p>`}
@@ -1211,6 +1215,58 @@ function photoNag(me) {
   return `<a class="card ios-row" href="#/cracha" style="text-decoration:none;color:inherit"><span style="flex:1;min-width:0"><b>${t('ph.nag.title')}</b><br><small class="hint">${t(key)}</small></span><span class="ios-chev" aria-hidden="true">›</span></a>`;
 }
 
+// v216 (scripts 137-138, décisions JC du 09/12) : les recommandations d'UN client, par catégorie.
+// Au plus N par catégorie visibles en même temps (réglé dans l'Admin, vérifié par la base) ; on change librement pendant le séjour.
+// La liste part de « Mes lieux » (pré-remplie à la création du séjour). Jamais triée selon la commission : ordre du guide, puis alphabétique.
+async function stayRecsView(me, city, stayId) {
+  const stay = await store.getStay(stayId);
+  if (!stay || stay.guideId !== me.id) return notFound();
+  const [recs, partners, cats, favs] = await Promise.all([store.stayRecs(stay.id).catch(() => undefined), store.publicPartners(city.id), store.recCategories(), store.myFavorites()]);
+  const back = iosBack(`#/sejour/${encodeURIComponent(stay.id)}`, 'guide.back');
+  if (!recs) return { html: `${back}<div class="notice warn">${t('rec.g.unavailable')}</div>` };
+  const open = stayIsValid(stay, city) || stay.start > todayIn(city.timezone);
+  const on = {}; recs.recs.forEach((r) => { on[r.partner_id] = r; });
+  const fav = {}; (favs || []).forEach((f, i) => { fav[f.partner_id] = { note: f.note || '', pos: f.position || i }; });
+  const catOf = (p) => store.recCategoryOf(cats.list, p.type);
+  const groups = cats.list.map((c) => {
+    const list = partners.filter((p) => catOf(p) === c.key)
+      .sort((a, b) => ((b.id in on) - (a.id in on)) || ((b.id in fav) - (a.id in fav)) || ((fav[a.id] || {}).pos || 0) - ((fav[b.id] || {}).pos || 0) || a.name.localeCompare(b.name));
+    const n = list.filter((p) => p.id in on).length;
+    return { c, list, n };
+  }).filter((g) => g.list.length);
+  const row = (p, full) => {
+    const r = on[p.id]; const dis = !open || (!r && full);
+    return `<li class="pick-row"><input type="checkbox" data-rc="${esc(p.id)}"${r ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="${esc(p.name)}">
+      <div class="pick-body"><b>${esc(p.name)}</b>${p.id in fav ? ` <span class="badge">${t('rec.g.mine')}</span>` : ''}
+        <div class="hint">${t(`ptype.${p.type}`)}${p.area ? ` · ${esc(p.area)}` : ''}</div>
+        ${r && open ? `<input data-rn="${esc(p.id)}" maxlength="140" placeholder="${esc(tRaw('pick.note.ph'))}" value="${esc(r.note || '')}">` : r && r.note ? `<div class="pick-note">${esc(r.note)}</div>` : ''}</div></li>`;
+  };
+  return {
+    html: `${back}
+      <div class="ios-head"><h1 class="ios-title">${t('rec.g.title')}</h1><p class="hint">${esc(stay.client)} · ${dayRange(stay.start, stay.end, getLang())}</p></div>
+      <div class="card"><p style="margin:0">${t('rec.g.intro')}${tip('rec.g.tip')}</p>
+        ${open ? '' : `<div class="notice" style="margin-top:8px">${t('rec.g.ended')}</div>`}</div>
+      ${groups.map(({ c, list, n }) => `<details class="card rec-g"${n ? ' open' : ''}><summary class="spread"><b>${t(`rcat.${c.key}`)}</b>
+          <span class="badge${n >= c.max ? ' ok' : ''}">${t('rec.g.count', { n, max: c.max })}</span></summary>
+        ${n >= c.max && open ? `<p class="hint">${t('rec.g.full')}</p>` : ''}
+        <ul class="list">${list.map((p) => row(p, n >= c.max)).join('')}</ul></details>`).join('') || `<div class="card"><p class="hint">${t('pick.none')}</p></div>`}
+      <div class="card"><a href="#/lugares">${t('rec.g.places')}</a></div>`,
+    mount(root, ctx) {
+      root.querySelectorAll('[data-rc]').forEach((k) => { k.onchange = async () => {
+        k.disabled = true;
+        const r = await store.stayRecSet(stay.id, k.dataset.rc, k.checked).catch(() => null);
+        if (r && r.ok) { ctx.refresh(tRaw(k.checked ? 'rec.g.added' : 'rec.g.removed')); return; }
+        notify(tRaw(r && r.reason === 'limit' ? 'rec.g.err.limit' : r && r.reason === 'ended' ? 'rec.g.ended' : 'err.generic', { max: r && r.max }));
+        ctx.refresh();
+      }; });
+      root.querySelectorAll('[data-rn]').forEach((n) => { n.onchange = async () => {
+        const r = await store.stayRecSet(stay.id, n.dataset.rn, true, n.value).catch(() => null);
+        notify(tRaw(r && r.ok ? 'common.saved' : 'err.generic'));
+      }; });
+    },
+  };
+}
+
 // v140 (lot F) : « Meus lugares » — le guide coche ses établissements préférés (avec un petit mot) ; ils passent en tête sur la
 // page de ses clients, et sa page publique (lien + QR) les montre avant le voyage. Rien de payé ni d'enregistré par ce lien.
 async function placesView(me, city) {
@@ -1222,9 +1278,11 @@ async function placesView(me, city) {
   const list = [...partners].sort((a, b) => ((b.id in fav) - (a.id in fav)) || a.name.localeCompare(b.name));
   const tok = me.status === 'validated' ? await store.myCatalogToken().catch(() => null) : null;
   const link = tok ? appLink('client', `l/${tok}`) : '';
+  const stats = await store.guideRecoStats(monthKeyOf(new Date().toISOString(), city.timezone)).catch(() => null);   // v216 : ses chiffres du mois
   return {
     html: `${iosBack('#/', 'g.tab.inicio')}
       <div class="ios-head"><h1 class="ios-title">${t('pick.title')}</h1><p class="hint">${t('pick.intro')}</p></div>
+      <div class="card"><p class="hint" style="margin:0">${t('rec.g.places.hint')}</p>${stats ? `<p style="margin:8px 0 0">${t('rec.g.stats', { opened: stats.opened || 0, stays: stats.stays || 0, visits: stats.visits_rec || 0 })}</p>` : ''}</div>
       ${link ? `<div class="card"><h2>${t('pick.share.title')}${tip('pick.share.hint')}</h2>
         <div class="qr" style="max-width:220px;margin:8px auto">${qrSvg(link)}</div>
         <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" id="pk-copy">${t('pick.share.copy')}</button>

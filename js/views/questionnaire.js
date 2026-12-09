@@ -8,16 +8,16 @@ import { esc, notify, parseCents, cents, fmtDay, todayIn } from '../util.js';
 import * as store from '../store.js';
 import { itemRule } from './experience.js';
 
-const ACTS = [['restaurant', '🍽️'], ['shop', '🛍️'], ['activity', '🧭'], ['boat', '⛵'], ['flight', '🚁'], ['transport', '🚐']];
+const ACTS = [['restaurant', '🍽️'], ['bar', '🍸'], ['shop', '🛍️'], ['jewelry', '💎'], ['activity', '🧭'], ['boat', '⛵'], ['flight', '🚁'], ['wellness', '💆'], ['show', '🎭'], ['transport', '🚐'], ['other', '✨']];   // v216 : 5 types en plus
 const XP_ACTS = ['activity', 'boat', 'flight', 'transport'];   // activités « à la sortie » : le palier compte les ventes
 const HOW = [['pct', '%'], ['pp', '👥'], ['net', '🏷️'], ['none', '💡']];
 const RATES = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20];
-const EXAMPLE = { restaurant: 50000, shop: 50000, activity: 30000, boat: 250000, flight: 110000, transport: 30000 };
+const EXAMPLE = { restaurant: 50000, bar: 20000, shop: 50000, jewelry: 300000, activity: 30000, boat: 250000, flight: 110000, wellness: 30000, show: 40000, transport: 30000, other: 30000 };
 const money = (x) => (x ? (x / 100).toFixed(2).replace('.', ',') : '');
 const cts = (v) => (String(v || '').trim() === '' ? null : parseCents(String(v).replace(/R\$/g, '')));
 
 // Règle conseillée quand l'établissement n'a « pas encore de règle ».
-const SUGGEST = { restaurant: ['pct', 'no'], shop: ['pct', 'no'], activity: ['pct', 'no'], boat: ['pct', 'no'], flight: ['net', 'yes'], transport: ['pp', 'no'] };
+const SUGGEST = { restaurant: ['pct', 'no'], bar: ['pct', 'no'], shop: ['pct', 'no'], jewelry: ['pct', 'no'], activity: ['pct', 'no'], boat: ['pct', 'no'], flight: ['net', 'yes'], wellness: ['pct', 'no'], show: ['pct', 'no'], transport: ['pp', 'no'], other: ['pct', 'no'] };
 
 export function questionnaireView(space, ctx) {
   const { partner, key, city } = space;

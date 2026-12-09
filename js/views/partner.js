@@ -7,7 +7,7 @@ import * as store from '../store.js';
 import { readReceiptImage } from '../receipt.js';
 import { inssBadge, inssTimeline, inssLinesTable, inssCsv, downloadText, openDataUrl } from './admin-inss.js';
 import { broadcastGate, broadcastBanners, mountBroadcastBanners } from './broadcast.js';
-import { statusBadge, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, delta, barChart, appTabs, infoTip, tip } from './shared.js';
+import { statusBadge, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, monthKeyOf, delta, barChart, appTabs, infoTip, tip } from './shared.js';
 import { readPendingStay, clearPendingStay } from './scan.js';
 import { helpButton, problemLink, mountHelp, topicLabel, alertStatus } from './help.js';
 import { installCard, mountInstallCard, installEnv } from './install.js';
@@ -250,6 +250,8 @@ async function partnerViewCore([token, action, visitId], ctx) {
   space.blackouts = await store.partnerBlackouts(token).catch(() => null);   // v118 : jours sans commission
   space.boosts = space.role === 'manager' ? await store.partnerBoosts(token).catch(() => null) : null;   // v123 : horaires turbo
   space.items = await store.partnerItems(token).catch(() => []);   // v213 : carte des sorties (mode Expérience)
+  // v216 (script 138) : SES chiffres de recommandation du mois (jamais ceux des autres, aucun classement).
+  space.recoStats = space.role === 'manager' && !action ? await store.partnerRecoStats(token, monthKeyOf(new Date().toISOString(), space.city.timezone)).catch(() => null) : null;
   todayBo = blackoutToday(space.blackouts, todayIn(space.city.timezone),
     new Intl.DateTimeFormat('en-GB', { timeZone: space.city.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()));
   // v95 : loja d'un groupe (ex. Pierim) : tableau du groupe, changement de loja, Pix unique.
@@ -1195,6 +1197,18 @@ export function spaceView(space, tab = 'painel') {
   const declareRow = oldToDeclare.length ? `<a class="card ios-row" href="${base}/visitas"><span class="badge warn">${oldToDeclare.length}</span><b>${t('hoje.todeclare', { n: oldToDeclare.length })}</b><span class="ios-chev" aria-hidden="true">›</span></a>` : '';
   // v212 : le mois en une ligne (les tableaux restent dans Visitas et Relatórios).
   const kpis2 = `<div class="calm-line"><b>${t('hoje.month')}</b><span>${t('hoje.line', { n: now.n, sales: c(now.bills), com: c(now.com), rate: esc(rateLbl) })}</span>${tip('hoje.line.tip')}</div>`;
+  // v216 : « Vos recommandations » — une ligne à déplier, ses propres chiffres du mois.
+  const rs = space.recoStats;
+  const recoLine = rs ? `<details class="card rec-p"><summary class="spread"><b>${t('rec.p.title')}</b><span class="hint">${t('rec.p.short', { n: rs.recs || 0 })}</span></summary>
+    <ul class="list">
+      <li class="spread"><span>${t('rec.p.recs')}</span><b>${rs.recs || 0}</b></li>
+      <li class="spread"><span>${t('rec.p.guides')}</span><b>${rs.guides || 0}</b></li>
+      <li class="spread"><span>${t('rec.p.opened')}</span><b>${rs.opened || 0}</b></li>
+      <li class="spread"><span>${t('rec.p.maps')}</span><b>${rs.maps || 0}</b></li>
+      <li class="spread"><span>${t('rec.p.vrec')}</span><b>${rs.visits_rec || 0}</b></li>
+      <li class="spread"><span>${t('rec.p.vspont')}</span><b>${rs.visits_spont || 0}</b></li>
+      ${rs.recs ? `<li class="spread"><span>${t('rec.p.avg')}</span><b>${c(Math.round((rs.commission_rec || 0) / rs.recs))}</b></li>` : ''}
+    </ul><p class="hint" style="margin:8px 0 0">${t('rec.p.hint')}</p></details>` : '';
   // v128 (lot 3) : Ajustes = une liste groupée façon iPhone ; chaque ligne ouvre sa page (#/p/<clé>/config/<page>).
   // Comissão réunit tout : taux et modèle, Tour Companies/agences, bonus, règles et turbo, jours sans commission, simulateur, assistant.
   const ajRow = (attrs, label, value = '') => `<li><a ${attrs}><span class="ios-lbl">${label}</span><span class="ios-val">${value}</span><span class="ios-chev" aria-hidden="true">›</span></a></li>`;
@@ -1259,7 +1273,7 @@ export function spaceView(space, tab = 'painel') {
   const csub = tab === 'comissao' ? space.sub || '' : '';
   const gsub = tab === 'config' ? space.sub || '' : '';
   const body = {
-    painel: `${trialHtml(space.mode2Terms && space.mode2Terms.trial, lang)}${pendingCard({ city, visits, key })}${qrLine}${payHero}${partnerBento}${kpis2}${adjustmentsCard(adjustments, city, lang)}${startHtml}`,
+    painel: `${trialHtml(space.mode2Terms && space.mode2Terms.trial, lang)}${pendingCard({ city, visits, key })}${qrLine}${payHero}${partnerBento}${kpis2}${recoLine}${adjustmentsCard(adjustments, city, lang)}${startHtml}`,
     visitas: visitsCard(t('pd.all'), visits, true),
     pagamentos: `${qrLine}${payHero}${planBlock(space, c, lang)}<a class="card ios-row no-print" href="${base}/importar"><span style="flex:1;min-width:0"><b>${t('aj.import')}</b><br><small class="hint">${t('imp.row.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a><div class="pd-cols"><div class="pd-side">${payHistory}${chartCard}</div><div class="pd-side">${docsCard}${inssCard}${adjustmentsCard(adjustments, city, lang)}</div></div>`,
     equipe: teamHtml(space),

@@ -1166,6 +1166,17 @@ body.ios .ad-inbox .btn.small { background: #E8F3EF; color: var(--brand); border
 .pick-row input[type=checkbox] { width: 22px; height: 22px; flex: none; margin-top: 2px; }
 .pick-row .pick-body { flex: 1; min-width: 0; }
 .pick-row .pick-body input { margin-top: 6px; }
+/* v216 : recommandations par catégorie (page client, écran guide, établissement) */
+.rec-group + .rec-group { margin-top: 14px; }
+.rec-cat { margin: 4px 0 8px; font-size: 1rem; }
+.rec-others summary, .rec-g summary, .rec-p summary { cursor: pointer; list-style: none; }
+.rec-others summary::-webkit-details-marker, .rec-g summary::-webkit-details-marker, .rec-p summary::-webkit-details-marker { display: none; }
+.rec-others summary { font-weight: 600; padding: 6px 0; }
+.rec-others summary::after, .rec-g summary::after, .rec-p summary::after { content: '›'; margin-left: 8px; display: inline-block; transition: transform .15s; }
+.rec-others[open] summary::after, .rec-g[open] summary::after, .rec-p[open] summary::after { transform: rotate(90deg); }
+.rec-g summary, .rec-p summary { align-items: center; gap: 8px; }
+.rec-g summary b, .rec-p summary b { flex: 1; }
+.rec-g .pick-row input[type=checkbox]:disabled + .pick-body { opacity: .55; }
 
 /* ================================================================================================
    v146 · REFONTE « BENTO » (décision de JC 27/11/2026) — une couche, à la fin : la retirer remet la v145.

@@ -131,11 +131,17 @@ const TYPE_ICON = {
   boat: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M12 4l6 10h-6M3 17h18l-2 3H5z"/></svg>',
   flight: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h14M10 7v3M5 10h11a3 3 0 0 1 3 3v1H7l-2-4zM8 17h10M10 14v3M16 14v3"/></svg>',
   transport: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12l4 5v5H3z"/><path d="M15 6v5h4"/><circle cx="7" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>',
+  // v216 (script 137) : bar, bijouterie, bien-être, spectacle, autre.
+  bar: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16l-8 9z"/><path d="M12 13v7M8 20h8"/></svg>',
+  jewelry: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18M9 3l3 6 3-6M12 9v12"/></svg>',
+  wellness: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-4-3-7-6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4-3 7-7 10z"/></svg>',
+  show: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v6a8 8 0 0 1-16 0z"/><path d="M9 10h.01M15 10h.01M9 14c1.5 1.5 4.5 1.5 6 0"/></svg>',
+  other: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
 };
-export function partnerShowcase(partners, city, notes = null) {
+export function partnerShowcase(partners, city, notes = null, opts = {}) {
   const list = notes ? [...partners] : [...partners].sort((a, b) => (b.offer || b.offerPromoCents ? 1 : 0) - (a.offer || a.offerPromoCents ? 1 : 0) || a.name.localeCompare(b.name));
   const types = [...new Set(list.map((p) => p.type))];
-  const chips = types.length > 1
+  const chips = types.length > 1 && opts.chips !== false
     ? `<div class="chips">${['all', ...types].map((k, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-f="${esc(k)}">${k === 'all' ? t('client.filter.all') : t(`ptype.${k}.many`)}</button>`).join('')}</div>`
     : '';
   const photo = (p) => (p.photo && p.photo.startsWith('data:image/') ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : TYPE_ICON[p.type] || '');
@@ -150,9 +156,30 @@ export function partnerShowcase(partners, city, notes = null) {
         ${p.offerDays && p.offerDays.length && (p.offer || p.offerPromoCents) ? `<div class="hint"><b>${t('client.offer.days', { days: weekdayList(p.offerDays, getLang()) })}</b></div>` : ''}
         ${p.offerEnd && (p.offer || p.offerPromoCents) ? `<div class="hint">${t('client.offer.until', { day: fmtDay(p.offerEnd, getLang()) })}</div>` : ''}
         ${blackoutLines(p, 3)}
-        <a class="btn ghost small" target="_blank" rel="noopener" href="${esc(mapsLink(p, city.name))}">${t('client.directions')}</a>
+        <a class="btn ghost small" target="_blank" rel="noopener" data-map="${esc(p.id)}" href="${esc(mapsLink(p, city.name))}">${t('client.directions')}</a>
       </div>
     </article>`).join('')}</div>`;
+}
+// v216 (script 137) : les recommandations du guide, rangées par catégorie (ordre des catégories, puis ordre du guide).
+// picks = [{ partner_id, note, category }] ; cats = store.recCategories().list.
+export function recGroupsHtml(picks, partners, cats, city) {
+  const notes = {}; picks.forEach((x) => { notes[x.partner_id] = x.note || ''; });
+  const byCat = {};
+  picks.forEach((x) => {
+    const p = partners.find((q) => q.id === x.partner_id);
+    if (!p) return;
+    const k = x.category || (cats.find((c) => c.types.includes(p.type)) || { key: 'other' }).key;
+    (byCat[k] = byCat[k] || []).push(p);
+  });
+  return cats.filter((c) => byCat[c.key]).map((c) => `<section class="rec-group"><h3 class="rec-cat">${t(`rcat.${c.key}`)}</h3>
+    ${partnerShowcase(byCat[c.key], city, notes, { chips: false })}</section>`).join('');
+}
+// v216 (D1) : les autres partenaires, repliés, noms et quartier seulement (ni photo ni offre), par ordre alphabétique.
+export function othersFolded(list) {
+  if (!list.length) return '';
+  const l = [...list].sort((a, b) => a.name.localeCompare(b.name));
+  return `<details class="rec-others"><summary>${t('rec.c.others', { n: l.length })}</summary>
+    <ul class="list">${l.map((p) => `<li><b>${esc(p.name)}</b>${p.area ? ` <span class="hint">· ${esc(p.area)}</span>` : ''}</li>`).join('')}</ul></details>`;
 }
 export function mountShowcase(root) {
   root.querySelectorAll('.chip').forEach((b) => {

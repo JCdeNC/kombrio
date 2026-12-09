@@ -9,7 +9,8 @@ import { randomToken } from './util.js';
 
 export const DEMO = false;
 export const SHARE = { platform: 0.2, guide: 0.8 };
-export const PARTNER_TYPES = ['restaurant', 'shop', 'activity', 'boat', 'flight', 'transport'];   // v210 : activités (script 132)
+// v210 : activités (script 132). v216 (script 137) : bar, bijouterie, bien-être, spectacle, autre.
+export const PARTNER_TYPES = ['restaurant', 'bar', 'shop', 'jewelry', 'activity', 'boat', 'flight', 'wellness', 'show', 'transport', 'other'];
 
 // Chaque application garde sa propre session (un guide et l'admin peuvent être connectés sur le même ordinateur).
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -1465,6 +1466,51 @@ export async function guideCatalog(token) {
   const { data, error } = await sb.rpc('guide_catalog', { p_token: token });
   return error ? null : data;
 }
+
+/* ---------- v216 (scripts 137 + 138) : recommandations de qualité, par client et par catégorie ---------- */
+// Catégories de recommandation et leur limite (nombre maximum visible en même temps par client). Sans le 137 : liste par défaut.
+export const REC_DEFAULT = [
+  { key: 'restaurants', max: 5, types: ['restaurant'] }, { key: 'bars', max: 3, types: ['bar'] }, { key: 'jewelry', max: 2, types: ['jewelry'] },
+  { key: 'souvenirs', max: 3, types: ['shop'] }, { key: 'activities', max: 5, types: ['activity', 'boat', 'flight'] },
+  { key: 'wellness', max: 2, types: ['wellness'] }, { key: 'shows', max: 3, types: ['show'] }, { key: 'other', max: 3, types: ['transport', 'other'] }];
+export async function recCategories() {
+  const { data, error } = await sb.from('rec_categories').select('key, position, max_visible, types').order('position');
+  if (error || !data || !data.length) return { ready: false, list: REC_DEFAULT };
+  return { ready: true, list: data.map((c) => ({ key: c.key, max: c.max_visible, types: c.types || [] })) };
+}
+export const recCategoryOf = (cats, type) => (cats.find((c) => c.types.includes(type)) || { key: 'other' }).key;
+export async function stayRecs(stayId) {
+  const { data, error } = await sb.rpc('stay_recs_guide', { p_stay: stayId });
+  return error ? undefined : data;   // undefined = script 137 pas lancé ; null = pas ce séjour
+}
+export const stayRecSet = (stayId, partnerId, on, note = null) => rpcOk('stay_rec_set', { p_stay: stayId, p_partner: partnerId, p_on: on, p_note: note });
+export async function stayMaxDays() {
+  const { data, error } = await sb.rpc('stay_max_days');
+  return error || !data ? 7 : Number(data);   // 7 = règle d'avant le script 137
+}
+export function stayTrack(token, kind, partnerId = null) {
+  sb.rpc('stay_track', { p_token: token, p_kind: kind, p_partner: partnerId }).then(() => {}, () => {});   // silencieux
+}
+export async function guideRecoStats(month) {
+  const { data, error } = await sb.rpc('guide_reco_stats', { p_month: month });
+  return error ? null : data;
+}
+export async function partnerRecoStats(token, month) {
+  const { data, error } = await sb.rpc('partner_reco_stats', { p_token: token, p_month: month });
+  return error ? null : data;
+}
+export async function adminRecOverview() {
+  const { data, error } = await sb.rpc('admin_rec_overview');
+  return error ? null : data;   // null = script 137 pas lancé
+}
+export async function adminRecoStats(from, to) {
+  const { data, error } = await sb.rpc('admin_reco_stats', { p_from: from, p_to: to });
+  return error ? null : data;   // null = script 138 pas lancé
+}
+export const adminSetRecLimit = (key, max) => rpcOk('admin_set_rec_limit', { p_key: key, p_max: max });
+export const adminPartnerType = (partnerId, type) => rpcOk('admin_partner_type', { p_partner: partnerId, p_type: type });
+export const adminPartnerTypeRefuse = (partnerId) => rpcOk('admin_partner_type_refuse', { p_partner: partnerId });
+export const adminSetStayMaxDays = (n) => rpcOk('admin_set_stay_max_days', { p_days: n });
 
 // v141 : tableau admin de l'évolution des taux de commission par groupe et par type d'établissement.
 export async function adminCommissionTrends(months = 12) {
