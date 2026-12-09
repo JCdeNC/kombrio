@@ -1353,6 +1353,8 @@ export default {
   'po.net': "Montant net reçu",
   'po.answer': "Votre réponse",
   'po.visits': "Passages inclus",
+  'po.adm.gross': "Brut du guide",
+  'po.adm.net': "Net envoyé par Pix",
   'po.col.comm': "Commission",
   'po.col.inss': "INSS",
   'po.col.net': "Net",

@@ -1353,6 +1353,8 @@ export default {
   'po.net': "Valor líquido recebido",
   'po.answer': "Sua resposta",
   'po.visits': "Visitas incluídas",
+  'po.adm.gross': "Bruto do guia",
+  'po.adm.net': "Líquido enviado por Pix",
   'po.col.comm': "Comissão",
   'po.col.inss': "INSS",
   'po.col.net': "Líquido",

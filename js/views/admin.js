@@ -830,10 +830,10 @@ async function payoutStatementAdmin(id) {
       <div class="table-wrap"><table>
         <tr><td>${t('po.status')}</td><td style="text-align:right">${t(P.status === 'paid' ? 'g.payout.paid' : 'status.payout_pending')}${P.paid_at ? ` · ${esc(fmtMoment(P.paid_at, lang, tz))}` : ''}</td></tr>
         <tr><td>${t('po.ref')}</td><td style="text-align:right">${esc(P.reference || '—')}</td></tr>
-        <tr><td>${t('po.gross')}</td><td style="text-align:right">${c(P.gross_cents)}</td></tr>
+        <tr><td>${t('po.adm.gross')}</td><td style="text-align:right">${c(P.gross_cents)}</td></tr>
         <tr><td>${t('po.inss')}</td><td style="text-align:right">${P.inss_cents ? `− ${c(P.inss_cents)}` : '—'}</td></tr>
         ${(P.irrf_pf_cents || 0) + (P.irrf_pj_cents || 0) ? `<tr><td>${t('po.irrf')}</td><td style="text-align:right">− ${c((P.irrf_pf_cents || 0) + (P.irrf_pj_cents || 0))}</td></tr>` : ''}
-        <tr><td><b>${t('po.net')}</b></td><td style="text-align:right"><b>${c(P.net_cents)}</b></td></tr>
+        <tr><td><b>${t('po.adm.net')}</b></td><td style="text-align:right"><b>${c(P.net_cents)}</b></td></tr>
       </table></div>
       <h2 style="margin-top:16px">${t('po.visits')}</h2>
       ${payoutVisitsTable(s, c, lang)}
@@ -841,7 +841,7 @@ async function payoutStatementAdmin(id) {
         ${s.adjustments.map((a) => `<tr><td>${esc(store.adjNum(a.num))}</td><td>${esc(store.txNum(a.visit_num))}</td><td>${esc(a.partner)}</td><td>${c(a.guide_delta)}</td><td>${esc(a.reason || '')}</td></tr>`).join('')}
       </table></div>` : ''}
       ${lines.length ? `<h2 style="margin-top:16px">${t('po.by.partner')}</h2><div class="table-wrap"><table>
-        <tr><th>${t('guide.col.partner')}</th><th></th><th style="text-align:right">${t('po.gross')}</th><th style="text-align:right">${t('po.col.inss')}</th><th style="text-align:right">${t('po.col.net')}</th></tr>
+        <tr><th>${t('guide.col.partner')}</th><th></th><th style="text-align:right">${t('po.adm.gross')}</th><th style="text-align:right">${t('po.col.inss')}</th><th style="text-align:right">${t('po.col.net')}</th></tr>
         ${lines.map((l) => `<tr><td>${esc(l.partner)}</td><td>${l.tax_kind === 'cnpj' ? 'NFS-e' : 'RPA'}</td><td style="text-align:right">${c(l.gross_cents)}</td><td style="text-align:right">${l.inss_cents ? `− ${c(l.inss_cents)}` : '—'}</td><td style="text-align:right">${c(l.net_cents)}</td></tr>`).join('')}
       </table></div>` : ''}
       <div class="row no-print" style="margin-top:10px"><button class="btn secondary" id="po-print">${t('report.print')}</button></div>

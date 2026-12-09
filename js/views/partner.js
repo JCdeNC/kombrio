@@ -1232,7 +1232,7 @@ export function spaceView(space, tab = 'painel') {
       <li class="spread"><span>${t('rec.p.maps')}</span><b>${rs.maps || 0}</b></li>
       <li class="spread"><span>${t('rec.p.vrec')}</span><b>${rs.visits_rec || 0}</b></li>
       <li class="spread"><span>${t('rec.p.vspont')}</span><b>${rs.visits_spont || 0}</b></li>
-      ${rs.recs ? `<li class="spread"><span>${t('rec.p.avg')}</span><b>${c(Math.round((rs.commission_rec || 0) / rs.recs))}</b></li>` : ''}
+      ${rs.recs ? `<li class="spread"><span>${t('rec.p.avg')}</span><b>${rs.commission_rec ? c(Math.round(rs.commission_rec / rs.recs)) : '—'}</b></li>` : ''}
     </ul><p class="hint" style="margin:8px 0 0">${t('rec.p.hint')}</p></details>` : '';
   // v128 (lot 3) : Ajustes = une liste groupée façon iPhone ; chaque ligne ouvre sa page (#/p/<clé>/config/<page>).
   // Comissão réunit tout : taux et modèle, Tour Companies/agences, bonus, règles et turbo, jours sans commission, simulateur, assistant.
