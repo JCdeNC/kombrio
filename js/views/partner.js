@@ -285,6 +285,26 @@ async function partnerViewCore([token, action, visitId], ctx) {
         // On change d'adresse pour qu'un rechargement n'enregistre pas un second passage.
         return { html: '', mount: () => ctx.replace(`p/${token}/${res.duplicate ? 'deja' : 'passage'}/${res.visitId}`) };
       }
+      // v217 (D3) : déjà passé plus tôt aujourd'hui → « nouveau passage ? » (Oui = nouveau ; Non = le passage de tout à l'heure).
+      if (res.reason === 'same_day' && res.visitId) {
+        return {
+          html: `<div class="card"><h2>${t('visit.same.title')}</h2>
+            <p>${t('visit.same.text', { time: esc(res.time) })}</p>
+            <p class="hint">${t('visit.same.hint', { time: esc(res.time) })}</p>
+            <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="vs-yes">${t('visit.same.yes')}</button>
+            <button class="btn secondary" id="vs-no">${t('visit.same.no')}</button></div></div>`,
+          mount(root) {
+            const yes = root.querySelector('#vs-yes');
+            yes.onclick = async () => {
+              yes.disabled = true;
+              const r2 = await store.recordVisit(pending, token, true).catch(() => null);
+              if (r2 && r2.ok) ctx.replace(`p/${token}/${r2.duplicate ? 'deja' : 'passage'}/${r2.visitId}`);
+              else { yes.disabled = false; notify(r2 && r2.reason ? tRaw(`visit.err.${r2.reason}`) : tRaw('err.generic')); }
+            };
+            root.querySelector('#vs-no').onclick = () => ctx.replace(`p/${token}/deja/${res.visitId}`);
+          },
+        };
+      }
       const view = spaceView(space);
       return { ...view, html: `<div class="notice bad">${t(`visit.err.${res.reason}`)}</div>${view.html}` };
     }
@@ -862,6 +882,11 @@ export function billView({ partner, city, key, role }, preset = '') {
           // v172 : même guide, même montant, il y a quelques minutes.
           if (r && r.reason === 'maybe_duplicate') {
             if (!confirm(tRaw('bill.dup', { bill: c(sum), n: r.minutes || 0 }))) { f.querySelectorAll('button').forEach((x) => { x.disabled = false; }); return; }
+            r = await store.recordBill(key, { ...data, force: true });
+          }
+          // v217 (D3) : ce client est déjà passé plus tôt aujourd'hui. OK = nouveau passage ; Annuler = le passage de tout à l'heure.
+          if (r && r.reason === 'same_day' && r.visit_id) {
+            if (!confirm(tRaw('visit.same.confirm', { time: r.time || '' }))) { ctx.go(`p/${key}/deja/${r.visit_id}`); return; }
             r = await store.recordBill(key, { ...data, force: true });
           }
           if (!r || !r.ok) { f.querySelectorAll('button').forEach((x) => { x.disabled = false; }); notify(saveError(r, c, 0)); return; }

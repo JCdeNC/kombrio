@@ -731,9 +731,11 @@ export async function listVisits(filter = {}) {
   return check(await q).map(toVisit);
 }
 
-export async function recordVisit(stayToken, partnerToken) {
-  const r = check(await sb.rpc('record_visit', { p_stay_token: stayToken, p_partner_token: partnerToken }));
-  return r.ok ? { ok: true, visitId: r.visit_id, duplicate: r.duplicate } : { ok: false, reason: r.reason };
+// v217 (D3) : force = la caisse confirme un nouveau passage le même jour (réponse « same_day » : heure du passage précédent).
+export async function recordVisit(stayToken, partnerToken, force = false) {
+  const r = check(await sb.rpc('record_visit', { p_stay_token: stayToken, p_partner_token: partnerToken, ...(force ? { p_force: true } : {}) }));
+  return r.ok ? { ok: true, visitId: r.visit_id, duplicate: r.duplicate }
+    : { ok: false, reason: r.reason, visitId: r.visit_id || null, time: r.time || '', n: r.n || 0 };
 }
 export async function setPeopleServed(partnerToken, visitId, people) {
   return check(await sb.rpc('set_people_served', { p_partner_token: partnerToken, p_visit: visitId, p_people: people }));
