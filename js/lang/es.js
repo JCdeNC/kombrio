@@ -116,7 +116,7 @@ export default {
   'privacy.link': 'Política de privacidad',
   'privacy.ptonly': 'Este texto solo existe en portugués.',
   // v59
-  'client.onlylist': 'Solo los establecimientos de esta lista son socios de Kombrio. En otro lugar, su QR no da derecho a ninguna oferta.',
+  'client.onlylist': "Su QR solo da derecho a las ofertas en los socios de Kombrio: los de esta página, recomendados o no.",
   'client.code': "Código: <b>{code}</b>",
   // v79 : app Guide en espagnol (mêmes clés que de.js)
   'alert.answer': 'Respuesta de Kombrio: {text}',

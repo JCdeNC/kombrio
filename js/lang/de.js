@@ -639,7 +639,7 @@ export default {
   'client.ioshome.step2': 'Wählen Sie „Zum Home-Bildschirm“. Ihr QR-Code ist dann nur einen Tipp entfernt.',
   'client.disclosure': 'Einige Partner können für Empfehlungen, die Ihrem Guide und Kombrio zugeordnet werden, eine Vergütung zahlen. Sie bleiben völlig frei, diese Orte zu besuchen oder nicht und dort zu kaufen oder nicht.',
   'client.data': 'Wir speichern nur den Gruppennamen, die Personenzahl und die Daten, um die Besuche zu erfassen.',
-  'client.onlylist': 'Nur die Orte auf dieser Liste sind Kombrio-Partner. Anderswo gibt Ihr QR-Code kein Angebot.',
+  'client.onlylist': "Ihr QR-Code gilt für Angebote nur bei Kombrio-Partnern: denen auf dieser Seite, empfohlen oder nicht.",
   'client.code': 'Code: <b>{code}</b>',
   // v87 : mots courts de la barre d'onglets en bas (téléphone)
   'g.tab.inicio.short': "Start",

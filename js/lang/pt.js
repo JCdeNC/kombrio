@@ -1727,7 +1727,7 @@ export default {
   'admin.act.confirm.validate': "Validar {name}? Confira antes a comissão e a ficha: o parceiro vai aparecer para os clientes.",
   'admin.act.done.validate': "{name} validado: o espaço dele está ativo.",
   'admin.part.pending.hint': "Cadastrou-se sozinho, aguardando validação. Gerente: {name} · {phone} · {email}. Ajuste a comissão e clique em «Validar».",
-  'client.onlylist': "Só os estabelecimentos desta lista são parceiros Kombrio. Em outro lugar, o seu QR não dá direito a oferta.",
+  'client.onlylist': "O seu QR só dá direito às ofertas nos parceiros Kombrio: os desta página, recomendados ou não.",
   'g.reduced': 'comissão reduzida pelo parceiro',
   'rs.err.note': "Escreva o motivo da redução: o guia também vê.",
   'bill.dup': "Já existe uma venda de {bill} com este guia há {n} min. É outra venda? Toque em OK para registrar as duas.",
