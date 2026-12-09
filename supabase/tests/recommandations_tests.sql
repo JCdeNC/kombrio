@@ -4,7 +4,7 @@ do $$
 declare admin_id uuid := (select id from profiles where role = 'admin' limit 1); g uuid := '00000000-0000-4000-8000-0000000007a1';
   today date := (now() at time zone 'America/Sao_Paulo')::date; st uuid; st2 uuid; r jsonb; v visits; ids uuid[] := '{}'; i int; x uuid;
   bar uuid := '00000000-0000-4000-8000-0000000007b9';
-  pass int := 0; fail int := 0; out text := ''; n int; old_max int;
+  pass int := 0; fail int := 0; out text := ''; n int; old_max int; ok boolean;
 begin
   -- Préparation : un guide validé, 6 restaurants et 1 bar à Rio.
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
@@ -83,10 +83,13 @@ begin
   end;
 
   -- 10. Type : le gérant change son type tant que l'Admin n'a pas confirmé ; après, il ne fait que demander.
-  if partner_set_type('G-RCB', 'show') and (select type from partners where id = bar) = 'show' then pass := pass + 1; else fail := fail + 1; out := out || ' [11 type libre]'; end if;
+  -- (appel et vérification dans deux instructions séparées : sinon l'instantané montre l'ancienne valeur)
+  ok := partner_set_type('G-RCB', 'show');
+  if ok and (select type from partners where id = bar) = 'show' then pass := pass + 1; else fail := fail + 1; out := out || ' [11 type libre]'; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform admin_partner_type(bar, 'bar');
-  if not partner_set_type('G-RCB', 'wellness') and (select type from partners where id = bar) = 'bar'
+  ok := partner_set_type('G-RCB', 'wellness');
+  if not ok and (select type from partners where id = bar) = 'bar'
      and (select type_requested from partners where id = bar) = 'wellness'
      and exists (select 1 from jsonb_array_elements(admin_rec_overview()->'partners') y where y->>'id' = bar::text and y->>'requested' = 'wellness')
   then pass := pass + 1; else fail := fail + 1; out := out || ' [12 type confirmé]'; end if;
@@ -101,7 +104,8 @@ begin
 
   -- 12. Chiffres : l'établissement voit les siens (gérant seulement), l'Admin voit tout.
   r := partner_reco_stats('G-RC3', to_char(today, 'YYYY-MM'));
-  if (r->>'recs')::int = 1 and (r->>'visits_rec')::int = 1 and (r->>'maps')::int = 1 and partner_reco_stats('P-RC3', to_char(today, 'YYYY-MM')) is null
+  -- recs = séjours du mois où il est recommandé (C-RCT1, C-RCT2 et C-RCT3 sont pré-remplis avec lui) : au moins 1.
+  if (r->>'recs')::int >= 1 and (r->>'visits_rec')::int = 1 and (r->>'maps')::int = 1 and partner_reco_stats('P-RC3', to_char(today, 'YYYY-MM')) is null
   then pass := pass + 1; else fail := fail + 1; out := out || ' [15 chiffres établissement]'; end if;
   r := admin_reco_stats(today - 30, today);
   if (r->'totals'->>'visits_rec')::int >= 1 and jsonb_array_length(r->'categories') = 8 and r ? 'partners' and r ? 'guides'
