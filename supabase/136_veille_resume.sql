@@ -1,30 +1,28 @@
 -- 136 · v215 : la veille juridique résumée en français par Claude (demande de JC, 08/12/2026).
--- Chaque jour ouvré à 6 h 30 (Rio), la fonction « veille-resume » analyse les nouveautés pas encore lues : résumé en français,
+-- Chaque jour ouvré à 6 h 50 (Rio), Claude (tâche programmée sur le Mac de JC, via la fonction « veille-notes ») analyse les nouveautés pas encore lues : résumé en français,
 -- concerne Kombrio oui / non / à vérifier, pourquoi, ce que ça change. Elle écrit une PROPOSITION de fiche (auteur « Claude »).
--- À 6 h 40, l'e-mail de veille montre cette analyse pour chaque point, avec le lien, et son bouton ouvre la page Veille.
--- Rien ne change dans l'app sans la validation de JC. Prérequis : le secret ANTHROPIC_API_KEY dans Supabase.
+-- À 7 h 30, l'e-mail de veille montre cette analyse pour chaque point, avec le lien, et son bouton ouvre la page Veille.
+-- Rien ne change dans l'app sans la validation de JC. Prérequis : la fonction veille-notes et son secret VEILLE_TOKEN.
 -- Relançable sans effet de bord.
 
 -- 1. La fonction peut écrire la proposition de fiche (avec la clé de service).
 grant execute on function public.watch_propose(bigint, text, text, text, text, text) to service_role;
 grant select on watch_items to service_role;
 
--- 2. Appel chaque jour ouvré à 9 h 30 UTC (6 h 30 à Rio), dix minutes avant l'e-mail.
-create or replace function public.watch_resume_call() returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  perform net.http_post(
-    url := 'https://pdgmmucyzixfxzmrtwhh.supabase.co/functions/v1/veille-resume',
-    body := '{}'::jsonb,
-    headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', 'sb_publishable_xAkmmV2JSogQ7F45fp9OAQ_gqGhd6cb'),
-    timeout_milliseconds := 290000);
-exception when others then null;   -- la veille ne bloque jamais le reste
-end $$;
-revoke execute on function public.watch_resume_call() from public, anon, authenticated;
+-- 2. (09/12) Pas d'appel à l'API Anthropic : JC a préféré que Claude analyse depuis son Mac (tâche programmée 6 h 30,
+--    fonction « veille-notes » protégée par le secret VEILLE_TOKEN). On retire l'ancien appel s'il existait.
+drop function if exists public.watch_resume_call();
 do $$ begin
   perform cron.unschedule('kombrio_veille_resume') where exists (select 1 from cron.job where jobname = 'kombrio_veille_resume');
-  perform cron.schedule('kombrio_veille_resume', '30 9 * * 1-5', 'select public.watch_resume_call()');
-exception when others then raise notice 'pg_cron indisponible : résumé automatique non programmé';
+exception when others then null;
+end $$;
+-- L'analyse sur le Mac part à 6 h 50 (jusqu'à 15 min de décalage) : l'e-mail passe de 6 h 40 à 7 h 30 à Rio.
+-- 6 h 40 : dernière collecte seulement ; 7 h 30 : l'e-mail, avec les fiches de Claude.
+do $$ begin
+  perform cron.unschedule(jobid) from cron.job where jobname in ('kombrio_veille_4', 'kombrio_veille_5');
+  perform cron.schedule('kombrio_veille_4', '40 9 * * 1-5', 'select public.watch_collect()');
+  perform cron.schedule('kombrio_veille_5', '30 10 * * 1-5', 'select public.watch_report()');
+exception when others then raise notice 'cron : %', sqlerrm;
 end $$;
 
 -- 3. L'e-mail : l'analyse de chaque point, et un bouton vers la Veille.
@@ -44,7 +42,8 @@ do $$ declare src text; begin
   execute src;
 end $$;
 
--- Contrôle : doit afficher true, true, true.
+-- Contrôle : doit afficher true, true, true, true.
 select pg_get_functiondef('public.watch_report()'::regprocedure) like '%''summary'', w.summary%' as email_avec_analyse,
-       exists (select 1 from cron.job where jobname = 'kombrio_veille_resume') as tache_du_matin,
-       has_function_privilege('service_role', 'public.watch_propose(bigint,text,text,text,text,text)', 'execute') as fonction_autorisee;
+       not exists (select 1 from cron.job where jobname = 'kombrio_veille_resume') as sans_appel_api,
+       has_function_privilege('service_role', 'public.watch_propose(bigint,text,text,text,text,text)', 'execute') as fonction_autorisee,
+       exists (select 1 from cron.job where jobname = 'kombrio_veille_5' and schedule = '30 10 * * 1-5') as email_7h30;

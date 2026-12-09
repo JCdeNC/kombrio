@@ -1,3 +1,5 @@
+// ABANDONNÉE le 09/12/2026 (JC ne veut pas de compte API Anthropic) : remplacée par « veille-notes » + tâche programmée sur le Mac.
+// Reste déployée mais inactive (pas de clé, aucun appel programmé). Peut être supprimée.
 // Fonction Supabase « veille-resume » (v215, script 136) : chaque matin, avant l'e-mail de veille, résume en français
 // chaque nouveauté de la veille juridique et dit si elle concerne Kombrio, pourquoi, et ce que ça changerait.
 // Demande de JC (08/12/2026) : « la veille avec les liens, mais un résumé en français et si c'est pertinent pour Kombrio ».
@@ -66,7 +68,8 @@ async function analyse(client: Anthropic, it: Item) {
 }
 
 Deno.serve(async () => {
-  const key = Deno.env.get('ANTHROPIC_API_KEY');
+  // Une clé collée avec un espace, un retour à la ligne ou un caractère invisible ferait échouer chaque appel : on ne garde que les caractères visibles.
+  const key = (Deno.env.get('ANTHROPIC_API_KEY') || '').replace(/[^\x21-\x7e]/g, '');
   if (!key) return json({ ok: false, reason: 'ANTHROPIC_API_KEY manquante' }, 500);
   const client = new Anthropic({ apiKey: key });
   const res = await db('/rest/v1/watch_items?select=id,title,url,kinds,snap_text,source&status=in.(new,reading)&analysed_at=is.null&order=id.asc&limit=8');
