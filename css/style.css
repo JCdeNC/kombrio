@@ -236,6 +236,10 @@ th { color: var(--muted); font-weight: 600; border-top: 0; }
 .g-card .g-tx { border-top: 1px solid var(--line); padding: 10px 0; }
 .g-card .g-tx:first-of-type { border-top: 0; }
 .g-amt { text-align: right; font-variant-numeric: tabular-nums; }
+/* v219 : relevé d'un virement, ligne Total. */
+.po-lines .po-total td { border-top: 2px solid currentColor; }
+/* v219 : INSS retenu et net sous la commission (guide CPF), en petit gris clair. */
+.g-inss { display: inline-block; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 1.3; color: var(--muted, #8a94a3); opacity: .85; }
 .g-trk { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 8px; }
 .g-trk .st { position: relative; text-align: center; font-size: .72rem; color: var(--muted); line-height: 1.2; }
 .g-trk .st::before { content: ''; position: absolute; top: 10px; left: -50%; width: 100%; height: 3px; background: var(--line); border-radius: 2px; }

@@ -3,6 +3,7 @@
 import { t, tRaw, getLang, LANGS } from '../i18n.js';
 import { esc, money, cents, parseCents, fmtMoment, fmtDay, qrSvg, appLink, notify, confirmTwice, validTaxId, fmtTaxId, onlyDigits } from '../util.js';
 import { releveAdmin } from './admin-releve.js';
+import { payoutVisitsTable } from './payout-statement.js';   // v219 : relevé d'un virement ligne par ligne
 import * as store from '../store.js';
 import { receiptZone, mountReceipts } from '../receipt.js';
 import { forgotLink, mountForgot, resetView, statusBadge, lastMonths, shortMonth, monthKeyOf, barChart, tip } from './shared.js';
@@ -79,7 +80,7 @@ export async function adminView([tab = 'dashboard', ...rest]) {
       mountAdminShell(root, ctx, { data, visitRef: store.visitRef, logout: async () => { await store.signOut(); ctx.go(''); } });
       autoCtx = AUTO_TABS.includes(tab) && !rest.length ? ctx : null;
       if (view.mount) view.mount(root, ctx);
-      if (!view.bare && !CALM.includes(tab) && !(['partners', 'validations', 'veille'].includes(tab) && rest.length)) foldCards(root, tab, tab !== 'inss' && !!todo[tab]);
+      if (!view.bare && !CALM.includes(tab) && !(['partners', 'validations', 'veille', 'payouts'].includes(tab) && rest.length)) foldCards(root, tab, tab !== 'inss' && !!todo[tab]);
     },
   };
 }
@@ -809,7 +810,45 @@ const WA = {
 const waMsg = (kind, g, vars) => (WA[kind][(g && g.lang) || 'pt'] || WA[kind].pt).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
 const keyOk = (p, g) => !p.keyCheck || (p.keyCheck === 'confirmed' && p.keyCheckVersion === (g && g.pixKeyVersion) && g.pixStatus === 'verified');
 let wkBal = null;   // v203 : solde Asaas gardé 2 min (la page se remet à jour toute seule)
-async function payouts({ guides, visits, payoutList, adjustments, cur, guide, partner }) {
+// v219 : relevé d'un virement Pix (le même que celui du guide) : une ligne par passage, INSS, net, total. #/payouts/<id>
+async function payoutStatementAdmin(id) {
+  const s = await store.payoutStatement(id).catch(() => null);
+  if (!s || !s.payout) return { html: `<a class="ios-back no-print" href="#/payouts"><span aria-hidden="true">‹</span> ${t('admin.tab.payouts')}</a><div class="card"><p>${t('err.generic')}</p></div>` };
+  const lang = getLang(); const P = s.payout; const tz = s.city.timezone;
+  const c = (n) => cents(n ?? 0, s.city.currency, lang);
+  const taxLabel = s.guide.tax_kind === 'cnpj' ? 'CNPJ' : 'CPF';
+  const lines = (s.lines || []).filter((l) => l.gross_cents > 0);
+  return {
+    html: `<a class="ios-back no-print" href="#/payouts"><span aria-hidden="true">‹</span> ${t('admin.tab.payouts')}</a>
+    <div class="card">
+      <div class="hint">KOMBRIO</div>
+      <h1 style="margin:2px 0">${t('po.title', { num: P.num })}</h1>
+      <p class="hint">${esc(s.guide.name)} · ${taxLabel} ${esc(s.guide.tax_id ? fmtTaxId(s.guide.tax_id) : '—')} · Pix ${esc(s.guide.pix_key || '—')}</p>
+      <div class="table-wrap"><table>
+        <tr><td>${t('po.status')}</td><td style="text-align:right">${t(P.status === 'paid' ? 'g.payout.paid' : 'status.payout_pending')}${P.paid_at ? ` · ${esc(fmtMoment(P.paid_at, lang, tz))}` : ''}</td></tr>
+        <tr><td>${t('po.ref')}</td><td style="text-align:right">${esc(P.reference || '—')}</td></tr>
+        <tr><td>${t('po.gross')}</td><td style="text-align:right">${c(P.gross_cents)}</td></tr>
+        <tr><td>${t('po.inss')}</td><td style="text-align:right">${P.inss_cents ? `− ${c(P.inss_cents)}` : '—'}</td></tr>
+        ${(P.irrf_pf_cents || 0) + (P.irrf_pj_cents || 0) ? `<tr><td>${t('po.irrf')}</td><td style="text-align:right">− ${c((P.irrf_pf_cents || 0) + (P.irrf_pj_cents || 0))}</td></tr>` : ''}
+        <tr><td><b>${t('po.net')}</b></td><td style="text-align:right"><b>${c(P.net_cents)}</b></td></tr>
+      </table></div>
+      <h2 style="margin-top:16px">${t('po.visits')}</h2>
+      ${payoutVisitsTable(s, c, lang)}
+      ${(s.adjustments || []).length ? `<h2 style="margin-top:16px">${t('guide.adj.title')}</h2><div class="table-wrap"><table>
+        ${s.adjustments.map((a) => `<tr><td>${esc(store.adjNum(a.num))}</td><td>${esc(store.txNum(a.visit_num))}</td><td>${esc(a.partner)}</td><td>${c(a.guide_delta)}</td><td>${esc(a.reason || '')}</td></tr>`).join('')}
+      </table></div>` : ''}
+      ${lines.length ? `<h2 style="margin-top:16px">${t('po.by.partner')}</h2><div class="table-wrap"><table>
+        <tr><th>${t('guide.col.partner')}</th><th></th><th style="text-align:right">${t('po.gross')}</th><th style="text-align:right">${t('po.col.inss')}</th><th style="text-align:right">${t('po.col.net')}</th></tr>
+        ${lines.map((l) => `<tr><td>${esc(l.partner)}</td><td>${l.tax_kind === 'cnpj' ? 'NFS-e' : 'RPA'}</td><td style="text-align:right">${c(l.gross_cents)}</td><td style="text-align:right">${l.inss_cents ? `− ${c(l.inss_cents)}` : '—'}</td><td style="text-align:right">${c(l.net_cents)}</td></tr>`).join('')}
+      </table></div>` : ''}
+      <div class="row no-print" style="margin-top:10px"><button class="btn secondary" id="po-print">${t('report.print')}</button></div>
+    </div>`,
+    mount(root) { root.querySelector('#po-print').onclick = () => window.print(); },
+  };
+}
+
+async function payouts({ guides, visits, payoutList, adjustments, cur, guide, partner, rest = [] }) {
+  if (rest[0]) return payoutStatementAdmin(rest[0]);
   const lang = getLang();
   // v65 : envoi par Pix Banco Inter. « Payé » seulement quand la banque confirme (E2E) ; la saisie manuelle reste possible.
   const interBlock = (p) => {
@@ -907,7 +946,7 @@ async function payouts({ guides, visits, payoutList, adjustments, cur, guide, pa
       <h2>${t('admin.out.history')}</h2>
       ${paid.length ? `<div class="table-wrap"><table>
         <tr><th>N°</th><th>${t('common.date')}</th><th>${t('common.guide')}</th><th>${t('admin.out.gross')}</th><th>INSS</th><th>${t('admin.out.net')}</th><th>${t('admin.out.ref')}</th><th>WhatsApp</th></tr>
-        ${paid.map((p) => `<tr><td>${p.num}</td><td>${fmtMoment(p.paidAt || p.at, lang)}</td><td>${esc(guide(p.guideId)?.name)}</td><td>${cur(p.grossCents, guide(p.guideId)?.cityId)}</td><td>${p.inssCents ? cur(p.inssCents, guide(p.guideId)?.cityId) : '—'}${p.irrfCents ? `<div class="hint">IRRF ${cur(p.irrfCents, guide(p.guideId)?.cityId)}</div>` : ''}</td><td>${cur(p.cents, guide(p.guideId)?.cityId)}</td><td>${esc(p.reference || '')}${receiptIds.has(`payout:${p.id}`) ? ` <a href="#" data-rcpt-show="${esc(p.id)}" data-rcpt-kind="payout" title="${esc(tRaw('rc.view'))}">📎</a>` : ''}${['not_received', 'wrong_amount'].includes(p.receivedStatus) ? `<div class="hint">${t(`admin.out.rcv.${p.receivedStatus}`)}</div>` : ''}</td>
+        ${paid.map((p) => `<tr><td><a href="#/payouts/${esc(p.id)}" title="${esc(tRaw('po.open'))}">${p.num}</a></td><td>${fmtMoment(p.paidAt || p.at, lang)}</td><td>${esc(guide(p.guideId)?.name)}</td><td>${cur(p.grossCents, guide(p.guideId)?.cityId)}</td><td>${p.inssCents ? cur(p.inssCents, guide(p.guideId)?.cityId) : '—'}${p.irrfCents ? `<div class="hint">IRRF ${cur(p.irrfCents, guide(p.guideId)?.cityId)}</div>` : ''}</td><td>${cur(p.cents, guide(p.guideId)?.cityId)}</td><td>${esc(p.reference || '')}${receiptIds.has(`payout:${p.id}`) ? ` <a href="#" data-rcpt-show="${esc(p.id)}" data-rcpt-kind="payout" title="${esc(tRaw('rc.view'))}">📎</a>` : ''}${['not_received', 'wrong_amount'].includes(p.receivedStatus) ? `<div class="hint">${t(`admin.out.rcv.${p.receivedStatus}`)}</div>` : ''}</td>
           <td>${(() => { const g = guide(p.guideId) || {}; const w = waText(g.phone, waMsg('paid', g, { name: String(g.name || '').split(' ')[0], amount: cents(p.cents, 'BRL', g.lang || 'pt'), key: p.keyMasked || maskPixTyped(g.pixKey, g.pixKeyType), date: fmtDay(String(p.paidAt || p.at).slice(0, 10), g.lang || 'pt'), num: p.num, ref: p.reference || '', link: `https://app.kombrio.com.br/guide/#/repasse/${p.id}` }));
             return w ? `<a class="btn small secondary" href="${esc(w)}" target="_blank" rel="noopener" title="${esc(tRaw('kc.adm.receipt.hint'))}">${t('kc.adm.receipt')}</a>` : '<span class="hint">—</span>'; })()}</td></tr>`).join('')}
       </table></div>` : `<p class="hint">${t('admin.out.history.none')}</p>`}

@@ -1095,6 +1095,13 @@ export async function guideAnswerPayout(payoutId, answer, note) {
 export async function payoutStatement(payoutId) {
   return check(await sb.rpc('payout_statement', { p_payout: payoutId }));
 }
+// v219 : taux d'INSS (guide payé en CPF) en vigueur aujourd'hui dans la ville (règle datée « inss_ci », réglée dans l'Admin).
+// Sert seulement à AFFICHER l'estimation sous chaque commission ; la retenue réelle est calculée au virement.
+export async function inssRateNow(cityId) {
+  const { data, error } = await sb.rpc('tax_rule_at', { p_city: cityId, p_kind: 'inss_ci', p_day: new Date().toISOString().slice(0, 10) });
+  if (error || !data || data.rate == null) return null;
+  return Number(data.rate);
+}
 export async function confirmPayoutReceived(payoutId, received) {
   return check(await sb.rpc('confirm_payout_received', { p_payout: payoutId, p_received: received }));
 }

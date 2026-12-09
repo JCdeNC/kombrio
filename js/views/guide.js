@@ -20,6 +20,7 @@ import { WEEKLY_OPTION } from '../config.js';
 import { scanQr } from './partner.js';
 import { ic, bento } from '../icons.js';   // v146 : refonte Bento   // v131 : scanner du crachá (rattacher un guide à un groupe)
 import { openFile, saveFile } from '../fileview.js';   // v208
+import { payoutVisitsTable } from './payout-statement.js';   // v219 : relevé ligne par ligne (INSS, net, total)
 // Durée maximale d'un séjour : v216 (D4, script 137) réglable dans l'Admin, 14 jours par défaut (store.stayMaxDays ; 7 avant le 137).
 // v74 : version des conditions du guide à accepter (texte dans la base, script 047).
 export const GUIDE_TERMS_VERSION = 'G-2 · 16/11/2026';
@@ -307,7 +308,8 @@ async function loadGuide(me, city) {
   const incentives = await store.guideIncentives(city.id).catch(() => []);   // v123 : turbos, paliers, parts non commissionnées
   const ruleChanges = await store.guideRuleChanges(city.id).catch(() => []);   // v211 : changements de commission à venir
   const latePartners = await store.guideLatePartners();   // v165 : paiements en retard (tous les guides validés)
-  return { stays, visits, adjustments, payouts, pixChecks, partners, alerts, linked, incentives, latePartners, ruleChanges };
+  const inssRate = await store.inssRateNow(city.id).catch(() => null);   // v219 : INSS affiché sous chaque commission (CPF)
+  return { stays, visits, adjustments, payouts, pixChecks, partners, alerts, linked, incentives, latePartners, ruleChanges, inssRate };
 }
 
 async function dashboardView(me, city, tab = 'inicio', focus = '') {
@@ -371,13 +373,21 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
       ${a.answer ? `<br>${t('alert.answer', { text: a.answer })}` : `<br>${t('alert.wait')}`}</div>`;
   });
 
+  // v219 : guide payé en CPF : l'INSS qui sera retenu et le net, en petit gris sous le montant (évite les contestations).
+  // Taux en vigueur (Admin › INSS) ; la retenue réelle est calculée au virement et figure sur le relevé du virement.
+  const inssLine = (v, sh) => {
+    const rate = d.inssRate;
+    if (!rate || sh == null || sh <= 0 || v.status === 'cancelled' || (v.guideTaxKind || me.taxKind) !== 'cpf') return '';
+    const inss = Math.round(sh * rate); const pct = String(Math.round(rate * 10000) / 100).replace('.', lang === 'en' ? '.' : ',');
+    return `<br><span class="g-inss">${t(CASHED.includes(v.status) ? 'g.inss.line' : 'g.inss.line.est', { rate: pct, inss: cur(inss), net: cur(sh - inss) })}</span>`;
+  };
   // Une commission.
   const txRow = (v) => {
     const sh = shareOf(v); const a = alertOf(v.id);
     return `<details class="g-tx" data-p="${esc(v.partnerId)}" data-s="${esc(v.status)}">
       <summary class="spread"><span><b>${esc(pname(v.partnerId))}</b> · ${esc(stayOf(v.stayId)?.client || '')}${v.parentVisitId && stayOf(v.stayId)?.owner ? ` <span class="hint">(${t('g.line.via', { name: esc(stayOf(v.stayId).owner) })})</span>` : ''}<br>
         <span class="hint">${fmtDayShort(v.at.slice(0, 10), lang)} · ${esc(store.visitRef(v))} · ${t('stay.people', { n: v.peopleServed })}${v.direct ? ` · ${t('vd.tag')}` : ''}${v.guidePresent ? ` · ${t('rs.present')}` : ''}${v.guideMeal ? ` · ${t('rs.meal.tag')}` : ''}${v.noCommission ? ` · <b class="bo-tag">${t('bo.tag')}</b>${v.noCommissionNote ? ` (${esc(v.noCommissionNote)})` : ''}` : ''}${v.computedCents != null && v.declaredCents != null && v.declaredCents < v.computedCents ? ` · ${t('g.reduced')}` : ''}</span><span class="g-pill">${statusBadge(v)}</span></span>
-        <span class="g-amt">${sh == null ? `<span class="hint">${t('g.amt.none')}</span>` : CASHED.includes(v.status) ? `<b>${cur(sh)}</b>` : `<b>≈ ${cur(sh)}</b><br><span class="hint">${t('g.amt.est')}</span>`}</span></summary>
+        <span class="g-amt">${sh == null ? `<span class="hint">${t('g.amt.none')}</span>` : CASHED.includes(v.status) ? `<b>${cur(sh)}</b>` : `<b>≈ ${cur(sh)}</b><br><span class="hint">${t('g.amt.est')}</span>`}${inssLine(v, sh)}</span></summary>
       ${v.computedCents != null && v.declaredCents != null && v.declaredCents < v.computedCents && v.status !== 'cancelled' ? `<p class="hint" style="margin:8px 0 0">${t('g.reduced.line', { calc: cur(v.computedCents), dec: cur(v.declaredCents) })}${v.commissionNote ? `<br>${t('g.reduced.why', { text: esc(v.commissionNote) })}` : ''}</p>` : ''}
       ${tracker(v)}
       <div class="g-tx-f">${a ? `<span class="badge">${t('alert.short', { num: a.num, status: alertStatus(a.status) })}</span>` : problemLink(v.id)}</div>
@@ -809,10 +819,7 @@ async function payoutView(me, city, payoutId) {
       </table></div>
       ${canAnswer ? `<div class="no-print">${answerButtons({ id: P.id })}</div>` : ''}
       <h2 style="margin-top:16px">${t('po.visits')}</h2>
-      ${(s.visits || []).length ? `<div class="table-wrap"><table>
-        <tr><th>ID</th><th>${t('report.col.date')}</th><th>${t('guide.col.partner')}</th><th>${t('report.col.client')}</th><th>${t('guide.col.cashed')}</th><th>${t('guide.col.share')}</th></tr>
-        ${s.visits.map((v) => `<tr><td style="white-space:nowrap">${esc(store.visitRef(v))}</td><td>${day(v.day)}</td><td>${esc(v.partner)}</td><td>${esc(v.client || '')}</td><td>${c(v.commission_cents)}</td><td><b>${c(v.guide_cents)}</b></td></tr>`).join('')}
-      </table></div>` : `<p class="hint">—</p>`}
+      ${payoutVisitsTable(s, c, lang)}
       ${(s.adjustments || []).length ? `<h2 style="margin-top:16px">${t('guide.adj.title')}</h2><div class="table-wrap"><table>
         ${s.adjustments.map((a) => `<tr><td>${esc(store.adjNum(a.num))}</td><td>${esc(store.txNum(a.visit_num))}</td><td>${esc(a.partner)}</td><td>${c(a.guide_delta)}</td><td>${esc(a.reason || '')}</td></tr>`).join('')}
       </table></div>` : ''}
