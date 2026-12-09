@@ -801,7 +801,7 @@ async function payoutView(me, city, payoutId) {
           <div class="field"><label>${t('nf.file')}</label><input name="file" type="file" accept=".xml,text/xml,application/xml,image/*,application/pdf" ${l.has_nf ? '' : 'required'}></div></div><p class="hint">${t('nf.xmlhint')}</p>
         <button class="btn ${l.has_nf ? 'ghost' : ''} small">${t(l.has_nf ? 'nf.replace' : 'nf.send')}</button></form></div>`).join('');
   const html = `
-    <a class="ios-back no-print" href="#/ganhos"><span aria-hidden="true">‹</span> ${t('guide.back')}</a>
+    <a class="ios-back no-print" href="#/ganhos"><span aria-hidden="true">‹</span> ${t('g.tab.ganhos')}</a>
     <div class="card">
       <div class="hint">KOMBRIO</div>
       <h1 style="margin:2px 0">${t('po.title', { num: P.num })}</h1>
