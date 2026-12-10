@@ -8,8 +8,8 @@ import { withOrigin, partnerOrigin } from '../origin.js';
 import { tip } from './shared.js';
 import { ic } from '../icons.js';
 
-const shareCard = (id, title, msg, link) => `<div class="card">
-    <h2>${title}</h2>
+const shareCard = (id, title, msg, link, hint = '') => `<div class="card">
+    <h2>${title}</h2>${hint ? `<p class="hint">${hint}</p>` : ''}
     <div class="grid2">
       <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">${t('reco.wa')}</a>
       <button type="button" class="btn secondary" data-reco-copy="${esc(link)}" id="${id}">${t('reco.copy')}</button>
@@ -35,14 +35,17 @@ function mountCopy(root) {
   });
 }
 
-// Guide : recommander un autre guide (lien ?ref=CODE, déjà lu à l'inscription).
+// Guide : recommander un autre guide (lien ?ref=CODE, déjà lu à l'inscription) ou inviter un établissement (v225).
 export async function guideRecoView(back) {
   const r = await store.myRecommendations();
   if (!r || !r.code) return { html: `${back}${head()}<div class="notice">${t('reco.wait')}</div>` };
   const link = `${appLink('guide')}?ref=${encodeURIComponent(r.code)}`;
+  // v225 : inviter un établissement où le guide emmène déjà ses clients (origine = code du guide, lue par origin_resolve, script 108).
+  const pLink = withOrigin(appLink('partner', 'parceria'), r.code);
   return {
     html: `${back}${head()}
       ${shareCard('reco-g', `${ic('users', 'ic-s')} ${t('reco.guide.h')}`, tRaw('reco.msg.g2g', { link }), link)}
+      ${shareCard('reco-p', `${ic('pin', 'ic-s')} ${t('reco.partner.h')}`, tRaw('reco.msg.g2p', { link: pLink }), pLink, t('reco.g2p.hint'))}
       ${listCard(r.list || [])}`,
     mount: mountCopy,
   };

@@ -1597,3 +1597,19 @@ html.fv-lock, html.fv-lock body { overflow: hidden; }
 .evo-d.down { color: #B3261E; font-weight: 600; }
 .evo-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-size: .82rem; color: var(--muted); }
 .evo-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+/* v225 : page « Comece aqui » (sans compte) */
+.cq-wrap { max-width: 640px; margin: 0 auto; }
+.cq-wrap .lead { font-size: 1.05rem; line-height: 1.5; color: var(--muted); margin: 4px 0 16px; }
+.cq-step h2 { display: flex; align-items: center; margin: 0 0 8px; }
+.cq-n { flex: none; margin-right: 10px; width: 28px; height: 28px; border-radius: 50%; background: var(--brand, #0E7C66); color: #fff; font-size: .95rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.cq-step .tu-links { margin-top: 8px; }
+.cq-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.cq-list li { border-bottom: 1px solid #EEF3F4; }
+.cq-list li:last-child { border-bottom: 0; }
+.cq-list a { display: block; padding: 10px 0; text-decoration: none; color: inherit; }
+.cq-list a b { display: block; color: var(--brand, #0E7C66); } .cq-list a small { display: block; color: var(--muted); }
+.cq-videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.cq-videos figure { margin: 0; } .cq-videos video { width: 100%; border-radius: 14px; background: #102C38; }   /* pas d’aspect-ratio : iOS 13.4 */
+.cq-videos figcaption { font-size: .85rem; font-weight: 600; margin-top: 4px; }
+.cq-homelink .tu-play { width: 32px; height: 32px; }

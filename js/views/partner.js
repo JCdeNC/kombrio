@@ -1,6 +1,7 @@
 // App Partenaire : son QR Partenaire enregistre le passage, puis il déclare et paie la commission.
 // Sans passage en attente, le même QR ouvre son espace (historique, offre, QR à imprimer).
 // Pas de compte : tout passe par le code secret du QR Partenaire, vérifié par la base.
+import { startHereLink } from './comecar.js';   // v225
 import { t, tRaw, getLang } from '../i18n.js';
 import { undoToast, todayIn, esc, money, cents, parseCents, fmtMoment, fmtDay, qrSvg, appLink, readFileAsDataUrl, notify, pixPayload, pixKeyOf, photoToJpeg, confirmTwice, fmtTaxId, locale, phoneField, phoneValue, validTaxId, onlyDigits, weekdayShort } from '../util.js';
 import * as store from '../store.js';
@@ -71,6 +72,7 @@ export async function partnerHome(params, ctx) {
   return {
     html: `
       <h1>${t('pm.title')}</h1>
+      ${startHereLink()}
       <form class="card" id="login">
         <h2>${t('auth.login')}</h2>
         <div class="field"><label for="m-email">${t('auth.email')}</label><input id="m-email" name="email" type="email" required autocomplete="email"></div>

@@ -1,4 +1,5 @@
 // Espace du guide : connexion, séjours, QR, suivi des passages et de ses gains.
+import { startHereView, startHereLink } from './comecar.js';   // v225
 import { t, tRaw, getLang } from '../i18n.js';
 import { dayRange, fmtDayShort, esc, money, cents, locale, fmtDay, fmtMoment, todayIn, addDays, stayIsValid, qrSvg, appLink, notify, validCpf, validCnpj, onlyDigits, maskCadastur, validCadastur, validPixKey, phoneField, phoneValue, maskPixTyped } from '../util.js';
 import { pushCard, mountPush } from '../push.js';
@@ -28,6 +29,7 @@ export const GUIDE_TERMS_VERSION = 'G-2 · 16/11/2026';
 export async function guideView(params, ctx) {
   if (params[0] === 'instalar') return installView(params, ctx, 'guide');   // v112 : assistant d'installation
   if (params[0] === 'tuto') return tutoView(params, ctx, 'guide');   // v114 : tutoriels animés
+  if (params[0] === 'comecar') return startHereView('guide');   // v225 : « Comece aqui », sans compte
   // Lien « nouveau mot de passe » : il suffit d'être connecté par le lien, même sans fiche guide complète.
   if (store.inRecovery() && await store.hasSession()) return resetView();
   const me = await store.currentGuide();
@@ -86,6 +88,7 @@ async function loginView() {
   return {
     html: `
       <h1>${t('guide.login.title')}</h1>
+      ${startHereLink()}
       <form class="card" id="login">
         <h2>${t('auth.login')}</h2>
         <div class="field"><label for="l-email">${t('auth.email')}</label><input id="l-email" name="email" type="email" required autocomplete="email"></div>
