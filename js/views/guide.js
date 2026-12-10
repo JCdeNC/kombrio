@@ -1118,7 +1118,7 @@ async function badgeView(me, city) {
         <h2>${t('bdg.photo.title')}</h2>
         <p class="hint">${t('bdg.photo.hint')}</p>
         ${photoState(me)}
-        <div class="field"><input type="file" name="photo" accept="image/*" capture="user" required></div>
+        <div class="field"><input type="file" name="photo" accept="image/*" required></div>
         <button class="btn secondary small">${t('common.save')}</button>
       </form>
       <div class="card no-print"><h2>${t('bdg.lost.title')}</h2><p class="hint">${t('bdg.lost.hint')}</p>
