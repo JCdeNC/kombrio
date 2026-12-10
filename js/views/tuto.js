@@ -3,6 +3,7 @@
 // Pas de vidéo : du HTML/CSS léger, traduit, qui suit l'app. Guide : 5 langues ; partenaire : pt + fr.
 import { t, tRaw } from '../i18n.js';
 import { esc } from '../util.js';
+import * as store from '../store.js';
 
 const hl = (inner, cls = '') => `<span class="ia-hl ${cls}">${inner}</span>`;
 const ICO = {
@@ -129,7 +130,14 @@ function whichCase() {
     <p class="hint" style="margin:8px 0 0">${t('tu.which.rule')}</p></div>`;
 }
 
-export function tutoView(params, ctx, kind = window.KOMBRIO_APP || 'partner') {
+// v225 : ouvert sans compte (page « Comece aqui »), le tuto établissement ne donne pas le taux de Kombrio
+// (règle : pas de taux en public). Connecté, le gérant garde le texte complet.
+const PUBLIC_TEXT = { 'tu.p.present.5': 'tu.p.present.5.pub', 'tu.p.pay.1': 'tu.p.pay.1.pub' };
+
+export async function tutoView(params, ctx, kind = window.KOMBRIO_APP || 'partner') {
+  let pub = false;
+  if (kind === 'partner') { try { pub = !(await store.hasSession()); } catch { pub = true; } }
+  const txt = (k) => t((pub && PUBLIC_TEXT[k]) || k);
   const all = TUTOS[kind] || {};
   const id = params[0] === 'tuto' ? params[1] : params[0];   // guide : #/tuto/<id> complet ; partenaire : route déjà retirée
   const tu = all[id];
@@ -151,7 +159,7 @@ export function tutoView(params, ctx, kind = window.KOMBRIO_APP || 'partner') {
             <button type="button" class="btn ghost small" id="tu-next" aria-label="${esc(tRaw('tu.next'))}">›</button></div>
         </div>
       </div>
-      <ol class="tu-steps">${tu.steps.map(([, k], i) => `<li data-li="${i}">${t(k)}</li>`).join('')}</ol>
+      <ol class="tu-steps">${tu.steps.map(([, k], i) => `<li data-li="${i}">${txt(k)}</li>`).join('')}</ol>
       ${others.length ? `<h3 style="margin:22px 0 6px">${t('tu.more')}</h3><div class="tu-links">${others.map((k) => `<a href="#/tuto/${k}"><span class="tu-play" aria-hidden="true"></span>${t(all[k].title)}</a>`).join('')}</div>` : ''}</div>`,
     mount(root) {
       const scr = root.querySelector('#tu-scr'); const cap = root.querySelector('#tu-cap');
@@ -162,7 +170,7 @@ export function tutoView(params, ctx, kind = window.KOMBRIO_APP || 'partner') {
         st.i = Math.max(0, Math.min(tu.steps.length - 1, i));
         const [scene, key] = tu.steps[st.i];
         scr.innerHTML = `<div class="tu-scene">${SCENES[scene]()}</div>`;
-        cap.innerHTML = `<b>${st.i + 1}/${tu.steps.length}</b> ${t(key)}`;
+        cap.innerHTML = `<b>${st.i + 1}/${tu.steps.length}</b> ${txt(key)}`;
         root.querySelectorAll('.tu-dots button').forEach((b, k) => { b.classList.toggle('on', k === st.i); b.classList.toggle('past', k < st.i); b.setAttribute('aria-selected', String(k === st.i)); });
         root.querySelectorAll('[data-li]').forEach((li, k) => li.classList.toggle('on', k === st.i));
         const bar = root.querySelector('.tu-dots button.on i');

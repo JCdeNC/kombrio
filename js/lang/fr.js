@@ -5597,4 +5597,6 @@ export default {
   "cq.free": "Gratuit pour les guides, sans abonnement.",
   "reco.g2p.hint": "Le message part en portugais, pour l'établissement.",
   "reco.msg.g2p": "Olá! Sou guia e levo clientes até vocês. Uso a Kombrio para registrar as comissões dos guias: cada venda anotada, o cálculo automático, um só Pix e todos os comprovantes. Vale a pena conhecer: {link}",
+  "tu.p.present.5.pub": "Enregistré comme « guide présent » : la commission suit votre règle et va entièrement au guide. Avec le J+1 activé, vous payez le jour même et le guide est payé le jour ouvré suivant.",
+  "tu.p.pay.1.pub": "Dans « Aujourd'hui », touchez « Payer par Pix » : le total est déjà calculé.",
 };
