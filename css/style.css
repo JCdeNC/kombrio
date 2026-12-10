@@ -1587,3 +1587,13 @@ html.fv-lock, html.fv-lock body { overflow: hidden; }
 .q-tbl th { width: 45%; font-weight: 600; }
 .q-grade .st-logo { font-weight: 800; }
 @media print { .q-grade { box-shadow: none; border: 0; } }
+/* v224 : Admin › Évolution — tableaux à plusieurs paramètres, progression sous chaque valeur, légende des courbes. */
+.evo-t td, .evo-t th { white-space: nowrap; vertical-align: top; }
+.evo-t td:first-child, .evo-t th:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; white-space: normal; min-width: 9em; }
+.evo-t tr.evo-ratio td { background: #F3F7F8; }
+.evo-t tr.evo-ratio td:first-child { font-style: italic; background: #F3F7F8; }
+.evo-d { font-size: .78rem; color: var(--muted); }
+.evo-d.up { color: #1E7F4F; font-weight: 600; }
+.evo-d.down { color: #B3261E; font-weight: 600; }
+.evo-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-size: .82rem; color: var(--muted); }
+.evo-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
