@@ -1508,6 +1508,11 @@ export async function partnerRecoStats(token, month) {
   const { data, error } = await sb.rpc('partner_reco_stats', { p_token: token, p_month: month });
   return error ? null : data;
 }
+// v223 : tableau de bord « Évolution » de l'Admin (script 141), mois par mois depuis janvier 2027.
+export async function adminEvolution(tests = false) {
+  const { data, error } = await sb.rpc('admin_evolution', { p_tests: !!tests });
+  return error ? null : data;   // null = script 141 pas lancé
+}
 export async function adminRecOverview() {
   const { data, error } = await sb.rpc('admin_rec_overview');
   return error ? null : data;   // null = script 137 pas lancé

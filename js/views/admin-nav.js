@@ -6,7 +6,7 @@ import { t, tRaw } from '../i18n.js';
 import { esc, cents } from '../util.js';
 
 export const SECTIONS = [
-  { k: 'home', icon: 'home', tabs: ['dashboard', 'alertas', 'avisos'] },
+  { k: 'home', icon: 'home', tabs: ['dashboard', 'evolucao', 'alertas', 'avisos'] },
   { k: 'money', icon: 'money', tabs: ['dinheiro', 'payments', 'payouts'], more: { transactions: 'dinheiro', pix: 'dinheiro', inss: 'dinheiro', releve: 'dinheiro' } },
   { k: 'network', icon: 'people', tabs: ['rede', 'partners', 'validations', 'recos'], more: { accountants: 'rede', origins: 'rede' } },
   { k: 'company', icon: 'company', tabs: ['societe', 'documentos', 'prazos', 'financas', 'empresa'],   // v189 : version calme ; « more » = pages détaillées, rangées sous leur page simple
