@@ -1507,7 +1507,7 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
       <div class="field" style="margin:0"><label>${t('admin.trial.activation')}</label><input name="activation" type="number" min="1" max="365" style="width:90px" value="${trial.activation}"></div>
       <div class="field" style="margin:0"><label>${t('admin.trial.max')}</label><input name="max" type="number" min="0" max="100000" style="width:90px" value="${trial.max}"></div>
       <button class="btn small">${t('common.save')}</button></form>`;
-  const feeRate = () => (m2 ? m2.rate : 0.05);
+  const feeRate = () => (m2 ? m2.rate : 0.10);
   const feeOwn = (p) => p.mode2FeeCapCents != null;
   // --- Liste ---
   const isBad = (p) => p.status === 'pending';

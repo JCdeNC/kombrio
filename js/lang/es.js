@@ -368,6 +368,7 @@ export default {
   'g.offers.none': 'Ninguna oferta por ahora.',
   'g.offers.everyday': 'Todos los días',
   'g.reduced': 'comisión reducida por el socio',
+  'g.raised': "comisión aumentada por el socio",
   'g.reduced.line': "Comisión calculada: {calc}. Declarada por el establecimiento: {dec}.",
   'g.reduced.why': "Motivo: {text}",
   'g.seeall': 'Ver todas',

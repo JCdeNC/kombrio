@@ -160,8 +160,8 @@ export function simulatorView(space, ctx, opts = {}) {
         const total = Math.round(avg * g); const sales = bill * g;
         $('#sm-res').innerHTML = `<div class="spread"><span>${t('sim.m.avg')}</span><b>${c(Math.round(avg))}</b></div>
           <div class="spread"><span>${t('sim.m.total')}</span><b class="sim-big">${c(total)}</b></div>
-          <div class="spread"><span>${t('sim.m.fee')}</span><span>${c(Math.round(total * 0.05))}</span></div>
-          <div class="spread"><span>${t('sim.m.all')}</span><b>${c(total + Math.round(total * 0.05))}</b></div>
+          <div class="spread"><span>${t('sim.m.fee')}</span><span>${c(Math.round(total * 0.10))}</span></div>
+          <div class="spread"><span>${t('sim.m.all')}</span><b>${c(total + Math.round(total * 0.10))}</b></div>
           <div class="spread"><span>${t('sim.m.sales')}</span><span>${c(sales)}${sales ? ` · ${t('sim.m.share', { pct: (Math.round((total / sales) * 1000) / 10).toString().replace('.', ',') })}` : ''}</span></div>`;
       };
       root.querySelectorAll('input, select').forEach((x) => { x.addEventListener('input', draw); x.addEventListener('change', draw); });

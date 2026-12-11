@@ -282,6 +282,7 @@ export default {
   'g.offers.none': 'Zurzeit keine Angebote.',
   'g.offers.everyday': 'Jeden Tag',
   'g.reduced': 'Provision vom Partner reduziert',
+  'g.raised': "Provision vom Partner erhöht",
   'g.reduced.line': "Berechnete Provision: {calc}. Vom Lokal angegeben: {dec}.",
   'g.reduced.why': "Grund: {text}",
   'g.seeall': 'Alle ansehen',

@@ -368,6 +368,7 @@ export default {
   'g.offers.none': 'No offers right now.',
   'g.offers.everyday': 'Every day',
   'g.reduced': 'commission reduced by the partner',
+  'g.raised': "commission raised by the partner",
   'g.reduced.line': "Calculated commission: {calc}. Declared by the venue: {dec}.",
   'g.reduced.why': "Reason: {text}",
   'g.seeall': 'See all',

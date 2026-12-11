@@ -470,9 +470,9 @@ export function scannedView({ partner, city, key, role, visits, items }, visit, 
             <input id="rs-t" name="table" maxlength="20" value="${esc(visit.tableLabel)}" placeholder="${t('rs.table.ph')}"></div>
         </div>
         <details class="rs-more"><summary>${t('rs.more')}</summary>
-          <div class="field" style="margin-top:10px"${staff ? ' hidden' : ''}><label for="rs-c">${t('rs.com', { rate: rateText(partner, visit, c) })}</label>
+          <div class="field" style="margin-top:10px"${staff && !partner.staffCanLower ? ' hidden' : ''}><label for="rs-c">${t('rs.com', { rate: rateText(partner, visit, c) })}</label>
           <input id="rs-c" name="com" inputmode="decimal" placeholder="—">
-          <p class="hint" style="margin:4px 0 0" id="rs-c-hint">${t('rs.com.hint')}</p></div>
+          <p class="hint" style="margin:4px 0 0" id="rs-c-hint">${t(staff ? 'rs.com.hint.staff' : 'rs.com.hint')}</p></div>
           <label style="font-weight:400;display:flex;gap:10px;align-items:center;margin:10px 0">
             <input type="checkbox" name="meal" style="width:auto"${mealsOf(visit) ? ' checked' : ''}> ${t('rs.meal')}</label>
           ${visit.mealEvery > 0 ? `<p class="hint" style="margin:-4px 0 8px">${t('meal.rule', { n: visit.mealEvery })}</p>` : ''}
@@ -526,7 +526,7 @@ export function scannedView({ partner, city, key, role, visits, items }, visit, 
         const hint = root.querySelector('#rs-c-hint');
         hint.textContent = calc == null ? tRaw('rs.com.hint') : tRaw('rs.com.calc', { bill: c(mine), com: c(calc) });
         const typed = parseCents(f.com.value);
-        root.querySelector('#rs-note-f').hidden = !(calc != null && typed != null && typed < calc);
+        root.querySelector('#rs-note-f').hidden = !(calc != null && typed != null && typed !== calc);
       };
       f.addEventListener('input', (e) => { if (e.target === f.com) comTouched = f.com.value.trim() !== ''; upd(); });
       f.addEventListener('change', upd);
@@ -555,8 +555,8 @@ export function scannedView({ partner, city, key, role, visits, items }, visit, 
         const exParts = exShares(sum);
         const calc = store.commissionFor(partner, visit, parts[0].cents, Number(f.n.value) || visit.peopleServed, f.kids ? Number(f.kids.value) || 0 : 0, exParts ? exParts[0].cents : null);
         let com = f.com.value.trim() === '' ? calc : parseCents(f.com.value);
-        if (com == null || com > calc) { notify(tRaw('rs.err.com', { max: c(calc) })); return; }
-        if (!staff && com < calc && f.note.value.trim().length < 3) { root.querySelector('#rs-note-f').hidden = false; notify(tRaw('rs.err.note')); f.note.focus(); return; }   // v172
+        if (com == null || com < 0 || (staff && com > calc)) { notify(tRaw('rs.err.com', { max: c(calc) })); return; }   // v228 : le gérant peut monter
+        if ((!staff || partner.staffCanLower) && com !== calc && f.note.value.trim().length < 3) { root.querySelector('#rs-note-f').hidden = false; notify(tRaw('rs.err.note')); f.note.focus(); return; }   // v172
         const file = f.photo.files && f.photo.files[0];
         if (photoNeeded && !file && !visit.hasPhoto && parts[0].cents > 0) {
           notify(tRaw('staff.photo.required')); f.photo.click(); return; }
@@ -566,7 +566,7 @@ export function scannedView({ partner, city, key, role, visits, items }, visit, 
           if (!(await people())) { busy(false); return; }
           let photo = null;
           if (file) photo = await photoToJpeg(file, 1000, 0.7).catch(() => null);
-          const r = await store.declareVisit(key, visit.id, { invoiceCents: parts[0].cents, commissionCents: staff || com === calc ? null : com,
+          const r = await store.declareVisit(key, visit.id, { invoiceCents: parts[0].cents, commissionCents: (staff && !partner.staffCanLower) || com === calc ? null : com,
             guideMeal: f.meal.checked, table: f.table.value, photo, note: f.note.value, excludedCents: exParts ? exParts[0].cents : (partner.excludedLabel ? 0 : null) });
           if (!r || !r.ok) { busy(false); notify(saveError(r, c, photoMin)); return; }
           for (const [i, x] of parts.entries()) if (i > 0) await store.declareVisit(key, x.id, { invoiceCents: x.cents, table: f.table.value, note: tRaw('rs.split.note'), photo: staff ? photo : null, excludedCents: exParts ? exParts[i].cents : null }).catch(() => null);
@@ -763,8 +763,8 @@ export function billView({ partner, city, key, role }, preset = '') {
           ${photoNeeded ? photoField : ''}
           ${staff && photoNeeded ? '' : `<details class="rs-more"><summary>${t(staff ? 'bill.photo' : 'bill.com.more')}</summary>
             ${photoNeeded ? '' : photoField}
-            ${staff ? '' : `<div class="field" style="margin-top:8px"><label for="b-com">${t('bill.com', { rate: rateText(partner, null, c) })}</label>
-              <input id="b-com" name="com" inputmode="decimal" placeholder="—"><p class="hint" style="margin:4px 0 0">${t('bill.com.hint')}</p></div>
+            ${staff && !partner.staffCanLower ? '' : `<div class="field" style="margin-top:8px"><label for="b-com">${t('bill.com', { rate: rateText(partner, null, c) })}</label>
+              <input id="b-com" name="com" inputmode="decimal" placeholder="—"><p class="hint" style="margin:4px 0 0">${t(staff ? 'bill.com.hint.staff' : 'bill.com.hint')}</p></div>
             <div class="field"><label for="b-note">${t('rs.note')}</label><input id="b-note" name="note" maxlength="200"></div>`}</details>`}
           <button class="btn block" id="b-save">${t('bill.save')}</button>
           <button type="button" class="btn link block" id="b-arrive" hidden>${t('bill.arrive')}</button>
@@ -869,8 +869,8 @@ export function billView({ partner, city, key, role }, preset = '') {
         if (withAmount && f.com && f.com.value.trim()) {
           const calc = store.commissionFor(partner, null, sum, Number(f.n.value) || 1, f.kids ? Number(f.kids.value) || 0 : 0);
           com = parseCents(f.com.value);
-          if (com == null || com > calc) { notify(tRaw('rs.err.com', { max: c(calc) })); return; }
-          if (com < calc && f.note.value.trim().length < 3) { notify(tRaw('rs.err.note')); f.note.focus(); return; }   // v172
+          if (com == null || com < 0 || (staff && com > calc)) { notify(tRaw('rs.err.com', { max: c(calc) })); return; }   // v228 : le gérant peut monter
+          if (com !== calc && f.note.value.trim().length < 3) { notify(tRaw('rs.err.note')); f.note.focus(); return; }   // v172
         }
         const n = Number(f.n.value) || 1;
         const kids = f.kids ? Number(f.kids.value) || 0 : 0;
@@ -1046,6 +1046,7 @@ export function spaceView(space, tab = 'painel') {
     if (v.incentive) tags.push(t(v.incentive === 'boost' ? 'bst.tag' : v.incentive === 'loyal' ? 'loyal.tag' : 'tier.tag'));   // v123, v143
     if (v.excludedCents) tags.push(t('rs.excluded.tag', { label: esc(partner.excludedLabel || '—'), amount: c(v.excludedCents) }));
     if (v.computedCents != null && v.declaredCents != null && v.declaredCents < v.computedCents) tags.push(t('rs.reduced', { from: c(v.computedCents) }));
+    if (v.computedCents != null && v.declaredCents != null && v.declaredCents > v.computedCents) tags.push(t('rs.raised', { from: c(v.computedCents) }));   // v228
     if (v.declaredBy === 'counter') tags.push(t('rs.by.counter'));
     if (v.billStaff) tags.push(t('staff.tag.bill', { name: v.billStaff }));
     else if (v.scanStaff) tags.push(t('staff.tag.scan', { name: v.scanStaff }));
@@ -2279,6 +2280,10 @@ function teamHtml({ partner, city, team = [] }) {
         <p>${partner.staffPhotoRequired ? t('team.photo.on') : t('team.photo.off')}</p>
         <p class="hint">${t('team.photo.hint')}</p>
         <button type="button" class="btn ${partner.staffPhotoRequired ? 'ghost' : 'secondary'} small" id="team-photo" data-on="${partner.staffPhotoRequired ? '1' : ''}">${t(partner.staffPhotoRequired ? 'team.photo.cut' : 'team.photo.restore')}</button></div>
+      <div class="card"><h2>${t('team.lower.title')}</h2>
+        <p>${partner.staffCanLower ? t('team.lower.on') : t('team.lower.off')}</p>
+        <p class="hint">${t('team.lower.hint')}</p>
+        <button type="button" class="btn ${partner.staffCanLower ? 'ghost' : 'secondary'} small" id="team-lower" data-on="${partner.staffCanLower ? '1' : ''}">${t(partner.staffCanLower ? 'team.lower.cut' : 'team.lower.allow')}</button></div>
       <div class="card"><h2>${t('team.counter.title')}</h2>
         <p>${partner.counterEnabled ? t('team.counter.on') : t('team.counter.off')}</p>
         <p class="hint">${t('team.counter.hint')}</p>
@@ -2322,6 +2327,13 @@ function mountTeam(r, ctx, key) {
     pb.disabled = true;
     try { if (!(await store.partnerSetStaffPhoto(key, !on))) throw new Error(); ctx.refresh(tRaw(on ? 'team.photo.cut.done' : 'team.photo.restore.done')); }
     catch { pb.disabled = false; notify(tRaw('err.generic')); }
+  };
+  const lb = rt.querySelector('#team-lower');   // v228
+  if (lb) lb.onclick = async () => {
+    const on = !!lb.dataset.on;
+    lb.disabled = true;
+    try { if (!(await store.partnerSetStaffLower(key, !on))) throw new Error(); ctx.refresh(tRaw(on ? 'team.lower.cut.done' : 'team.lower.allow.done')); }
+    catch { lb.disabled = false; notify(tRaw('err.generic')); }
   };
   const cb = rt.querySelector('#team-counter');
   if (cb) cb.onclick = async () => {

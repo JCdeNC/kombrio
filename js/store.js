@@ -57,6 +57,7 @@ const toPartner = (r) => r && ({
   // v84 : qui déclare l'INSS des guides (Kombrio par procuration, ou le comptable du partenaire).
   inssFiling: r.inss_filing || 'kombrio', inssProcuracaoAt: r.inss_procuracao_at || '', inssProcuracaoNote: r.inss_procuracao_note || '',
   staffPhotoRequired: r.staff_photo_required !== false,
+  staffCanLower: !!r.staff_can_lower,   // v228 : la caisse peut baisser la commission (réglage du gérant)
   trialStart: r.trial_start || '', trialUntil: r.trial_until || '',   // v160
   mode2FeeCapCents: r.mode2_fee_cap_cents == null ? null : Number(r.mode2_fee_cap_cents),
   j1Enabled: !!r.j1_enabled,   // v77 : le partenaire propose le virement J+1 du guide présent
@@ -856,6 +857,9 @@ export async function visitGuideCard(token, visitId) {
 }
 export async function partnerSetStaffPhoto(managerToken, on) {
   return check(await sb.rpc('partner_set_staff_photo', { p_manager_token: managerToken, p_on: on }));
+}
+export async function partnerSetStaffLower(managerToken, on) {   // v228
+  return check(await sb.rpc('partner_set_staff_lower', { p_manager_token: managerToken, p_on: on }));
 }
 export async function guideGroupToken(stayId) {
   return check(await sb.rpc('guide_group_token', { p_stay: stayId }));

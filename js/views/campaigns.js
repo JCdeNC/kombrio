@@ -1,5 +1,5 @@
 // v142 (lot H, décisions de JC 25/11) : CAMPAGNES À OBJECTIF créées et payées par l'établissement.
-//   - Gérant (#/p/<G->/campanhas) : créer « 20 clientes = R$ 100 », voir le total avec les 5 % de frais Kombrio avant de lancer,
+//   - Gérant (#/p/<G->/campanhas) : créer « 20 clientes = R$ 100 », voir le total avec les 10 % de frais Kombrio avant de lancer,
 //     suivre le classement, annuler tant qu'aucune prime n'est gagnée.
 //   - Guide (#/campanhas) : campagnes en cours de sa ville, sa progression « 12 / 20 », le top 5.
 // La prime gagnée arrive d'elle-même dans les commissions à payer (Pix unique) ; le guide touche 100 %.
@@ -22,7 +22,7 @@ export async function partnerCampaignsView(space, ctx) {
   const list = await store.partnerCampaigns(key);
   if (list === null) return { html: `<a class="ios-back" href="#/p/${encodeURIComponent(key)}/comissao"><span aria-hidden="true">‹</span> ${t('pd.tab.comissao')}</a><div class="notice warn">${t('camp.unavailable')}</div>` };
   const today = todayIn(city.timezone);
-  const feeRate = 0.05;
+  const feeRate = 0.10;   // v228
   const html = `<a class="ios-back no-print" href="#/p/${encodeURIComponent(key)}/comissao"><span aria-hidden="true">‹</span> ${t('pd.tab.comissao')}</a>
     <div class="ios-head"><h1 class="ios-title">${t('camp.title')}</h1><p class="hint">${t('camp.intro')}</p></div>
     ${!canUse(space, 'campaigns') ? lockHtml(space, t('camp.new')) : ''}<form class="card" id="camp-new"${canUse(space, 'campaigns') ? '' : ' hidden'}><h2>${t('camp.new')}</h2>
