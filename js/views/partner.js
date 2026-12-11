@@ -32,7 +32,7 @@ import { ic, bento } from '../icons.js';   // v146 : refonte Bento
 import { openFile, saveFile, saveText } from '../fileview.js';   // v208
 
 const MAX_RECEIPT = 1.5 * 1024 * 1024;
-export const TERMS_VERSION = 'P-2 · 16/11/2026';   // v74 (v1 · 30/10/2026 avant)
+export const TERMS_VERSION = 'P-3 · 11/12/2026';   // v229 (P-2 · 16/11/2026 avant, v1 · 30/10/2026 encore avant)
 const ME_KEY = 'kombrio-partner';
 // v68 : libellé de la commission — « 10 % » ou « R$ 10,00 / cliente » (forfait figé sur le passage, sinon celui du partenaire).
 const rateText = (partner, visit, c) => {

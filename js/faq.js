@@ -6,7 +6,7 @@
 const P = 'partner'; const G = 'guide'; const C = 'client';
 
 // v170 : questions des trois offres, prêtes mais CACHÉES. Le jour du lancement : mettre true (voir le document des offres).
-export const PLANS_ANNOUNCED = false;
+export const PLANS_ANNOUNCED = true;   // v229 : offres ouvertes le 11/12/2026
 // v173 : avis et sanctions de retard (7/15/30 jours) : fermés dans l'Admin. Le jour où on les ouvre : mettre true.
 export const LATE_ANNOUNCED = false;
 const PLANS_Q = !PLANS_ANNOUNCED ? [] : [

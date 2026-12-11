@@ -24,7 +24,7 @@ import { openFile, saveFile } from '../fileview.js';   // v208
 import { payoutVisitsTable } from './payout-statement.js';   // v219 : relevé ligne par ligne (INSS, net, total)
 // Durée maximale d'un séjour : v216 (D4, script 137) réglable dans l'Admin, 14 jours par défaut (store.stayMaxDays ; 7 avant le 137).
 // v74 : version des conditions du guide à accepter (texte dans la base, script 047).
-export const GUIDE_TERMS_VERSION = 'G-2 · 16/11/2026';
+export const GUIDE_TERMS_VERSION = 'G-3 · 11/12/2026';
 
 export async function guideView(params, ctx) {
   if (params[0] === 'instalar') return installView(params, ctx, 'guide');   // v112 : assistant d'installation
