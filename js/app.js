@@ -4,7 +4,7 @@
 import { t, tRaw, LANGS, GUIDE_ONLY_LANGS, RICH_APPS, chosenLang, chooseLang, useLang, getLang, browserLang, setLangScope } from './i18n.js';
 import { esc, maskMoney } from './util.js';
 import * as store from './store.js';
-import { VERSION, VERSION_DATE } from './version.js';
+import { VERSION, RELEASE, VERSION_DATE } from './version.js';
 import { homeView } from './views/home.js';
 import { guideView } from './views/guide.js';
 import { clientView, clientHome, privacyView, catalogView } from './views/client.js';
@@ -145,7 +145,7 @@ async function render() {
     </header>
     <main>${message}${out.html}</main>
     <footer class="demo">
-      <span>Kombrio ${VERSION} · ${VERSION_DATE}${store.DEMO ? ` · ${t('demo.banner')}` : ''}</span>
+      <span title="${VERSION}">Kombrio ${RELEASE} · ${VERSION_DATE}${store.DEMO ? ` · ${t('demo.banner')}` : ''}</span>
       ${APP === 'client' ? '' : `<select class="foot-lang no-print" data-lang-set aria-label="${t('common.language')}"></select>`}
       ${APP === 'admin' ? `<select class="foot-lang no-print" data-theme-set aria-label="${t('common.theme')}"></select>` : ''}
       ${store.DEMO ? `<button class="btn ghost small" id="demo-reset">${t('demo.reset')}</button>` : ''}
