@@ -350,6 +350,7 @@ export function scannedView({ partner, city, key, role, visits, items }, visit, 
   const rate = visit.rate ?? partner.commissionRate;
   // v66 : le personnel ne voit jamais la commission ; il corrige son montant 15 min ; photo obligatoire dès 300 R$.
   const staff = role === 'staff';
+  const notMgr = role !== 'manager';   // v230 : caisse, serveur ou ancien QR caisse partagé = même règle de commission
   const fixing = staff && action === 'corrigir' && visit.canFix;
   const photoMin = 0;
   const photoNeeded = staff && partner.staffPhotoRequired;
@@ -470,9 +471,9 @@ export function scannedView({ partner, city, key, role, visits, items }, visit, 
             <input id="rs-t" name="table" maxlength="20" value="${esc(visit.tableLabel)}" placeholder="${t('rs.table.ph')}"></div>
         </div>
         <details class="rs-more"><summary>${t('rs.more')}</summary>
-          <div class="field" style="margin-top:10px"${staff && !partner.staffCanLower ? ' hidden' : ''}><label for="rs-c">${t('rs.com', { rate: rateText(partner, visit, c) })}</label>
+          <div class="field" style="margin-top:10px"${notMgr && !partner.staffCanLower ? ' hidden' : ''}><label for="rs-c">${t('rs.com', { rate: rateText(partner, visit, c) })}</label>
           <input id="rs-c" name="com" inputmode="decimal" placeholder="—">
-          <p class="hint" style="margin:4px 0 0" id="rs-c-hint">${t(staff ? 'rs.com.hint.staff' : 'rs.com.hint')}</p></div>
+          <p class="hint" style="margin:4px 0 0" id="rs-c-hint">${t(notMgr ? 'rs.com.hint.staff' : 'rs.com.hint')}</p></div>
           <label style="font-weight:400;display:flex;gap:10px;align-items:center;margin:10px 0">
             <input type="checkbox" name="meal" style="width:auto"${mealsOf(visit) ? ' checked' : ''}> ${t('rs.meal')}</label>
           ${visit.mealEvery > 0 ? `<p class="hint" style="margin:-4px 0 8px">${t('meal.rule', { n: visit.mealEvery })}</p>` : ''}
@@ -555,8 +556,8 @@ export function scannedView({ partner, city, key, role, visits, items }, visit, 
         const exParts = exShares(sum);
         const calc = store.commissionFor(partner, visit, parts[0].cents, Number(f.n.value) || visit.peopleServed, f.kids ? Number(f.kids.value) || 0 : 0, exParts ? exParts[0].cents : null);
         let com = f.com.value.trim() === '' ? calc : parseCents(f.com.value);
-        if (com == null || com < 0 || (staff && com > calc)) { notify(tRaw('rs.err.com', { max: c(calc) })); return; }   // v228 : le gérant peut monter
-        if ((!staff || partner.staffCanLower) && com !== calc && f.note.value.trim().length < 3) { root.querySelector('#rs-note-f').hidden = false; notify(tRaw('rs.err.note')); f.note.focus(); return; }   // v172
+        if (com == null || com < 0 || (notMgr && com > calc)) { notify(tRaw('rs.err.com', { max: c(calc) })); return; }   // v228 : le gérant peut monter
+        if ((!notMgr || partner.staffCanLower) && com !== calc && f.note.value.trim().length < 3) { root.querySelector('#rs-note-f').hidden = false; notify(tRaw('rs.err.note')); f.note.focus(); return; }   // v172
         const file = f.photo.files && f.photo.files[0];
         if (photoNeeded && !file && !visit.hasPhoto && parts[0].cents > 0) {
           notify(tRaw('staff.photo.required')); f.photo.click(); return; }
@@ -566,7 +567,7 @@ export function scannedView({ partner, city, key, role, visits, items }, visit, 
           if (!(await people())) { busy(false); return; }
           let photo = null;
           if (file) photo = await photoToJpeg(file, 1000, 0.7).catch(() => null);
-          const r = await store.declareVisit(key, visit.id, { invoiceCents: parts[0].cents, commissionCents: (staff && !partner.staffCanLower) || com === calc ? null : com,
+          const r = await store.declareVisit(key, visit.id, { invoiceCents: parts[0].cents, commissionCents: (notMgr && !partner.staffCanLower) || com === calc ? null : com,
             guideMeal: f.meal.checked, table: f.table.value, photo, note: f.note.value, excludedCents: exParts ? exParts[0].cents : (partner.excludedLabel ? 0 : null) });
           if (!r || !r.ok) { busy(false); notify(saveError(r, c, photoMin)); return; }
           for (const [i, x] of parts.entries()) if (i > 0) await store.declareVisit(key, x.id, { invoiceCents: x.cents, table: f.table.value, note: tRaw('rs.split.note'), photo: staff ? photo : null, excludedCents: exParts ? exParts[i].cents : null }).catch(() => null);
@@ -721,6 +722,7 @@ export function billView({ partner, city, key, role }, preset = '') {
   const lang = getLang();
   const c = (n) => cents(n, city.currency, lang);
   const staff = role === 'staff';
+  const notMgr = role !== 'manager';   // v230 : caisse, serveur ou ancien QR caisse partagé = même règle de commission
   const photoNeeded = staff && partner.staffPhotoRequired;
   const back = `#/p/${encodeURIComponent(key)}`;
   const photoField = `<div class="field"><label class="btn ghost small rs-photo-btn" for="b-ph">${t('bill.photo')}</label>
@@ -763,8 +765,8 @@ export function billView({ partner, city, key, role }, preset = '') {
           ${photoNeeded ? photoField : ''}
           ${staff && photoNeeded ? '' : `<details class="rs-more"><summary>${t(staff ? 'bill.photo' : 'bill.com.more')}</summary>
             ${photoNeeded ? '' : photoField}
-            ${staff && !partner.staffCanLower ? '' : `<div class="field" style="margin-top:8px"><label for="b-com">${t('bill.com', { rate: rateText(partner, null, c) })}</label>
-              <input id="b-com" name="com" inputmode="decimal" placeholder="—"><p class="hint" style="margin:4px 0 0">${t(staff ? 'bill.com.hint.staff' : 'bill.com.hint')}</p></div>
+            ${notMgr && !partner.staffCanLower ? '' : `<div class="field" style="margin-top:8px"><label for="b-com">${t('bill.com', { rate: rateText(partner, null, c) })}</label>
+              <input id="b-com" name="com" inputmode="decimal" placeholder="—"><p class="hint" style="margin:4px 0 0">${t(notMgr ? 'bill.com.hint.staff' : 'bill.com.hint')}</p></div>
             <div class="field"><label for="b-note">${t('rs.note')}</label><input id="b-note" name="note" maxlength="200"></div>`}</details>`}
           <button class="btn block" id="b-save">${t('bill.save')}</button>
           <button type="button" class="btn link block" id="b-arrive" hidden>${t('bill.arrive')}</button>
@@ -869,7 +871,7 @@ export function billView({ partner, city, key, role }, preset = '') {
         if (withAmount && f.com && f.com.value.trim()) {
           const calc = store.commissionFor(partner, null, sum, Number(f.n.value) || 1, f.kids ? Number(f.kids.value) || 0 : 0);
           com = parseCents(f.com.value);
-          if (com == null || com < 0 || (staff && com > calc)) { notify(tRaw('rs.err.com', { max: c(calc) })); return; }   // v228 : le gérant peut monter
+          if (com == null || com < 0 || (notMgr && com > calc)) { notify(tRaw('rs.err.com', { max: c(calc) })); return; }   // v228 : le gérant peut monter
           if (com !== calc && f.note.value.trim().length < 3) { notify(tRaw('rs.err.note')); f.note.focus(); return; }   // v172
         }
         const n = Number(f.n.value) || 1;
