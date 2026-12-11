@@ -12,7 +12,8 @@
     { ico: '🧾', title: 'Digite o valor da conta', text: 'A comissão é calculada sozinha, com a taxa que você escolhe.', mock: 'bill', ms: 8000 },
     { ico: '💸', title: 'Um só Pix', text: 'Para todos. A Kombrio repassa a cada guia, Tour Company ou agência.', mock: 'pix' },
     { ico: '✅', title: 'Zero planilha. Zero cobrança.', text: 'Tudo registrado, com comprovante e relatório para o seu contador.' },
-    { end: true, title: 'Cadastro gratuito.', text: 'Você define a comissão. Guia presente: mais 5 % de taxa sobre ela. Cliente com QR: nada a mais.' }
+    { ico: '🎁', title: 'O cliente também ganha', text: 'Ofereça uma vantagem a quem mostra o QR Kombrio: uma bebida, um desconto, um preço especial. Você escolhe; o guia divulga.' },
+    { end: true, title: 'Cadastro gratuito.', text: 'Você define a comissão e só paga quando um guia traz clientes. Guia junto com o grupo: ele recebe a comissão inteira, e a taxa de gestão Kombrio vem à parte. Cliente sozinho com o QR do guia: só a comissão, nada mais.' }
   ];
   var MOCKS = CUSTOM && CUSTOM.mocks ? CUSTOM.mocks : {
     scan: '<div class="pub-phone"><div class="pub-ok">✓ Visita registrada</div><div class="pub-line"><span>Guia</span><b>Ana Souza</b></div><div class="pub-line"><span>Pessoas</span><b>4</b></div></div>',

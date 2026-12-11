@@ -3,14 +3,14 @@
 // Tout est fictif et calculé dans la page : aucune connexion à Supabase, aucun Pix, aucune donnée enregistrée.
 // Mêmes règles que l'application (v209) : commission en % du prix ou montant par personne (adulte / enfant) ; palier par
 // ventes sur la saison ; part non commissionnable (ex. foto e vídeo). Guide présent : guide = 100 %, l'établissement paie
-// 5 % de frais Kombrio en plus. Client seul avec QR : guide = 80 % arrondi au centavo inférieur ; INSS du guide CPF = 11 %.
+// 10 % de frais Kombrio en plus. Client seul avec QR : guide = 80 % arrondi au centavo inférieur ; INSS du guide CPF = 11 %.
 // Écrit sans syntaxe récente (?. ??, =>) pour les vieux téléphones (exigence : iOS 13.4 / Chrome 80).
 (function () {
   'use strict';
 
   var SIGNUP = '../partner/?o=L-DEMO#/parceria';
   var FAQ = '../faq/?s=partner';
-  var GUIDE_SHARE = 0.8, FEE_RATE = 0.05, INSS_RATE = 0.11, TOTAL = 10;
+  var GUIDE_SHARE = 0.8, FEE_RATE = 0.10, INSS_RATE = 0.11, TOTAL = 10;
 
   // ---------- Les activités d'exemple ----------
   var ACTS = {
@@ -143,7 +143,7 @@
       + '<button type="button" class="btn small ' + (state.present ? '' : 'ghost') + '" data-present="1">Guia a bordo</button>'
       + '<button type="button" class="btn small ' + (state.present ? 'ghost' : '') + '" data-present="0">Cliente sozinho com QR</button></div>'
       + '<div class="card" id="dm-calc">' + calcBox() + '</div>'
-      + '<p class="dm-muted">O cliente paga o preço normal. <b>Guia a bordo: o guia recebe 100 % e você paga 5 % de taxa Kombrio sobre a comissão. Cliente com QR: nada a mais.</b></p>';
+      + '<p class="dm-muted">O cliente paga o preço normal. <b>Guia a bordo: o guia recebe a comissão inteira e você paga à parte 10 % dela de taxa Kombrio. Cliente sozinho com o QR do guia: você paga só a comissão, sem taxa.</b></p>';
   };
   function calcBox() {
     var a = A(), pr = state.present, s = sale(a, state.people, state.kids), c = curCommission(), g = guidePart(c, pr), k = kombrioPart(c, pr), f = feeOf(c, pr);
@@ -155,7 +155,7 @@
       + '<div class="dm-row total"><span>Comissão (' + detail + ')</span><b>' + brl(c) + '</b></div>'
       + '<div class="dm-split" aria-hidden="true"><span style="width:' + pct + '%"></span><span style="width:' + (100 - pct) + '%"></span></div>'
       + '<div class="dm-row sub"><span>Para o guia (' + (pr ? '100' : '80') + ' %)</span><b>' + brl(g) + ' bruto</b></div>'
-      + '<div class="dm-row sub"><span>' + (pr ? 'Taxa Kombrio (5 % da comissão, a mais)' : 'Para a Kombrio (20 %, dentro da comissão)') + '</span><b>' + brl(k) + '</b></div>'
+      + '<div class="dm-row sub"><span>' + (pr ? 'Taxa Kombrio (10 % da comissão, a mais)' : 'Para a Kombrio (20 %, dentro da comissão)') + '</span><b>' + brl(k) + '</b></div>'
       + '<div class="dm-row total"><span>Você paga</span><b>' + brl(c + f) + '</b></div>';
   }
 
@@ -188,7 +188,7 @@
       }).join('')
       + '</table>'
       + '<div class="dm-row" style="margin-top:6px"><span>Comissões</span><b>' + brl(com) + '</b></div>'
-      + '<div class="dm-row"><span>Taxa Kombrio (5 % das comissões com guia a bordo)</span><b>' + brl(fee) + '</b></div>'
+      + '<div class="dm-row"><span>Taxa Kombrio (10 % das comissões com guia a bordo)</span><b>' + brl(fee) + '</b></div>'
       + '<div class="dm-row total"><span>Total em um Pix</span><b>' + brl(com + fee) + '</b></div></div>'
       + (state.paid
         ? '<div class="notice ok"><b>Simulação:</b> nenhum Pix foi feito. Na vida real, você paga pelo QR Pix da Kombrio: a confirmação é automática e cada guia recebe a sua parte no repasse de segunda-feira.</div>'
@@ -238,7 +238,7 @@
       + '<ul class="dm-points">'
       + '<li><span class="dm-ico">✓</span><span><b>Cadastro gratuito</b>, em poucos minutos, pelo celular ou pelo computador.</span></li>'
       + '<li><span class="dm-ico">✓</span><span><b>Sua regra, do seu jeito:</b> %, por pessoa, por criança, patamar da temporada.</span></li>'
-      + '<li><span class="dm-ico">✓</span><span><b>Preço claro:</b> guia a bordo, 5 % de taxa Kombrio sobre a comissão; cliente com QR, nada a mais.</span></li>'
+      + '<li><span class="dm-ico">✓</span><span><b>Preço claro:</b> guia a bordo, 10 % da comissão de taxa Kombrio, à parte; cliente sozinho com o QR, só a comissão.</span></li>'
       + '<li><span class="dm-ico">✓</span><span><b>Um único Pix</b> para todas as comissões, com comprovante e relatório para o contador.</span></li>'
       + '<li><span class="dm-ico">✓</span><span>Sua atividade aparece na página dos turistas trazidos pelos guias.</span></li>'
       + '</ul>'
