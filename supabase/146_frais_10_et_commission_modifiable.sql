@@ -36,6 +36,21 @@ begin
   raise notice '146 : % fonction(s) avec la valeur de secours 10 %%', n;
 end $$;
 
+-- 1 bis. Campagnes des établissements (prime aux guides) : mêmes frais de 10 %.
+do $$
+declare old_rate numeric;
+begin
+  select campaign_fee_rate into old_rate from referral_settings where id = 1;
+  if old_rate is distinct from 0.10 then
+    update referral_settings set campaign_fee_rate = 0.10 where id = 1;
+    insert into ledger (actor_kind, event, data)
+    values ('system', 'campaign_fee_set', jsonb_build_object('from_rate', old_rate, 'rate', 0.10, 'script', '146'));
+  end if;
+end $$;
+select pg_temp.patch('public.campaign_create(text,text,date,date,integer,bigint)',
+  'from referral_settings where id = 1), 0.05))',
+  'from referral_settings where id = 1), 0.10))');
+
 -- 2. Réglage du gérant : la caisse peut baisser la commission (non par défaut) -------------------
 alter table partners add column if not exists staff_can_lower boolean not null default false;
 
@@ -62,18 +77,22 @@ select pg_temp.patch('public.declare_visit(text,uuid,bigint,bigint,boolean,text,
   'if com < 0 or com > 100000000 or (kind <> ''manager'' and com > calc) then return jsonb_build_object(''ok'', false, ''reason'', ''commission''); end if;   -- 146 : seul le gérant monte');
 select pg_temp.patch('public.declare_visit(text,uuid,bigint,bigint,boolean,text,text,text)',
   'if com < calc and length(trim(coalesce(p_note, ''''))) < 3 then',
-  'if com <> calc and length(trim(coalesce(p_note, ''''))) < 3 then   -- 146 : motif dès que le montant change');
+  'if com <> calc /* 146 : motif dès que le montant change */ and length(trim(coalesce(p_note, ''''))) < 3 then');
 
 insert into ledger (actor_kind, event, data) select 'system', 'script_146_installed', jsonb_build_object('script', '146')
   where not exists (select 1 from ledger where event = 'script_146_installed');
 
--- Résultat : quatre « oui ».
+-- Résultat : cinq « oui ».
 select 'Frais guide présent à 10 %' as controle,
        case when exists (select 1 from admin_settings where id = 1 and mode2_fee_rate = 0.10) then 'oui' else 'NON' end as resultat
 union all
 select 'Plus de valeur de secours à 5 %',
        case when not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
                              where s.nspname = 'public' and p.prokind = 'f' and pg_get_functiondef(p.oid) like '%coalesce(s.mode2_fee_rate, 0.05)%') then 'oui' else 'NON' end
+union all
+select 'Campagnes à 10 %',
+       case when exists (select 1 from referral_settings where id = 1 and campaign_fee_rate = 0.10)
+             and pg_get_functiondef('public.campaign_create(text,text,date,date,integer,bigint)'::regprocedure) not like '%), 0.05))%' then 'oui' else 'NON' end
 union all
 select 'Réglage « la caisse peut baisser » (non par défaut)',
        case when exists (select 1 from information_schema.columns where table_name = 'partners' and column_name = 'staff_can_lower' and column_default = 'false')
