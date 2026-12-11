@@ -95,6 +95,10 @@ a.card:hover { border-color: var(--brand-light); }
 .row .btn + .btn { margin-left: 0; }
 /* Boutons pleine largeur empilés : pas de décalage à gauche (sinon ils dépassent de la carte de 8 px), un petit espace au-dessus. */
 .btn.block + .btn, .btn + .btn.block { margin-left: 0; margin-top: 8px; }
+/* v231 : boutons empilés dans une grille ou une colonne : pas de décalage de 8 px (retour de JC sur la FAQ, 11/12). Pas de :is() (iOS 13.4). */
+.cards > .btn + .btn, .grid2 > .btn + .btn, .scan-choice > .btn + .btn, .bill-cases > .btn + .btn, .help-levels > .btn + .btn,
+.admin-todo > .btn + .btn, .bo-grid > .btn + .btn, .ia-steps > .btn + .btn, .tu-links > .btn + .btn, .st-list > .btn + .btn,
+.vf > .btn + .btn, .vf-card > .btn + .btn, .rw-choices > .btn + .btn, .bc-list > .btn + .btn, .qr-list > .btn + .btn { margin-left: 0; }
 .spread { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
 
 form .field { margin-bottom: 12px; }
