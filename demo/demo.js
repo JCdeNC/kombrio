@@ -257,8 +257,7 @@
     var qr = document.getElementById('dm-qr');
     if (qr) {
       if (typeof window.qrcode === 'function') {
-        var q = window.qrcode(0, 'M'); q.addData('KOMBRIO DEMO - exemplo, sem valor'); q.make();
-        qr.innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+        import('../js/qr.js').then(function (m) { qr.innerHTML = m.qrMarkup('KOMBRIO DEMO - exemplo, sem valor'); }).catch(function () { qr.innerHTML = '<div class="dm-muted">[ QR ]</div>'; });   // v234 : même QR que l'app
       } else qr.innerHTML = '<div class="dm-muted">[ QR ]</div>';
     }
     var scan = document.getElementById('dm-scan');

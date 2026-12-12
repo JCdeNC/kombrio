@@ -1,4 +1,5 @@
 import { saveFile } from './fileview.js';   // v208
+import { qrMarkup, qrShape } from './qr.js';   // v234
 // Petits outils partagés : échappement, formats, dates, QR.
 
 export function esc(value) {
@@ -101,10 +102,7 @@ export function appLink(app, path = '') {
 
 export function qrSvg(text) {
   if (typeof window.qrcode !== 'function') return '<p class="hint">QR indisponible (pas de connexion ?)</p>';
-  const qr = window.qrcode(0, 'M');
-  qr.addData(text);
-  qr.make();
-  return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  return qrMarkup(text);
 }
 
 // Lien Google Maps vers un partenaire (adresse si connue, sinon nom + quartier + ville).
@@ -141,12 +139,11 @@ export async function qrCardBlob(text, { title, line1, line2 }) {
   g.textAlign = 'center'; g.fillStyle = '#102C38';
   g.font = '700 56px Inter, sans-serif'; g.fillText(title, W / 2, 270, W - 120);
   g.font = '500 36px Inter, sans-serif'; g.fillStyle = '#007F65'; g.fillText(line1, W / 2, 340, W - 120);
-  const qr = window.qrcode(0, 'M'); qr.addData(text); qr.make();
-  const n = qr.getModuleCount(), size = 760, cell = Math.floor(size / (n + 4)), qs = cell * (n + 4);
+  const shape = qrShape(text), qs = 800, k = qs / shape.size;
   const x0 = (W - qs) / 2, y0 = 400;
   g.fillStyle = '#fff'; g.beginPath(); if (g.roundRect) g.roundRect(x0 - 20, y0 - 20, qs + 40, qs + 40, 32); else g.rect(x0 - 20, y0 - 20, qs + 40, qs + 40); g.fill();   // v129 : roundRect absent avant iOS 16 / Chrome 99
-  g.fillStyle = '#102C38';
-  for (let r = 0; r < n; r += 1) for (let k = 0; k < n; k += 1) if (qr.isDark(r, k)) g.fillRect(x0 + (k + 2) * cell, y0 + (r + 2) * cell, cell, cell);
+  g.save(); g.translate(x0, y0); g.scale(k, k); g.fillStyle = '#000'; g.fill(new Path2D(shape.path), 'evenodd'); g.restore();
+  if (shape.logo && icon) g.drawImage(icon, x0 + shape.logo.at * k, y0 + shape.logo.at * k, shape.logo.side * k, shape.logo.side * k);
   g.font = '500 34px Inter, sans-serif'; g.fillStyle = '#5B6F78'; g.fillText(line2, W / 2, y0 + qs + 80, W - 120);
   return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
 }
