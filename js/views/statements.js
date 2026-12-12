@@ -3,6 +3,7 @@
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, fmtDay, fmtTaxId, notify, locale } from '../util.js';
 import * as store from '../store.js';
+import { LOGO_K } from '../icons.js';
 import { saveFile } from '../fileview.js';   // v208
 
 const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
@@ -20,7 +21,7 @@ const short = (d, lang) => (d ? fmtDay(String(d).slice(0, 10), lang) : '');
 // Tableau : cols = [[titre, alignéDroite]], rows = [[html]], total = [html]
 const table = (cols, rows, total) => `<div class="table-wrap"><table class="st-t"><thead><tr>${cols.map(([h, r]) => `<th${r ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => `<tr>${x.map((v, i) => `<td${cols[i][1] ? ' class="r"' : ''}>${v}</td>`).join('')}</tr>`).join('')}${total ? `<tr class="st-tot">${total.map((v, i) => `<td${cols[i][1] ? ' class="r"' : ''}>${v}</td>`).join('')}</tr>` : ''}</tbody></table></div>`;
 const kpis = (l) => `<div class="st-kp">${l.map(([a, b, d, hi]) => `<div${hi ? ' class="hi"' : ''}><span>${a}</span><b>${b}</b><em>${d || ''}</em></div>`).join('')}</div>`;
-const sheet = (title, sub, code, who, body) => `<section class="st-sheet"><div class="st-head"><div><span class="st-logo"><i>K</i>kombrio</span><h1>${title}</h1><p>${sub}</p></div>
+const sheet = (title, sub, code, who, body) => `<section class="st-sheet"><div class="st-head"><div><span class="st-logo">${LOGO_K}kombrio</span><h1>${title}</h1><p>${sub}</p></div>
   <div class="st-id"><b>${esc(code)}</b><span>${t('st.issued', { date: fmtDay(new Date().toISOString().slice(0, 10), getLang()) })}</span><span>${who}</span></div></div>${body}
   <div class="st-foot"><span>kombrio.com.br · contato@kombrio.com.br</span><span>${esc(code)}</span></div></section>`;
 const bar = (months, m, xls, extra = '') => `<div class="card no-print stm-bar"><select id="st-m" aria-label="${esc(tRaw('st.month'))}">${months.map((x) => `<option value="${x}"${x === m ? ' selected' : ''}>${esc(monthName(x, getLang()))}</option>`).join('')}</select>

@@ -19,7 +19,7 @@ import { boostWhen } from './boosts.js';
 import { broadcastGate, broadcastBanners, mountBroadcastBanners } from './broadcast.js';
 import { WEEKLY_OPTION } from '../config.js';
 import { scanQr } from './partner.js';
-import { ic, bento } from '../icons.js';   // v146 : refonte Bento   // v131 : scanner du crachá (rattacher un guide à un groupe)
+import { ic, bento, LOGO_K } from '../icons.js';   // v146 : refonte Bento   // v131 : scanner du crachá (rattacher un guide à un groupe)
 import { openFile, saveFile } from '../fileview.js';   // v208
 import { payoutVisitsTable } from './payout-statement.js';   // v219 : relevé ligne par ligne (INSS, net, total)
 // Durée maximale d'un séjour : v216 (D4, script 137) réglable dans l'Admin, 14 jours par défaut (store.stayMaxDays ; 7 avant le 137).
@@ -1076,7 +1076,7 @@ async function badgeView(me, city) {
   const issued = tok.issued_at ? fmtDay(String(tok.issued_at).slice(0, 10), 'pt') : '';
   const front = `<div class="bdg" role="img" aria-label="${esc(tRaw('bdg.front'))}">
       <div class="bd-band"></div><div class="bd-slot"></div>
-      <div class="bd-top"><span class="bd-logo"><span class="bd-k">K</span>kombrio</span><span class="bd-pill">Guia parceiro</span></div>
+      <div class="bd-top"><span class="bd-logo">${LOGO_K}kombrio</span><span class="bd-pill">Guia parceiro</span></div>
       ${photo}
       <div class="bd-name">${esc(shown)}</div>
       <div class="bd-sub">Guia de turismo · ${esc(city.name || 'Rio de Janeiro')}</div>

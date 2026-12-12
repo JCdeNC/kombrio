@@ -6,6 +6,7 @@
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, notify, parseCents, cents, fmtDay, todayIn } from '../util.js';
 import * as store from '../store.js';
+import { LOGO_K } from '../icons.js';
 import { itemRule } from './experience.js';
 
 const ACTS = [['restaurant', '🍽️'], ['bar', '🍸'], ['shop', '🛍️'], ['jewelry', '💎'], ['activity', '🧭'], ['boat', '⛵'], ['flight', '🚁'], ['wellness', '💆'], ['show', '🎭'], ['transport', '🚐'], ['other', '✨']];   // v216 : 5 types en plus
@@ -176,7 +177,7 @@ export function gradeView(space) {
   return {
     html: `<a class="ios-back no-print" href="#/p/${encodeURIComponent(key)}/comissao"><span aria-hidden="true">‹</span> ${t('pd.tab.comissao')}</a>
       <section class="card q-grade">
-        <div class="spread"><span class="st-logo"><i>K</i>kombrio</span><span class="hint">${fmtDay(todayIn(city.timezone), lang)}</span></div>
+        <div class="spread"><span class="st-logo">${LOGO_K}kombrio</span><span class="hint">${fmtDay(todayIn(city.timezone), lang)}</span></div>
         <h1 style="margin:10px 0 2px">${t('q.g.title')}</h1><p class="hint" style="margin:0 0 10px">${esc(partner.name)} · ${t(`ptype.${partner.type}`)}</p>
         ${rows.length ? `<table class="q-tbl">${rows.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>` : ''}
         ${items.length ? `<h2 style="margin:14px 0 6px">${t('xp.title')}</h2><table class="q-tbl">${items.map((i) => `<tr><th>${esc(i.grp)}${i.label ? ` · ${esc(i.label)}` : ''}${i.price_cents ? `<br><small class="hint">${c(i.price_cents)}</small>` : ''}</th><td>${esc(itemRule(i, c, tier))}</td></tr>`).join('')}</table>` : ''}

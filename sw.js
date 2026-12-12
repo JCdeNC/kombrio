@@ -1,7 +1,7 @@
 // Kombrio · service worker (v15) : installation propre sur Android et page « sem conexão » hors ligne.
 // Toujours le réseau d'abord : on ne sert une copie que s'il n'y a pas de connexion.
 // Les données (Supabase) et les autres sites ne passent jamais par ici.
-const CACHE = 'kombrio-v232';
+const CACHE = 'kombrio-v233';
 const BASE = new URL('./', self.location).href;
 const HORS = BASE + 'hors-ligne.html';
 
@@ -34,7 +34,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
   const link = typeof d.link === 'string' && d.link.startsWith(BASE) ? d.link : BASE + 'guide/';
-  e.waitUntil(self.registration.showNotification(d.title || 'Kombrio', { body: d.body || '', icon: BASE + 'icon-192.png', badge: BASE + 'icon-192.png', data: { link } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'Kombrio', { body: d.body || '', icon: BASE + 'icon-192.png', badge: BASE + 'badge-96.png', data: { link } }));
 });
 
 self.addEventListener('notificationclick', e => {

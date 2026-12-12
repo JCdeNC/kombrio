@@ -289,7 +289,7 @@ th { color: var(--muted); font-weight: 600; border-top: 0; }
 .bdg .bd-slot { position: absolute; top: 2.4mm; left: 50%; width: 9mm; height: 1.5mm; margin-left: -4.5mm; border-radius: 1mm; background: #EEF3F4; }
 .bdg .bd-top { position: relative; margin-top: 6mm; width: 45mm; display: flex; justify-content: space-between; align-items: center; }
 .bdg .bd-logo { display: flex; align-items: center; gap: 1.2mm; color: #fff; font-family: var(--font-title); font-weight: 800; font-size: 3mm; }
-.bdg .bd-k { width: 4.2mm; height: 4.2mm; border-radius: 1.2mm; background: var(--brand-light); display: grid; place-items: center; font-size: 2.4mm; }
+.bdg .k-logo { width: 4.6mm; height: 4.6mm; display: block; flex: none; }
 .bdg .bd-pill { font-size: 1.5mm; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: var(--accent); color: var(--ink); padding: .6mm 1.4mm; border-radius: 3mm; }
 .bdg .bd-photo { position: relative; margin-top: 3.3mm; width: 16.8mm; height: 16.8mm; border-radius: 50%; border: .6mm solid #fff; box-sizing: border-box; object-fit: cover; background: #DDF3EC; display: grid; place-items: center; color: var(--brand); font-family: var(--font-title); font-weight: 800; font-size: 5mm; }
 .bdg .bd-name { position: relative; margin-top: 1.8mm; font-family: var(--font-title); font-weight: 800; font-size: 3.6mm; line-height: 1.15; text-align: center; padding: 0 3mm; }
@@ -1348,7 +1348,7 @@ html[data-theme="voltage"] { --bg:#F5F3FF; --ink:#171717; --deep:#5142F5; --mute
 .stm-bar { display: flex; flex-wrap: wrap; align-items: center; } .stm-bar > * { margin: 4px 8px 4px 0; } .stm-bar select { width: auto; }
 .st-sheet { background: #fff; color: #102C39; border-radius: 16px; padding: 28px 26px; margin-bottom: 20px; box-shadow: 0 4px 18px rgba(16,44,56,.08); }
 .st-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #107E67; padding-bottom: 14px; margin-bottom: 16px; }
-.st-logo { font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; } .st-logo i { background: #107E67; color: #fff; border-radius: 7px; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; margin-right: 7px; border-right: 3px solid #FFBC36; }
+.st-logo { font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; } .st-logo .k-logo { width: 28px; height: 28px; display: block; flex: none; margin-right: 8px; }
 .st-head h1 { font-size: 1.45rem; margin: 10px 0 0; } .st-head p { margin: 0; color: #627580; } .st-id { text-align: right; font-size: .8rem; margin-left: 12px; } .st-id b, .st-id span { display: block; } .st-id span { color: #627580; }
 .st-kp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: 10px; margin-bottom: 8px; } .st-kp div { background: #F2F7F5; border-radius: 12px; padding: 12px 14px; } .st-kp span { display: block; color: #627580; font-size: .78rem; }
 .st-kp b { font-size: 1.15rem; display: block; margin: 2px 0; } .st-kp em { font-style: normal; font-size: .72rem; color: #627580; } .st-kp .hi { background: #107E67; color: #fff; } .st-kp .hi span, .st-kp .hi em { color: #D5F0E7; }
@@ -1616,4 +1616,4 @@ html.fv-lock, html.fv-lock body { overflow: hidden; }
 .cq-videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
 .cq-videos figure { margin: 0; } .cq-videos video { width: 100%; border-radius: 14px; background: #102C38; }   /* pas d’aspect-ratio : iOS 13.4 */
 .cq-videos figcaption { font-size: .85rem; font-weight: 600; margin-top: 4px; }
-.cq-homelink .tu-play { width: 32px; height: 32px; }
+.cq-homelink .tu-play { flex: none; width: 32px; height: 32px; }   /* v233 : flex none, sinon le rond s'étirait en ovale */
