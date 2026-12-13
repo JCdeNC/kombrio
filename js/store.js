@@ -50,6 +50,7 @@ const toPartner = (r) => r && ({
   photo: r.photo || '', address: r.address || '', reportToken: r.report_token || '', managerToken: r.manager_token || '',
   lang: r.lang || 'pt', validatedAt: r.validated_at || '', rateTc: Number(r.rate_tc) || 0, rateAgency: Number(r.rate_agency) || 0, groupId: r.group_id || null, ownership: r.ownership === 'franchise' ? 'franchise' : 'own',
   isTest: !!r.is_test, activationCode: r.activation_code || '', managerName: r.manager_name || '', managerEmail: r.manager_email || '',
+  bookingPhone: r.booking_phone || '',   // v235 : numéro pour les réservations (peut être différent de celui du gérant)
   managerPhone: r.manager_phone || '', commissionRate: r.commission_rate == null ? 0.1 : Number(r.commission_rate), termsVersion: r.terms_version || '', termsAcceptedAt: r.terms_accepted_at || '', termsSha: r.terms_sha256 || '', circleEnabled: !!r.circle_enabled, founderUntil: r.founder_until || '',
   // v66 : ancien QR caisse actif ou coupé ; photo de l'addition obligatoire (personnel) à partir de ce montant.
   counterEnabled: r.counter_enabled !== false, photoRequiredCents: r.photo_required_cents == null ? 30000 : Number(r.photo_required_cents),
@@ -517,10 +518,15 @@ export async function addPartner(p) {
   }));
 }
 // Photo (JPEG réduite) et adresse, pour la vitrine du client.
-export async function setPartnerDetails(partnerId, { photo, address }) {
+export async function setPartnerDetails(partnerId, { photo, address, bookingPhone }) {
   const row = { address: address || null };
+  if (bookingPhone !== undefined) row.booking_phone = bookingPhone || null;   // v235
   if (photo !== undefined) row.photo = photo || null;
   check(await sb.from('partners').update(row).eq('id', partnerId));
+}
+// v235 (script 150) : numéro de réservation, réglé par le gérant ; vide = aucun.
+export async function setBookingPhone(managerToken, phone) {
+  return check(await sb.rpc('partner_set_booking_phone', { p_manager_token: managerToken, p_phone: phone || '' }));
 }
 export async function renewManagerToken(partnerId) {
   check(await sb.from('partners').update({ manager_token: `G-${randomToken(32)}` }).eq('id', partnerId));

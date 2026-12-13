@@ -1173,6 +1173,11 @@ export function spaceView(space, tab = 'painel') {
         <p class="hint">${t('j1.p.hint')}</p>
         <button type="button" class="btn ${partner.j1Enabled ? 'ghost' : 'secondary'} small" id="j1-toggle" data-on="${partner.j1Enabled ? '1' : ''}">${t(partner.j1Enabled ? 'j1.p.cut' : 'j1.p.enable')}</button>
       </div>`;
+  // v235 : numéro de réservation (facultatif, peut être différent de celui du gérant).
+  const setBooking = `<form class="card" id="bookform"><h2>${t('bk.title')}</h2><p>${t('bk.text')}</p>
+        ${phoneField('bk-phone', t('bk.label'), t('phone.other'), { value: partner.bookingPhone, optional: true })}
+        <p class="hint" style="margin:0 0 10px">${t('bk.hint')}</p>
+        <button class="btn block">${t('common.save')}</button></form>`;
   const setOffer = `<form class="card" id="offer">
         <h2>${t('partner.offer.title')}${tip('partner.offer.hint')}</h2>
         <div class="field"><input name="offer" value="${esc(partner.offer || '')}" maxlength="120" placeholder="${t('partner.offer.none')}"></div>
@@ -1248,6 +1253,7 @@ export function spaceView(space, tab = 'painel') {
       <h2 class="ios-sec">${t('aj.sec.shop')}</h2><ul class="ios-list">
         ${ajRow(`href="${base}/comissao"`, t('aj.comissao'), esc(rateLbl))}
         ${ajRow(`href="${base}/config/oferta"`, t('aj.offer'), partner.offer ? esc(partner.offer) : t('aj.offer.none'))}
+        ${ajRow(`href="${base}/config/reservas"`, t('bk.title'), partner.bookingPhone ? esc(partner.bookingPhone) : t('bk.none'))}
         ${ajRow(`href="${base}/comissao/dias"`, t('aj.days'), nBo ? String(nBo) : '')}
         ${ajRow(`href="${base}/config/d1"`, t('aj.d1'), t(partner.j1Enabled ? 'aj.on' : 'aj.off'))}
         ${ajRow(`href="${base}/config/qr"`, t('aj.qr'))}</ul>
@@ -1307,7 +1313,7 @@ export function spaceView(space, tab = 'painel') {
     visitas: visitsCard(t('pd.all'), visits, true),
     pagamentos: `${qrLine}${payHero}${planBlock(space, c, lang)}<a class="card ios-row no-print" href="${base}/importar"><span style="flex:1;min-width:0"><b>${t('aj.import')}</b><br><small class="hint">${t('imp.row.hint')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a><div class="pd-cols"><div class="pd-side">${payHistory}${chartCard}</div><div class="pd-side">${docsCard}${inssCard}${adjustmentsCard(adjustments, city, lang)}</div></div>`,
     equipe: teamHtml(space),
-    config: { oferta: setOffer, d1: setJ1, qr: setQr, relatorios: setReport }[gsub] || ajustesList,
+    config: { oferta: setOffer, reservas: setBooking, d1: setJ1, qr: setQr, relatorios: setReport }[gsub] || ajustesList,
     comissao: (() => {   // v126 → v128 : espace « Comissão » en liste, une page par réglage
       if (tab !== 'comissao') return '';
       if (csub === 'sim') return (space.simView = simulatorView(space, null, { embedded: true })).html;
@@ -1332,7 +1338,7 @@ export function spaceView(space, tab = 'painel') {
     })(),
   }[tab];
   // Titre et retour des sous-pages : « ‹ Ajustes » (ou « ‹ Comissão ») et leur propre grand titre.
-  const SUBT = { oferta: 'aj.offer', d1: 'aj.d1', qr: 'aj.qr', relatorios: 'aj.report', sim: 'cm.sub.sim', regras: 'cm.sub.rules', turbo: 'cm.sub.turbo', fiel: 'cm.sub.loyal', taxa: 'aj.c.taxa', tc: 'aj.c.tc', bonus: 'aj.c.bonus', dias: 'aj.days' };
+  const SUBT = { oferta: 'aj.offer', reservas: 'bk.title', d1: 'aj.d1', qr: 'aj.qr', relatorios: 'aj.report', sim: 'cm.sub.sim', regras: 'cm.sub.rules', turbo: 'cm.sub.turbo', fiel: 'cm.sub.loyal', taxa: 'aj.c.taxa', tc: 'aj.c.tc', bonus: 'aj.c.bonus', dias: 'aj.days' };
   const subHead = tab === 'equipe' ? [`${base}/config`, 'ios.back.settings', 'aj.equipe']
     : tab === 'comissao' ? (SUBT[csub] ? [`${base}/comissao`, 'aj.comissao', SUBT[csub]] : [`${base}/config`, 'ios.back.settings', 'aj.comissao'])
     : tab === 'config' && SUBT[gsub] ? [`${base}/config`, 'ios.back.settings', SUBT[gsub]] : null;
@@ -1496,6 +1502,15 @@ export function spaceView(space, tab = 'painel') {
         j1b.disabled = true;
         try { if (!(await store.partnerSetJ1(key, !on))) throw new Error(); ctx.refresh(tRaw(on ? 'j1.p.cut.done' : 'j1.p.enable.done')); }
         catch { j1b.disabled = false; notify(tRaw('err.generic')); }
+      };
+      const bookForm = root.querySelector('#bookform');   // v235
+      if (bookForm) bookForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const typed = bookForm.querySelector('#bk-phone').value.trim();
+        const phone = typed ? phoneValue(bookForm, 'bk-phone') : '';
+        if (typed && !phone) { notify(tRaw('phone.err')); return; }
+        const ok = await store.setBookingPhone(key, phone).catch(() => false);
+        if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
       };
       const offerForm = root.querySelector('#offer');
       if (offerForm) offerForm.onsubmit = async (e) => {

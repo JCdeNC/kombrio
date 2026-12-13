@@ -5611,4 +5611,9 @@ export default {
   "reco.msg.g2p": "Olá! Sou guia e levo clientes até vocês. Uso a Kombrio para registrar as comissões dos guias: cada venda anotada, o cálculo automático, um só Pix e todos os comprovantes. Vale a pena conhecer: {link}",
   "tu.p.present.5.pub": "Enregistré comme « guide présent » : la commission suit votre règle et va entièrement au guide. Avec le J+1 activé, vous payez le jour même et le guide est payé le jour ouvré suivant.",
   "tu.p.pay.1.pub": "Dans « Aujourd'hui », touchez « Payer par Pix » : le total est déjà calculé.",
+  "bk.title": "Numéro de réservation",
+  "bk.text": "Le WhatsApp qui reçoit les demandes de réservation. Il peut être différent de celui du gérant.",
+  "bk.label": "WhatsApp des réservations",
+  "bk.hint": "Facultatif. Pour l'instant, seuls vous, votre équipe et Kombrio voyez ce numéro. Laissez vide pour le retirer.",
+  "bk.none": "aucun",
 };

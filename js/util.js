@@ -323,12 +323,16 @@ export const DIAL_CODES = [
 ];
 const flag = (cc) => cc.replace(/./g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
 // Champ « indicatif + numéro ». name : nom du champ final (ex. « phone »), lu ensuite avec phoneValue().
-export function phoneField(id, label, otherLabel = 'Outro') {
+// v235 : value (« +55 21900000000 ») préremplit le champ ; optional = peut rester vide.
+export function phoneField(id, label, otherLabel = 'Outro', { value = '', optional = false } = {}) {
+  const [cc0, num0] = value ? String(value).replace('+', '').split(' ') : ['55', ''];
+  const known = DIAL_CODES.some(([, code]) => code === cc0);
+  let picked = false;   // +1 est à la fois US et CA : une seule ligne choisie
   return `<div class="field"><label for="${id}">${label}</label>
     <div class="phone-row"><select id="${id}-cc" name="${id}-cc" aria-label="${label}">
-      ${DIAL_CODES.map(([cc, code]) => `<option value="${code}">${flag(cc)} +${code}</option>`).join('')}
-      <option value="">${otherLabel} (+…)</option></select>
-    <input id="${id}" name="${id}" type="tel" required autocomplete="tel-national" inputmode="tel" placeholder="21 90000-0000"></div></div>`;
+      ${DIAL_CODES.map(([cc, code]) => { const on = known && !picked && code === cc0; if (on) picked = true; return `<option value="${code}"${on ? ' selected' : ''}>${flag(cc)} +${code}</option>`; }).join('')}
+      <option value=""${known ? '' : ' selected'}>${otherLabel} (+…)</option></select>
+    <input id="${id}" name="${id}" type="tel"${optional ? '' : ' required'} autocomplete="${optional ? 'off' : 'tel-national'}" inputmode="tel" placeholder="21 90000-0000" value="${esc(known ? num0 || '' : value)}"></div></div>`;
 }
 // Numéro au format international « +55 21900000000 », ou '' s'il n'est pas valable (8 à 15 chiffres au total).
 export function phoneValue(form, id) {
@@ -338,7 +342,8 @@ export function phoneValue(form, id) {
   if (!cc || raw.startsWith('+')) {
     const d = onlyDigits(raw);
     const known = DIAL_CODES.map(([, c]) => c).sort((a, b) => b.length - a.length).find((c) => d.startsWith(c));
-    code = known || d.slice(0, 2); num = d.slice(code.length);
+    // v235 : indicatif hors liste écrit avec une espace (« +420 123… ») : on garde celui qui est écrit.
+    code = known || (raw.match(/^\+(\d{1,4})\s/) || [])[1] || d.slice(0, 2); num = d.slice(code.length);
   }
   // Le 0 national (ex. 06… en France, 021… au Brésil) ne s'écrit pas en international, sauf en Italie.
   if (code !== '39') num = num.replace(/^0+/, '');

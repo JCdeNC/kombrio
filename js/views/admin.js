@@ -1,7 +1,7 @@
 // Administration (français, passable en portugais) : validations, paiements, reversements, partenaires, villes.
 // Accès réservé au compte qui a le rôle « admin » dans la base (le tout premier créé ici).
 import { t, tRaw, getLang, LANGS } from '../i18n.js';
-import { esc, money, cents, parseCents, fmtMoment, fmtDay, qrSvg, appLink, notify, confirmTwice, validTaxId, fmtTaxId, onlyDigits } from '../util.js';
+import { esc, money, cents, parseCents, fmtMoment, fmtDay, qrSvg, appLink, notify, confirmTwice, validTaxId, fmtTaxId, onlyDigits, phoneField, phoneValue } from '../util.js';
 import { releveAdmin } from './admin-releve.js';
 import { payoutVisitsTable } from './payout-statement.js';   // v219 : relevé d'un virement ligne par ligne
 import * as store from '../store.js';
@@ -1566,6 +1566,7 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
               <div class="field" style="flex:1"><label>${t('admin.part.photo')}</label><input type="file" name="photo" accept="image/*"></div>
             </div>
             <div class="field"><label>${t('admin.part.address')}</label><input name="address" value="${esc(p.address)}" placeholder="${t('admin.part.address.ph')}"></div>
+            ${phoneField(`bk-${p.id}`, t('bk.title'), t('phone.other'), { value: p.bookingPhone, optional: true })}
             <button class="btn small">${t('admin.part.save')}</button>
           </form>
 `)}
@@ -1690,10 +1691,12 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
       root.querySelectorAll('.pdetails').forEach((form) => {
         form.onsubmit = async (e) => {
           e.preventDefault();
-          const file = form.photo.files[0];
+          const file = form.photo.files[0]; const bkId = `bk-${form.dataset.id}`;   // v235 : numéro de réservation
+          const typed = form.elements[bkId].value.trim(); const bookingPhone = typed ? phoneValue(form, bkId) : '';
+          if (typed && !bookingPhone) { notify(tRaw('phone.err')); return; }
           try {
             const photo = file ? await photoToJpeg(file) : undefined;
-            await store.setPartnerDetails(form.dataset.id, { photo, address: form.address.value.trim() });
+            await store.setPartnerDetails(form.dataset.id, { photo, address: form.address.value.trim(), bookingPhone });
             ctx.refresh(tRaw('admin.part.saved'));
           } catch { notify(tRaw('err.generic')); }
         };
