@@ -1566,7 +1566,8 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
               <div class="field" style="flex:1"><label>${t('admin.part.photo')}</label><input type="file" name="photo" accept="image/*"></div>
             </div>
             <div class="field"><label>${t('admin.part.address')}</label><input name="address" value="${esc(p.address)}" placeholder="${t('admin.part.address.ph')}"></div>
-            ${phoneField(`bk-${p.id}`, t('bk.title'), t('phone.other'), { value: p.bookingPhone, optional: true })}
+            <div class="field"><label>${t('bk.mode')}</label><select name="bkmode"><option value="">${t('bk.todo')}</option>${store.BOOKING_MODES.map((k) => `<option value="${k}"${k === p.bookingMode ? ' selected' : ''}>${t(`bk.m.${k}`)}</option>`).join('')}</select></div>
+            ${phoneField(`bk-${p.id}`, t('bk.label'), t('phone.other'), { value: p.bookingPhone, optional: true })}
             <button class="btn small">${t('admin.part.save')}</button>
           </form>
 `)}
@@ -1696,7 +1697,7 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
           if (typed && !bookingPhone) { notify(tRaw('phone.err')); return; }
           try {
             const photo = file ? await photoToJpeg(file) : undefined;
-            await store.setPartnerDetails(form.dataset.id, { photo, address: form.address.value.trim(), bookingPhone });
+            await store.setPartnerDetails(form.dataset.id, { photo, address: form.address.value.trim(), bookingMode: form.bkmode.value, bookingPhone: form.bkmode.value === 'none' ? '' : bookingPhone });
             ctx.refresh(tRaw('admin.part.saved'));
           } catch { notify(tRaw('err.generic')); }
         };

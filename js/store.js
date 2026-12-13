@@ -10,6 +10,9 @@ import { randomToken } from './util.js';
 export const DEMO = false;
 export const SHARE = { platform: 0.2, guide: 0.8 };
 // v210 : activités (script 132). v216 (script 137) : bar, bijouterie, bien-être, spectacle, autre.
+// v238 : faut-il réserver ? Réponse proposée selon le type (même règle que booking_mode_for dans la base, script 152).
+export const BOOKING_MODES = ['required', 'optional', 'none'];
+export const BOOKING_FOR = { activity: 'required', boat: 'required', flight: 'required', wellness: 'required', show: 'required', transport: 'required', restaurant: 'optional', bar: 'optional', shop: 'none', jewelry: 'none' };
 export const PARTNER_TYPES = ['restaurant', 'bar', 'shop', 'jewelry', 'activity', 'boat', 'flight', 'wellness', 'show', 'transport', 'other'];
 
 // Chaque application garde sa propre session (un guide et l'admin peuvent être connectés sur le même ordinateur).
@@ -50,6 +53,7 @@ const toPartner = (r) => r && ({
   photo: r.photo || '', address: r.address || '', reportToken: r.report_token || '', managerToken: r.manager_token || '',
   lang: r.lang || 'pt', validatedAt: r.validated_at || '', rateTc: Number(r.rate_tc) || 0, rateAgency: Number(r.rate_agency) || 0, groupId: r.group_id || null, ownership: r.ownership === 'franchise' ? 'franchise' : 'own',
   isTest: !!r.is_test, activationCode: r.activation_code || '', managerName: r.manager_name || '', managerEmail: r.manager_email || '',
+  bookingMode: r.booking_mode || '',   // v238 : required | optional | none | '' (pas encore répondu)
   bookingPhone: r.booking_phone || '',   // v235 : numéro pour les réservations (peut être différent de celui du gérant)
   managerPhone: r.manager_phone || '', commissionRate: r.commission_rate == null ? 0.1 : Number(r.commission_rate), termsVersion: r.terms_version || '', termsAcceptedAt: r.terms_accepted_at || '', termsSha: r.terms_sha256 || '', circleEnabled: !!r.circle_enabled, founderUntil: r.founder_until || '',
   // v66 : ancien QR caisse actif ou coupé ; photo de l'addition obligatoire (personnel) à partir de ce montant.
@@ -253,10 +257,10 @@ export async function signUpGuide({ email, password, name, phone, license, cityI
 }
 
 // Premier accès du gérant d'un partenaire : le code d'activation relie le compte à l'établissement.
-export async function signUpPartner({ email, password, code, name, phone, bookingPhone = '', terms }) {
+export async function signUpPartner({ email, password, code, name, phone, bookingPhone = '', bookingMode = '', terms }) {
   const { data, error } = await sb.auth.signUp({
     email, password,
-    options: { data: { role: 'partner', code: code.trim().toUpperCase(), name, phone, booking_phone: bookingPhone, terms }, emailRedirectTo: location.href.split('#')[0] },
+    options: { data: { role: 'partner', code: code.trim().toUpperCase(), name, phone, booking_phone: bookingPhone, booking_mode: bookingMode, terms }, emailRedirectTo: location.href.split('#')[0] },
   });
   if (error && signupWait(error)) return false;
   if (error) throw new Error(error.message.includes('registered') ? 'exists' : 'code');
@@ -324,10 +328,10 @@ export async function adminContadorSet(id, status) {
   return check(await sb.rpc('admin_contador_set', { p_id: id, p_status: status }));
 }
 // v89 : un établissement s'inscrit lui-même (établissement + accès du gérant), puis l'administrateur le valide.
-export async function signUpPartnerSelf({ email, password, partnerName, partnerType, city, area, address, taxId, name, phone, bookingPhone = '', terms, lang, accountantRef = '', accountantShare = false }) {
+export async function signUpPartnerSelf({ email, password, partnerName, partnerType, city, area, address, taxId, name, phone, bookingPhone = '', bookingMode = '', terms, lang, accountantRef = '', accountantShare = false }) {
   const { data, error } = await sb.auth.signUp({
     email, password,
-    options: { data: { role: 'partner_signup', origin: getOrigin() || null, partner_name: partnerName, partner_type: partnerType, city, area, address, tax_id: taxId, name, phone, booking_phone: bookingPhone, terms, lang,
+    options: { data: { role: 'partner_signup', origin: getOrigin() || null, partner_name: partnerName, partner_type: partnerType, city, area, address, tax_id: taxId, name, phone, booking_phone: bookingPhone, booking_mode: bookingMode, terms, lang,
       ...(accountantRef ? { accountant_ref: accountantRef, accountant_share: !!accountantShare } : {}) },
       emailRedirectTo: location.href.split('#')[0] },
   });
@@ -518,15 +522,16 @@ export async function addPartner(p) {
   }));
 }
 // Photo (JPEG réduite) et adresse, pour la vitrine du client.
-export async function setPartnerDetails(partnerId, { photo, address, bookingPhone }) {
+export async function setPartnerDetails(partnerId, { photo, address, bookingPhone, bookingMode }) {
   const row = { address: address || null };
   if (bookingPhone !== undefined) row.booking_phone = bookingPhone || null;   // v235
+  if (bookingMode !== undefined) row.booking_mode = bookingMode || null;   // v238
   if (photo !== undefined) row.photo = photo || null;
   check(await sb.from('partners').update(row).eq('id', partnerId));
 }
-// v235 (script 150) : numéro de réservation, réglé par le gérant ; vide = aucun.
-export async function setBookingPhone(managerToken, phone) {
-  return check(await sb.rpc('partner_set_booking_phone', { p_manager_token: managerToken, p_phone: phone || '' }));
+// v238 (script 152) : faut-il réserver, et à quel numéro — réglé par le gérant (« none » = pas de numéro).
+export async function setBooking(managerToken, mode, phone) {
+  return check(await sb.rpc('partner_set_booking', { p_manager_token: managerToken, p_mode: mode, p_phone: phone || '' }));
 }
 export async function renewManagerToken(partnerId) {
   check(await sb.from('partners').update({ manager_token: `G-${randomToken(32)}` }).eq('id', partnerId));

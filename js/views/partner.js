@@ -103,14 +103,28 @@ export async function partnerHome(params, ctx) {
   };
 }
 
-// v237 : numéro de réservation demandé dès l'inscription. Case « le même que le gérant » cochée d'office : toujours rempli, sans effort.
-const bookingAsk = (x) => `<div class="field"><label style="font-weight:400;display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="${x}-bksame" checked style="width:auto;margin-top:4px">
+// v238 : « Les clients doivent-ils réserver ? » — réponse proposée selon le type, que l'établissement corrige.
+// v237 : le numéro de réservation est demandé dès l'inscription, sauf si l'on vient directement ; case « le même que le gérant » cochée.
+const modeField = (id, value = '') => `<div class="field"><label for="${id}">${t('bk.mode')}</label><select id="${id}" name="${id}" required>
+          <option value="">${t('bk.choose')}</option>${store.BOOKING_MODES.map((k) => `<option value="${k}"${k === value ? ' selected' : ''}>${t(`bk.m.${k}`)}</option>`).join('')}</select></div>`;
+const bookingAsk = (x) => `<div id="${x}-bkwrap" hidden><div class="field"><label style="font-weight:400;display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="${x}-bksame" checked style="width:auto;margin-top:4px">
           <span><b>${t('bk.same.title')}</b><br><span class="hint">${t('bk.same')}</span></span></label></div>
-        <div id="${x}-bkbox" hidden>${phoneField(`${x}-bk`, t('bk.label'), t('phone.other'), { optional: true })}<p class="hint" style="margin-top:-6px">${t('bk.other.hint')}</p></div>`;
-const bookingMount = (root, x) => { const c = root.querySelector(`#${x}-bksame`); const b = root.querySelector(`#${x}-bkbox`);
-  c.onchange = () => { b.hidden = c.checked; if (!c.checked) b.querySelector('input').focus(); }; };
-// Le numéro à enregistrer, ou '' si le champ séparé n'est pas valable.
-const bookingRead = (form, x, managerPhone) => (form.querySelector(`#${x}-bksame`).checked ? managerPhone : phoneValue(form, `${x}-bk`));
+        <div id="${x}-bkbox" hidden>${phoneField(`${x}-bk`, t('bk.label'), t('phone.other'), { optional: true })}<p class="hint" style="margin-top:-6px">${t('bk.other.hint')}</p></div></div>`;
+const bookingMount = (root, x) => {
+  const q = (k) => root.querySelector(`#${x}-${k}`); const c = q('bksame'); const b = q('bkbox'); const mode = q('bkmode'); const type = q('type');
+  const sync = () => { q('bkwrap').hidden = !mode.value || mode.value === 'none'; };
+  c.onchange = () => { b.hidden = c.checked; if (!c.checked) b.querySelector('input').focus(); };
+  let own = false;   // réponse choisie par la personne : le type ne la change plus
+  mode.onchange = () => { own = !!mode.value; sync(); };
+  if (type) type.onchange = () => { if (!own) { mode.value = store.BOOKING_FOR[type.value] || ''; sync(); } };
+  sync();
+};
+// { mode, phone }, ou null si le numéro séparé n'est pas valable.
+const bookingRead = (form, x, managerPhone) => {
+  const mode = form.querySelector(`#${x}-bkmode`).value; if (mode === 'none') return { mode, phone: '' };
+  const phone = form.querySelector(`#${x}-bksame`).checked ? managerPhone : phoneValue(form, `${x}-bk`);
+  return phone ? { mode, phone } : null;
+};
 
 // Premier accès : code d'activation, responsable, e-mail, mot de passe, conditions générales.
 export async function activateView([code = ''], ctx) {
@@ -128,6 +142,7 @@ export async function activateView([code = ''], ctx) {
           <div class="field"><label for="a-name">${t('pm.name')}</label><input id="a-name" name="name" required autocomplete="name"></div>
           ${phoneField('a-phone', t('guide.signup.phone'), t('phone.other'))}
         </div>
+        ${modeField('a-bkmode')}
         ${bookingAsk('a')}
         <div class="field"><label for="a-email">${t('auth.email')}</label><input id="a-email" name="email" type="email" required autocomplete="email"></div>
         <div class="grid2">
@@ -146,13 +161,13 @@ export async function activateView([code = ''], ctx) {
         const f = Object.fromEntries(new FormData(e.target));
         const phone = phoneValue(e.target, 'a-phone');
         if (!phone) { notify(tRaw('phone.err')); return; }
-        const bookingPhone = bookingRead(e.target, 'a', phone);
-        if (!bookingPhone) { notify(tRaw('bk.err')); return; }
+        const bk = bookingRead(e.target, 'a', phone);
+        if (!bk) { notify(tRaw('bk.err')); return; }
         const button = e.target.querySelector('button');
         button.disabled = true;
         try {
           const ready = await store.signUpPartner({
-            email: f.email.trim(), password: f.password, code: f.code, name: f.name.trim(), phone, bookingPhone, terms: TERMS_VERSION,
+            email: f.email.trim(), password: f.password, code: f.code, name: f.name.trim(), phone, bookingPhone: bk.phone, bookingMode: bk.mode, terms: TERMS_VERSION,
           });
           ctx.go('', tRaw(ready ? 'pm.activate.done' : 'pm.activate.confirm'));
         } catch (err) {
@@ -178,8 +193,8 @@ export async function signupView(params, ctx) {
         <h2>${t('ps.place')}</h2>
         <div class="field"><label for="s-pname">${t('np.name')}</label><input id="s-pname" name="partnerName" required maxlength="120"></div>
         <div class="grid2">
-          <div class="field"><label for="s-type">${t('np.type')}</label><select id="s-type" name="partnerType">
-            ${store.PARTNER_TYPES.map((k) => `<option value="${k}">${t(`ptype.${k}`)}</option>`).join('')}</select></div>
+          <div class="field"><label for="s-type">${t('np.type')}</label><select id="s-type" name="partnerType" required>
+            <option value="">${t('bk.choose')}</option>${store.PARTNER_TYPES.map((k) => `<option value="${k}">${t(`ptype.${k}`)}</option>`).join('')}</select></div>
           <div class="field"><label for="s-city">${t('ps.city')}</label><select id="s-city" name="city" required>
             ${cities.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
         </div>
@@ -187,6 +202,7 @@ export async function signupView(params, ctx) {
           <div class="field"><label for="s-area">${t('ps.area')}</label><input id="s-area" name="area" required maxlength="120"></div>
           <div class="field"><label for="s-tax">${t('ps.taxid')}</label><input id="s-tax" name="taxId" inputmode="numeric" maxlength="20"></div>
         </div>
+        ${modeField('s-bkmode')}
         <div class="field"><label for="s-addr">${t('ps.address')}</label><input id="s-addr" name="address" maxlength="200" autocomplete="street-address"></div>
         <h2>${t('ps.manager')}</h2>
         <div class="grid2">
@@ -214,14 +230,14 @@ export async function signupView(params, ctx) {
         if (tax && !validTaxId(tax)) { notify(tRaw('ps.err.taxid')); return; }
         const phone = phoneValue(e.target, 's-phone');
         if (!phone) { notify(tRaw('phone.err')); return; }
-        const bookingPhone = bookingRead(e.target, 's', phone);
-        if (!bookingPhone) { notify(tRaw('bk.err')); return; }
+        const bk = bookingRead(e.target, 's', phone);
+        if (!bk) { notify(tRaw('bk.err')); return; }
         const button = e.target.querySelector('button');
         button.disabled = true;
         try {
           const ready = await store.signUpPartnerSelf({
             email: f.email.trim(), password: f.password, partnerName: f.partnerName.trim(), partnerType: f.partnerType, city: f.city,
-            area: f.area.trim(), address: f.address.trim(), taxId: tax, name: f.name.trim(), phone, bookingPhone, terms: TERMS_VERSION, lang: getLang(),
+            area: f.area.trim(), address: f.address.trim(), taxId: tax, name: f.name.trim(), phone, bookingPhone: bk.phone, bookingMode: bk.mode, terms: TERMS_VERSION, lang: getLang(),
             accountantRef: refb.ref, accountantShare: f.accountantShare === 'on',
           });
           ctx.go('', tRaw(ready ? 'ps.done' : 'ps.confirm'));
@@ -1191,8 +1207,10 @@ export function spaceView(space, tab = 'painel') {
         <button type="button" class="btn ${partner.j1Enabled ? 'ghost' : 'secondary'} small" id="j1-toggle" data-on="${partner.j1Enabled ? '1' : ''}">${t(partner.j1Enabled ? 'j1.p.cut' : 'j1.p.enable')}</button>
       </div>`;
   // v235 : numéro de réservation (facultatif, peut être différent de celui du gérant).
-  const setBooking = `<form class="card" id="bookform"><h2>${t('bk.title')}</h2><p>${t('bk.text')}</p>
-        ${phoneField('bk-phone', t('bk.label'), t('phone.other'), { value: partner.bookingPhone, optional: true })}
+  const setBooking = `<form class="card" id="bookform"><h2>${t('bk.title')}</h2>
+        ${modeField('bk-mode', partner.bookingMode)}
+        <div id="bk-box"${!partner.bookingMode || partner.bookingMode === 'none' ? ' hidden' : ''}><p>${t('bk.text')}</p>
+        ${phoneField('bk-phone', t('bk.label'), t('phone.other'), { value: partner.bookingPhone, optional: true })}</div>
         <p class="hint" style="margin:0 0 10px">${t('bk.hint')}</p>
         <button class="btn block">${t('common.save')}</button></form>`;
   const setOffer = `<form class="card" id="offer">
@@ -1270,7 +1288,7 @@ export function spaceView(space, tab = 'painel') {
       <h2 class="ios-sec">${t('aj.sec.shop')}</h2><ul class="ios-list">
         ${ajRow(`href="${base}/comissao"`, t('aj.comissao'), esc(rateLbl))}
         ${ajRow(`href="${base}/config/oferta"`, t('aj.offer'), partner.offer ? esc(partner.offer) : t('aj.offer.none'))}
-        ${ajRow(`href="${base}/config/reservas"`, t('bk.title'), partner.bookingPhone ? esc(partner.bookingPhone) : t('bk.none'))}
+        ${ajRow(`href="${base}/config/reservas"`, t('bk.title'), partner.bookingMode ? t(`bk.s.${partner.bookingMode}`) : t('bk.todo'))}
         ${ajRow(`href="${base}/comissao/dias"`, t('aj.days'), nBo ? String(nBo) : '')}
         ${ajRow(`href="${base}/config/d1"`, t('aj.d1'), t(partner.j1Enabled ? 'aj.on' : 'aj.off'))}
         ${ajRow(`href="${base}/config/qr"`, t('aj.qr'))}</ul>
@@ -1521,12 +1539,13 @@ export function spaceView(space, tab = 'painel') {
         catch { j1b.disabled = false; notify(tRaw('err.generic')); }
       };
       const bookForm = root.querySelector('#bookform');   // v235
+      if (bookForm) bookForm.querySelector('#bk-mode').onchange = (e) => { bookForm.querySelector('#bk-box').hidden = !e.target.value || e.target.value === 'none'; };
       if (bookForm) bookForm.onsubmit = async (e) => {
         e.preventDefault();
-        const typed = bookForm.querySelector('#bk-phone').value.trim();
-        const phone = typed ? phoneValue(bookForm, 'bk-phone') : '';
-        if (typed && !phone) { notify(tRaw('phone.err')); return; }
-        const ok = await store.setBookingPhone(key, phone).catch(() => false);
+        const mode = bookForm.querySelector('#bk-mode').value;
+        const phone = mode === 'none' ? '' : phoneValue(bookForm, 'bk-phone');
+        if (mode !== 'none' && !phone) { notify(tRaw('bk.err')); return; }
+        const ok = await store.setBooking(key, mode, phone).catch(() => false);
         if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
       };
       const offerForm = root.querySelector('#offer');
