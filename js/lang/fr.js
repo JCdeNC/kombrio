@@ -5616,4 +5616,8 @@ export default {
   "bk.label": "WhatsApp des réservations",
   "bk.hint": "Facultatif. Pour l'instant, seuls vous, votre équipe et Kombrio voyez ce numéro. Laissez vide pour le retirer.",
   "bk.none": "aucun",
+  "bk.same.title": "Même WhatsApp pour les réservations",
+  "bk.same": "Décochez si un autre numéro reçoit les réservations.",
+  "bk.other.hint": "Vous pourrez le changer plus tard dans Réglages.",
+  "bk.err": "Vérifiez le WhatsApp des réservations.",
 };

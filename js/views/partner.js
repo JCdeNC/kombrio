@@ -103,6 +103,15 @@ export async function partnerHome(params, ctx) {
   };
 }
 
+// v237 : numéro de réservation demandé dès l'inscription. Case « le même que le gérant » cochée d'office : toujours rempli, sans effort.
+const bookingAsk = (x) => `<div class="field"><label style="font-weight:400;display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="${x}-bksame" checked style="width:auto;margin-top:4px">
+          <span><b>${t('bk.same.title')}</b><br><span class="hint">${t('bk.same')}</span></span></label></div>
+        <div id="${x}-bkbox" hidden>${phoneField(`${x}-bk`, t('bk.label'), t('phone.other'), { optional: true })}<p class="hint" style="margin-top:-6px">${t('bk.other.hint')}</p></div>`;
+const bookingMount = (root, x) => { const c = root.querySelector(`#${x}-bksame`); const b = root.querySelector(`#${x}-bkbox`);
+  c.onchange = () => { b.hidden = c.checked; if (!c.checked) b.querySelector('input').focus(); }; };
+// Le numéro à enregistrer, ou '' si le champ séparé n'est pas valable.
+const bookingRead = (form, x, managerPhone) => (form.querySelector(`#${x}-bksame`).checked ? managerPhone : phoneValue(form, `${x}-bk`));
+
 // Premier accès : code d'activation, responsable, e-mail, mot de passe, conditions générales.
 export async function activateView([code = ''], ctx) {
   // v111 : plus de code à taper. Sans code dans le lien → inscription du partenaire (#/parceria) ;
@@ -119,6 +128,7 @@ export async function activateView([code = ''], ctx) {
           <div class="field"><label for="a-name">${t('pm.name')}</label><input id="a-name" name="name" required autocomplete="name"></div>
           ${phoneField('a-phone', t('guide.signup.phone'), t('phone.other'))}
         </div>
+        ${bookingAsk('a')}
         <div class="field"><label for="a-email">${t('auth.email')}</label><input id="a-email" name="email" type="email" required autocomplete="email"></div>
         <div class="grid2">
           <div class="field"><label for="a-pass">${t('auth.password.new')}</label><input id="a-pass" name="password" type="password" required minlength="8" autocomplete="new-password"></div>
@@ -130,16 +140,19 @@ export async function activateView([code = ''], ctx) {
         <button class="btn block">${t('pm.activate.submit')}</button>
       </form>`,
     mount(root) {
+      bookingMount(root, 'a');
       root.querySelector('#activate').onsubmit = async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
         const phone = phoneValue(e.target, 'a-phone');
         if (!phone) { notify(tRaw('phone.err')); return; }
+        const bookingPhone = bookingRead(e.target, 'a', phone);
+        if (!bookingPhone) { notify(tRaw('bk.err')); return; }
         const button = e.target.querySelector('button');
         button.disabled = true;
         try {
           const ready = await store.signUpPartner({
-            email: f.email.trim(), password: f.password, code: f.code, name: f.name.trim(), phone, terms: TERMS_VERSION,
+            email: f.email.trim(), password: f.password, code: f.code, name: f.name.trim(), phone, bookingPhone, terms: TERMS_VERSION,
           });
           ctx.go('', tRaw(ready ? 'pm.activate.done' : 'pm.activate.confirm'));
         } catch (err) {
@@ -180,6 +193,7 @@ export async function signupView(params, ctx) {
           <div class="field"><label for="s-name">${t('pm.name')}</label><input id="s-name" name="name" required autocomplete="name" maxlength="120"></div>
           ${phoneField('s-phone', t('guide.signup.phone'), t('phone.other'))}
         </div>
+        ${bookingAsk('s')}
         <div class="field"><label for="s-email">${t('auth.email')}</label><input id="s-email" name="email" type="email" required autocomplete="email"></div>
         <div class="grid2">
           <div class="field"><label for="s-pass">${t('auth.password.new')}</label><input id="s-pass" name="password" type="password" required minlength="8" autocomplete="new-password"></div>
@@ -192,6 +206,7 @@ export async function signupView(params, ctx) {
         <button class="btn block">${t('ps.submit')}</button>
       </form>`,
     mount(root) {
+      bookingMount(root, 's');
       root.querySelector('#psignup').onsubmit = async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
@@ -199,12 +214,14 @@ export async function signupView(params, ctx) {
         if (tax && !validTaxId(tax)) { notify(tRaw('ps.err.taxid')); return; }
         const phone = phoneValue(e.target, 's-phone');
         if (!phone) { notify(tRaw('phone.err')); return; }
+        const bookingPhone = bookingRead(e.target, 's', phone);
+        if (!bookingPhone) { notify(tRaw('bk.err')); return; }
         const button = e.target.querySelector('button');
         button.disabled = true;
         try {
           const ready = await store.signUpPartnerSelf({
             email: f.email.trim(), password: f.password, partnerName: f.partnerName.trim(), partnerType: f.partnerType, city: f.city,
-            area: f.area.trim(), address: f.address.trim(), taxId: tax, name: f.name.trim(), phone, terms: TERMS_VERSION, lang: getLang(),
+            area: f.area.trim(), address: f.address.trim(), taxId: tax, name: f.name.trim(), phone, bookingPhone, terms: TERMS_VERSION, lang: getLang(),
             accountantRef: refb.ref, accountantShare: f.accountantShare === 'on',
           });
           ctx.go('', tRaw(ready ? 'ps.done' : 'ps.confirm'));

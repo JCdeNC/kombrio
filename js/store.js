@@ -253,10 +253,10 @@ export async function signUpGuide({ email, password, name, phone, license, cityI
 }
 
 // Premier accès du gérant d'un partenaire : le code d'activation relie le compte à l'établissement.
-export async function signUpPartner({ email, password, code, name, phone, terms }) {
+export async function signUpPartner({ email, password, code, name, phone, bookingPhone = '', terms }) {
   const { data, error } = await sb.auth.signUp({
     email, password,
-    options: { data: { role: 'partner', code: code.trim().toUpperCase(), name, phone, terms }, emailRedirectTo: location.href.split('#')[0] },
+    options: { data: { role: 'partner', code: code.trim().toUpperCase(), name, phone, booking_phone: bookingPhone, terms }, emailRedirectTo: location.href.split('#')[0] },
   });
   if (error && signupWait(error)) return false;
   if (error) throw new Error(error.message.includes('registered') ? 'exists' : 'code');
@@ -324,10 +324,10 @@ export async function adminContadorSet(id, status) {
   return check(await sb.rpc('admin_contador_set', { p_id: id, p_status: status }));
 }
 // v89 : un établissement s'inscrit lui-même (établissement + accès du gérant), puis l'administrateur le valide.
-export async function signUpPartnerSelf({ email, password, partnerName, partnerType, city, area, address, taxId, name, phone, terms, lang, accountantRef = '', accountantShare = false }) {
+export async function signUpPartnerSelf({ email, password, partnerName, partnerType, city, area, address, taxId, name, phone, bookingPhone = '', terms, lang, accountantRef = '', accountantShare = false }) {
   const { data, error } = await sb.auth.signUp({
     email, password,
-    options: { data: { role: 'partner_signup', origin: getOrigin() || null, partner_name: partnerName, partner_type: partnerType, city, area, address, tax_id: taxId, name, phone, terms, lang,
+    options: { data: { role: 'partner_signup', origin: getOrigin() || null, partner_name: partnerName, partner_type: partnerType, city, area, address, tax_id: taxId, name, phone, booking_phone: bookingPhone, terms, lang,
       ...(accountantRef ? { accountant_ref: accountantRef, accountant_share: !!accountantShare } : {}) },
       emailRedirectTo: location.href.split('#')[0] },
   });
