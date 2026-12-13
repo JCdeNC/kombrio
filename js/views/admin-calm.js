@@ -10,7 +10,6 @@ import { openFile } from '../fileview.js';   // v208
 const loc = () => (getLang() === 'pt' ? 'pt-BR' : 'fr-FR');
 const day = (d) => (d ? fmtDay(String(d).slice(0, 10), getLang()) : '');
 const noon = (d) => new Date(`${String(d).slice(0, 10)}T12:00:00Z`);
-const short = (d) => new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(noon(d));
 const monthName = (m) => { const x = new Intl.DateTimeFormat(loc(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(noon(`${m}-15`)); return x.charAt(0).toUpperCase() + x.slice(1); };
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 const addMonths = (m, n) => { const [y, k] = m.split('-').map(Number); return new Date(Date.UTC(y, k - 1 + n, 1)).toISOString().slice(0, 7); };
@@ -54,10 +53,12 @@ export async function companyDates(agenda, proofs) {
 const period = (x) => { const m = x.due.slice(0, 7); return x.code === 'defis' ? `${Number(m.slice(0, 4)) - 1}-01` : addMonths(m, -1); };
 export const stepHref = (x) => (FILING[x.code] ? `#/declaracoes/${period(x)}/${FILING[x.code]}` : x.code === 'dte_sn' ? '#/comunicacoes' : x.code === 'capital_integralizar' ? '#/provas' : x.code === 'prolabore_estudo' ? '#/simples/prolabore' : x.link ? `#/${x.link}` : '');
 // Une ligne : la date et le nom. Au toucher, une bulle dit à quoi ça sert et ouvre la bonne page.
+// v236 : la date en pastille (jour au-dessus du mois) ; le titre garde toute la largeur, le retard est écrit dessous.
+const chip = (d) => { const p = (o) => new Intl.DateTimeFormat(loc(), { ...o, timeZone: 'UTC' }).format(noon(d)); return `<span class="sc-dd"><strong>${p({ day: 'numeric' })}</strong>${p({ month: 'short' }).replace('.', '')}</span>`; };
 export function dateRow(x, open) {
   const href = stepHref(x); const done = x.status === 'done'; const n = daysTo(x.due);
-  return `<details class="sc-row${done ? ' done' : n < 0 ? ' late' : ''}"${open ? ' open' : ''}><summary><span class="sc-dd">${short(x.due)}</span><b>${name(x)}</b>${done ? `<em>${t('sc.done')}</em>` : n < 0 ? `<em>${when(x.due)}</em>` : ''}<i aria-hidden="true"></i></summary>
-    <div class="sc-bub">${why(x) ? `<p>${why(x)}</p>` : ''}<p class="sc-mut">${done ? t('sc.doneon', { d: day(x.done_at || x.due) }) : when(x.due)}</p>
+  return `<details class="sc-row${done ? ' done' : n < 0 ? ' late' : ''}"${open ? ' open' : ''}><summary>${chip(x.due)}<b>${name(x)}${done ? `<small>${t('sc.done')}</small>` : n < 0 ? `<small>${when(x.due)}</small>` : ''}</b><i aria-hidden="true"></i></summary>
+    <div class="sc-bub">${why(x) ? `<p>${why(x)}</p>` : ''}${!done && n < 0 ? '' : `<p class="sc-mut">${done ? t('sc.doneon', { d: day(x.done_at || x.due) }) : when(x.due)}</p>`}
       ${done ? '' : `<p class="sc-acts">${href ? `<a class="btn small" href="${esc(href)}">${t(FILING[x.code] ? 'sc.start' : 'sc.open')}</a>` : ''}${x.id && !FILING[x.code] && n <= 7 ? `<button type="button" class="btn small ghost" data-sc-done="${x.id}" data-due="${esc(x.due)}">${t('sc.mark')}</button>` : ''}</p>`}</div></details>`;
 }
 export const fold = (title, rows, n, open) => (rows ? `<details class="sc-fold"${open ? ' open' : ''}><summary><b>${title}</b>${n === '' ? '' : `<span>${n}</span>`}</summary>${rows}</details>` : '');
