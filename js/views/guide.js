@@ -1098,7 +1098,7 @@ async function badgeView(me, city) {
       <div class="bd-foot">kombrio</div>
     </div>`;
   return {
-    html: `<style media="print">@page { size: 54mm 85.6mm; margin: 0; } body { background: #fff; } body * { visibility: hidden; } .badge-sheet, .badge-sheet * { visibility: visible; } .badge-sheet { position: absolute; left: 0; top: 0; margin: 0; display: block; } .bdg { border: 0; border-radius: 0; page-break-after: always; break-after: page; }</style>${back}
+    html: `<style media="print">@page { size: A4 landscape; margin: 0; } html, body { height: 209mm; margin: 0; overflow: hidden; background: #fff; } body * { visibility: hidden; } .badge-sheet, .badge-sheet * { visibility: visible; } .badge-sheet { position: fixed; inset: 0; width: 297mm; height: 209mm; margin: 0; display: flex; flex-wrap: nowrap; gap: 12mm; align-items: center; justify-content: center; } .bdg { flex: none; zoom: 1; border: .2mm solid #B8C4C9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }</style>${back}
       <div class="ios-head no-print"><h1 class="ios-title">${t('bdg.title')}</h1><p class="hint">${t('bdg.intro')}</p></div>
       <form class="card no-print" id="bdg-name">
         <h2>1. ${t('bdg.name.title')}</h2>
