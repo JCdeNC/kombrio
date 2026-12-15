@@ -34,6 +34,7 @@ import { plansAdmin } from './admin-plans.js';
 
 import { TABS, PRIORITY, adminShell, mountAdminShell, foldCards } from './admin-nav.js';
 import { openFile } from '../fileview.js';   // v208
+import { pagePdf, pdfButton } from '../pdf.js';   // v242 : vrais PDF (l'impression ne marche pas dans l'app iPhone)
 
 // v201 : retour sur l'Admin après 15 s ailleurs (banque, Asaas, Authenticator) : les écrans d'argent se rechargent seuls,
 // sauf si une saisie est en cours (champ actif ou modifié). Plus besoin de fermer l'app pour voir le nouvel état.
@@ -847,7 +848,7 @@ async function payoutStatementAdmin(id) {
       </table></div>` : ''}
       <div class="row no-print" style="margin-top:10px"><button class="btn secondary" id="po-print">${t('report.print')}</button></div>
     </div>`,
-    mount(root) { root.querySelector('#po-print').onclick = () => window.print(); },
+    mount(root) { root.querySelector('#po-print').onclick = (e) => pdfButton(e.currentTarget, () => pagePdf(root), `kombrio-pagamento-${id}.pdf`); },
   };
 }
 

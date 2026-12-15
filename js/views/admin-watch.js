@@ -4,6 +4,7 @@ import { t, tRaw, getLang } from '../i18n.js';
 import { esc, fmtDay, fmtMoment, notify } from '../util.js';
 import { tip } from './shared.js';
 import * as store from '../store.js';
+import { pagePdf, pdfButton } from '../pdf.js';   // v242 : vrais PDF (l'impression ne marche pas dans l'app iPhone)
 
 const L = () => getLang();
 const day = (d) => (d ? fmtDay(String(d).slice(0, 10), L()) : '');
@@ -56,7 +57,7 @@ async function dossier(rest) {
     mount(root, ctx) {
       const f = root.querySelector('#ve-per'); f.onsubmit = (e) => { e.preventDefault(); ctx.go(`veille/dossier/${f.elements.a.value}/${f.elements.b.value}`); };
       wireSnap(root);
-      root.querySelector('#ve-print').onclick = () => window.print();
+      root.querySelector('#ve-print').onclick = (e) => pdfButton(e.currentTarget, () => pagePdf(root), `kombrio-dossie-veille-${from}-${to}.pdf`);
       const c = root.querySelector('#ve-copies'); c.onclick = async () => { c.disabled = true;
         const cards = root.querySelectorAll('.ve-dos');
         for (let n = 0; n < d.items.length; n += 1) { const i = d.items[n]; if (!i.snap_hash) continue; const r = await store.adminWatchSnap(i.id).catch(() => null);
