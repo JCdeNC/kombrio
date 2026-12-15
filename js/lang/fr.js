@@ -3698,6 +3698,8 @@ export default {
   "ac.unignore": "Remettre à classer",
   "ac.pick": "Choisir le compte…",
   "ac.note": "Note (facultatif)",
+  "ac.suggest": "Compte habituel proposé : {a}. Vérifie et confirme.",
+  "fr.immo.hint": "Travaux, mobilier ou ordinateur de plus de R$ 1.200 qui dure plus d'un an : choisis un compte d'immobilisation (10 ans ou 5 ans). La dépense est étalée toute seule, mois par mois.",
   "ac.remember": "Mémoriser",
   "ac.rule": "Mot reconnu",
   "ac.classify": "Classer",

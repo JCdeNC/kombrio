@@ -3698,6 +3698,8 @@ export default {
   "ac.unignore": "Voltar a classificar",
   "ac.pick": "Escolher a conta…",
   "ac.note": "Nota (opcional)",
+  "ac.suggest": "Conta habitual sugerida: {a}. Confira e confirme.",
+  "fr.immo.hint": "Obras, móveis ou computador acima de R$ 1.200 com vida útil de mais de um ano: escolha uma conta de imobilizado (10 ou 5 anos). A despesa é distribuída sozinha, mês a mês.",
   "ac.remember": "Memorizar",
   "ac.rule": "Palavra reconhecida",
   "ac.classify": "Classificar",

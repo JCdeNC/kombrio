@@ -247,8 +247,9 @@ async function banque(ov, accounts, lang) {
           ${l.status === 'classified' ? `<div class="hint">→ ${esc(name(l.account))}${l.rule ? ` · ${t('ac.rule.by', { p: esc(l.rule) })}` : ''}${l.note ? ` · ${esc(l.note)}` : ''}
               ${l.closed ? '' : ` <a href="#" data-unclass="${esc(l.id)}">${t('ac.unclass')}</a>`}</div>` : ''}
           ${l.status === 'ignored' ? `<div class="hint">${esc(l.note || '')} <a href="#" data-unclass="${esc(l.id)}">${t('ac.unignore')}</a></div>` : ''}
+          ${l.status === 'pending' && l.suggest ? `<div class="hint" style="margin-top:6px">${t('ac.suggest', { a: name(l.suggest) })}</div>` : ''}
           ${l.status === 'pending' ? `<form class="ac-cl row" data-id="${esc(l.id)}" style="gap:6px;flex-wrap:wrap;align-items:flex-end;margin-top:6px">
-              <select name="account" required style="min-width:220px"><option value="">${t('ac.pick')}</option>${opt(accounts, lang, '', (a) => a.code !== '1.1.1.01')}</select>
+              <select name="account" required style="min-width:220px"><option value="">${t('ac.pick')}</option>${opt(accounts, lang, l.suggest || '', (a) => a.code !== '1.1.1.01')}</select>
               <input name="note" placeholder="${esc(tRaw('ac.note'))}" maxlength="300" style="flex:1;min-width:120px">
               <label class="hint" style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="remember" checked>${t('ac.remember')}</label>
               <input name="rule" value="${esc(guessPattern(l))}" maxlength="80" style="max-width:150px" aria-label="${esc(tRaw('ac.rule'))}">
@@ -492,7 +493,8 @@ async function frais(ov, accounts, lang) {
   const last = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
   const list = await store.accExpensesList(`${m}-01`, last);
   const active = list.filter((x) => x.status === 'active');
-  const cats = accounts.filter((a) => a.analytic && a.active && a.kind === 'despesa' && !['4.1.1.02', '4.1.1.03', '4.1.1.05'].includes(a.code));
+  const cats = accounts.filter((a) => a.analytic && a.active && ((a.kind === 'despesa' && !['4.1.1.02', '4.1.1.03', '4.1.1.05', '4.1.1.11'].includes(a.code))
+    || ['1.2.3.01', '1.2.3.02', '1.2.3.03'].includes(a.code)));   // v243 : immobilisations (amorties toutes seules)
   const name = (code) => { const a = accounts.find((x) => x.code === code); return a ? accName(a, lang) : code; };
   const byCat = {}; active.forEach((x) => { byCat[x.account] = (byCat[x.account] || 0) + Number(x.cents); });
   const total = active.reduce((t, x) => t + Number(x.cents), 0);
@@ -504,6 +506,7 @@ async function frais(ov, accounts, lang) {
         <div class="field"><label>${t('ac.amount')}</label><input name="amount" inputmode="numeric" data-money required placeholder="0,00"></div>
         <div class="field"><label>${t('fr.cat')}</label><select name="account" required><option value="">${t('ac.pick')}</option>${cats.map((a) => `<option value="${esc(a.code)}">${esc(accName(a, lang))}</option>`).join('')}</select></div>
       </div>
+      <p class="hint">${t('fr.immo.hint')}</p>
       <div class="field"><label>${t('fr.paidby')}</label>
         <div class="row" style="gap:14px;flex-wrap:wrap">${['bank', 'partner', 'cash'].map((k, i) => `<label style="display:inline-flex;gap:6px;align-items:center;font-weight:400;white-space:nowrap;margin:0"><input type="radio" name="paidBy" value="${k}"${i === 0 ? ' checked' : ''} style="width:auto;margin:0">${t(`fr.by.${k}`)}</label>`).join('')}</div>
         <p class="hint">${t('fr.by.hint')}</p></div>
