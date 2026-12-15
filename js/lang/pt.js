@@ -1521,7 +1521,7 @@ export default {
   'bdg.front': 'Frente do crachá',
   'bdg.back': 'Verso do crachá',
   'bdg.until': 'válido até {date}',
-  'bdg.print': 'Imprimir ou salvar em PDF',
+  'bdg.print': 'Gerar o PDF',
   'bdg.test': 'Ver o que a loja vê',
   'bdg.print.hint': 'Para um crachá durável, leve o PDF a uma gráfica que imprime cartões em PVC (formato CR80, 54 × 86 mm), ou imprima em papel e plastifique.',
   'bdg.photo.title': 'Minha foto',

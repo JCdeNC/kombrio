@@ -161,7 +161,7 @@ export default {
   'bdg.photo.err': 'The photo could not be saved. Try another image.',
   'bdg.photo.hint': "A face selfie, from the front, well lit, without sunglasses or cap. It appears on the badge and is checked at the venue: Kombrio approves each photo.",
   'bdg.photo.title': 'My photo',
-  'bdg.print': 'Print or save as PDF',
+  'bdg.print': 'Generate PDF',
   'bdg.print.hint': 'For a durable badge, take the PDF to a print shop that prints PVC cards (CR80 format, 54 × 86 mm), or print it on paper and laminate it.',
   'bdg.test': 'See what the shop sees',
   'bdg.title': 'My Kombrio badge',

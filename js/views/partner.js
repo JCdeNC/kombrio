@@ -17,6 +17,7 @@ import { blackoutCard, mountBlackoutCard, blackoutToday } from './blackouts.js';
 import { plansView, canUse, lockHtml } from './plans.js';
 import { planBlock, planPayView } from './plan-pay.js';
 import { partnerStatementView, dossierView } from './statements.js';
+import { pagePdf, pdfButton } from '../pdf.js';   // v241 : vrais PDF (l'impression ne marche pas dans l'app iPhone)
 import { companyEntryCard, companyView, groupInviteView } from './company.js';
 import { signupRefBanner, partnerAccountantView } from './accountants.js';
 import { rulesCard, mountRulesCard, boostCard, mountBoostCard, loyalCard, mountLoyalCard } from './boosts.js';
@@ -1562,7 +1563,7 @@ export function spaceView(space, tab = 'painel') {
         if (!ok) { notify(tRaw('err.generic')); return; }
         ctx.refresh(tRaw('common.saved'));
       };
-      const pr = root.querySelector('#print'); if (pr) pr.onclick = () => window.print();
+      const pr = root.querySelector('#print'); if (pr) pr.onclick = (e) => pdfButton(e.currentTarget, () => pagePdf(root.querySelector('#qrcard')), 'kombrio-qr.pdf');
       const un = root.querySelector('#unlink');
       if (un) un.onclick = (e) => {
         e.preventDefault();
@@ -1972,7 +1973,7 @@ function reportBlock(space0, month, base, accFeat = null) {
     // base = « p/<code>/relatorio » (gérant) ou « r/<lien> » (comptable).
     if (docLink) docLink.href = base.startsWith('r/') ? `#/${base}/demonstrativo/${m}` : `#/${base.replace(/\/relatorio$/, '')}/demonstrativo/${m}`;
     root.querySelector('#month').onchange = (e) => ctx.go(`${base}/${e.target.value}`);
-    root.querySelector('#pdf').onclick = () => window.print();
+    root.querySelector('#pdf').onclick = (e) => pdfButton(e.currentTarget, () => pagePdf(root), `kombrio-relatorio-${month || ''}.pdf`);
     if (xlsOk) root.querySelector('#csv').onclick = () => {
       const num = (n) => (n == null ? '' : (n / 100).toFixed(2).replace('.', ','));
       const cell = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
@@ -2182,7 +2183,7 @@ function docPage(space, sel, closings, back) {
     mount(root, ctx) {
       const vs = root.querySelector('#doc-v');
       if (vs) vs.onchange = (e) => { location.hash = `${location.hash.replace(/\/demonstrativo\/.*$/, '')}/demonstrativo/${e.target.value}`; };
-      root.querySelector('#doc-pdf').onclick = () => window.print();
+      root.querySelector('#doc-pdf').onclick = (e) => pdfButton(e.currentTarget, () => pagePdf(root), 'kombrio-documento.pdf');
       root.querySelector('#doc-csv').onclick = () => {
         const num = (n) => (n == null ? '' : (n / 100).toFixed(2).replace('.', ','));
         const cell = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;

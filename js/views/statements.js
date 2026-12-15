@@ -1,6 +1,7 @@
 // v171 : relevés à télécharger (PDF par l'impression, Excel) — partenaire, guide, dossier du comptable. Même mise en page A4.
 // Jamais de CPF ni de clé Pix ; pas de client dans le relevé du guide ni dans le dossier du comptable.
 import { t, tRaw, getLang } from '../i18n.js';
+import { pagePdf, pdfButton } from '../pdf.js';   // v241 : vrais PDF (l'impression ne marche pas dans l'app iPhone)
 import { esc, cents, fmtDay, fmtTaxId, notify, locale } from '../util.js';
 import * as store from '../store.js';
 import { LOGO_K } from '../icons.js';
@@ -29,7 +30,7 @@ const bar = (months, m, xls, extra = '') => `<div class="card no-print stm-bar">
 // Nom du fichier PDF proposé par le navigateur = titre de la page.
 function mountBar(root, ctx, base, code, sheets) {
   root.querySelector('#st-m').onchange = (e) => ctx.go(`${base}/${e.target.value}`);
-  root.querySelector('#st-pdf').onclick = () => { const old = document.title; document.title = code; window.print(); setTimeout(() => { document.title = old; }, 1500); };
+  root.querySelector('#st-pdf').onclick = (e) => pdfButton(e.currentTarget, () => pagePdf(root), `${code || 'kombrio'}.pdf`);   // v241
   const x = root.querySelector('#st-xls');
   if (x) x.onclick = async () => {
     x.disabled = true;

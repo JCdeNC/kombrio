@@ -1521,7 +1521,7 @@ export default {
   'bdg.front': 'Recto du badge',
   'bdg.back': 'Verso du badge',
   'bdg.until': "valide jusqu'au {date}",
-  'bdg.print': 'Imprimer ou enregistrer en PDF',
+  'bdg.print': 'Générer le PDF',
   'bdg.test': 'Voir ce que voit la boutique',
   'bdg.print.hint': 'Pour un badge solide, apportez le PDF à un imprimeur de cartes PVC (format CR80, 54 × 86 mm), ou imprimez sur papier et plastifiez.',
   'bdg.photo.title': 'Ma photo',

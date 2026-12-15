@@ -161,7 +161,7 @@ export default {
   'bdg.photo.err': 'No se pudo guardar la foto. Pruebe con otra imagen.',
   'bdg.photo.hint': "Un selfie de frente, bien iluminado, sin gafas de sol ni gorra. Aparece en la credencial y se verifica en el establecimiento: Kombrio valida cada foto.",
   'bdg.photo.title': 'Mi foto',
-  'bdg.print': 'Imprimir o guardar en PDF',
+  'bdg.print': 'Generar el PDF',
   'bdg.print.hint': 'Para una credencial duradera, lleve el PDF a una imprenta que imprima tarjetas de PVC (formato CR80, 54 × 86 mm), o imprímala en papel y plastifíquela.',
   'bdg.test': 'Ver lo que ve la tienda',
   'bdg.title': 'Mi credencial Kombrio',

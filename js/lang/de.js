@@ -54,7 +54,7 @@ export default {
   'bdg.photo.err': 'Das Foto konnte nicht gespeichert werden. Versuchen Sie ein anderes Bild.',
   'bdg.photo.hint': "Ein Selfie von vorn, gut beleuchtet, ohne Sonnenbrille oder Kappe. Es erscheint auf dem Ausweis und wird im Betrieb geprüft: Kombrio bestätigt jedes Foto.",
   'bdg.photo.title': 'Mein Foto',
-  'bdg.print': 'Drucken oder als PDF speichern',
+  'bdg.print': 'PDF erstellen',
   'bdg.print.hint': 'Für einen haltbaren Ausweis bringen Sie das PDF in eine Druckerei, die PVC-Karten druckt (Format CR80, 54 × 86 mm), oder drucken Sie es auf Papier und laminieren Sie es.',
   'bdg.test': 'Ansicht des Geschäfts zeigen',
   'bdg.title': 'Mein Kombrio-Ausweis',

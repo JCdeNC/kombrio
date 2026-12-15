@@ -4,6 +4,7 @@
 // À la fin : une phrase, un exemple calculé, « Valider et enregistrer » (fonctions de réglage existantes), la grille en PDF.
 // Demande hors menu : envoyée à l'Admin (alerte « other »), construite seulement si au moins 3 établissements la demandent.
 import { t, tRaw, getLang } from '../i18n.js';
+import { pagePdf, pdfButton } from '../pdf.js';   // v241 : vrais PDF (l'impression ne marche pas dans l'app iPhone)
 import { esc, notify, parseCents, cents, fmtDay, todayIn } from '../util.js';
 import * as store from '../store.js';
 import { LOGO_K } from '../icons.js';
@@ -184,6 +185,6 @@ export function gradeView(space) {
         <p class="hint" style="margin:12px 0 0">${t('q.g.note')}</p>
       </section>
       <button type="button" class="btn block no-print" id="q-print">${t('q.g.print')}</button>`,
-    mount(root) { root.querySelector('#q-print').onclick = () => window.print(); },
+    mount(root) { root.querySelector('#q-print').onclick = (e) => pdfButton(e.currentTarget, () => pagePdf(root), 'kombrio-questionario.pdf'); },
   };
 }
