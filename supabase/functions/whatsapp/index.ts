@@ -4,7 +4,7 @@
 // Trois usages :
 //  1. GET  ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…  → Meta vérifie l'adresse du webhook.
 //  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus (journal seulement, pour l'instant).
-//  3. POST { action: 'check' | 'hello' | 'register' | 'subscribe', to? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
+//  3. POST { action: 'check' | 'hello' | 'text' | 'register' | 'subscribe', to?, text? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
 // Secrets : WHATSAPP_TOKEN (clé permanente de l'utilisateur système kombrio-api, déjà en place),
@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     // 3. Tests par un administrateur.
     if (!(await isAdmin(req))) return json({ error: 'forbidden' }, 403);
     if (!token) return json({ error: 'not_configured', detail: 'WHATSAPP_TOKEN manquant' }, 503);
-    const { action, to } = JSON.parse(raw || '{}');
+    const { action, to, text } = JSON.parse(raw || '{}');
     const meta = (path: string, init: RequestInit = {}) =>
       fetch(`${GRAPH}/${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
 
@@ -93,6 +93,15 @@ Deno.serve(async (req) => {
       return json(await meta(`${phoneId}/messages`, {
         method: 'POST',
         body: JSON.stringify({ messaging_product: 'whatsapp', to: dest, type: 'template', template: { name: 'hello_world', language: { code: 'en_US' } } }),
+      }));
+    }
+    if (action === 'text') {
+      // Texte libre : accepté par Meta seulement dans les 24 h qui suivent un message reçu de ce destinataire.
+      const dest = String(to ?? '').replace(/\D/g, '');
+      if (!/^\d{10,15}$/.test(dest) || !String(text ?? '').trim()) return json({ error: 'to_text' }, 400);
+      return json(await meta(`${phoneId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ messaging_product: 'whatsapp', to: dest, type: 'text', text: { body: String(text).slice(0, 4000) } }),
       }));
     }
     if (action === 'register') {
