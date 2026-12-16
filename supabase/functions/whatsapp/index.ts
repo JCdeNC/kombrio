@@ -1,14 +1,14 @@
 // Fonction Supabase « whatsapp » (étape 1 de la réservation par WhatsApp, 15/12/2026).
-// Relie Kombrio à l'app Meta « Kombrio Reservas » (API Cloud de WhatsApp). Pour l'instant : numéro de TEST de Meta.
+// Relie Kombrio à l'app Meta « Kombrio Reservas » (API Cloud de WhatsApp). Numéro « Kombrio Reservas » +55 21 92037-6881 (16/12).
 //
 // Trois usages :
 //  1. GET  ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…  → Meta vérifie l'adresse du webhook.
 //  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus (journal seulement, pour l'instant).
-//  3. POST { action: 'check' | 'hello', to? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
+//  3. POST { action: 'check' | 'hello' | 'register' | 'subscribe', to? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
 // Secrets : WHATSAPP_TOKEN (clé permanente de l'utilisateur système kombrio-api, déjà en place),
-//           WHATSAPP_PHONE_ID (1474782362390443, numéro de test), plus tard WHATSAPP_VERIFY_TOKEN et WHATSAPP_APP_SECRET.
+//           WHATSAPP_PIN (6 chiffres, vérification en deux étapes du numéro), plus tard WHATSAPP_VERIFY_TOKEN et WHATSAPP_APP_SECRET.
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -46,7 +46,9 @@ async function signed(body: string, header: string | null, secret: string): Prom
 Deno.serve(async (req) => {
   try {
     const token = Deno.env.get('WHATSAPP_TOKEN');
-    const phoneId = Deno.env.get('WHATSAPP_PHONE_ID') ?? '1474782362390443';
+    // Numéro « Kombrio Reservas » +55 21 92037-6881 (compte WhatsApp 1697165698461130), pas un secret.
+    const phoneId = '1556644757527738';
+    const wabaId = '1697165698461130';
     const u = new URL(req.url);
 
     // 1. Vérification du webhook par Meta.
@@ -92,6 +94,16 @@ Deno.serve(async (req) => {
         method: 'POST',
         body: JSON.stringify({ messaging_product: 'whatsapp', to: dest, type: 'template', template: { name: 'hello_world', language: { code: 'en_US' } } }),
       }));
+    }
+    if (action === 'register') {
+      // Active le numéro sur l'API Cloud (statut « En attente » → « Connecté »). PIN à 6 chiffres = secret WHATSAPP_PIN.
+      const pin = Deno.env.get('WHATSAPP_PIN') ?? '';
+      if (!/^\d{6}$/.test(pin)) return json({ error: 'not_configured', detail: 'WHATSAPP_PIN (6 chiffres) manquant' }, 503);
+      return json(await meta(`${phoneId}/register`, { method: 'POST', body: JSON.stringify({ messaging_product: 'whatsapp', pin }) }));
+    }
+    if (action === 'subscribe') {
+      // Abonne l'app Kombrio Reservas aux événements du compte WhatsApp (messages reçus → webhook).
+      return json(await meta(`${wabaId}/subscribed_apps`, { method: 'POST' }));
     }
     return json({ error: 'action' }, 400);
   } catch (e) {
