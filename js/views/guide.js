@@ -19,7 +19,7 @@ import { boostWhen } from './boosts.js';
 import { broadcastGate, broadcastBanners, mountBroadcastBanners } from './broadcast.js';
 import { WEEKLY_OPTION } from '../config.js';
 import { scanQr } from './partner.js';
-import { reservationsCard, mountReservations } from './reservations.js';   // v244
+import { reservationsCard, mountReservations, questionsCard, mountQuestions } from './reservations.js';   // v244
 import { ic, bento, LOGO_K } from '../icons.js';   // v146 : refonte Bento   // v131 : scanner du crachá (rattacher un guide à un groupe)
 import { openFile, saveFile } from '../fileview.js';   // v208
 import { badgePdf, pagePdf, pdfButton } from '../pdf.js';   // v240-v241 : vrais PDF (l'impression ne marche pas dans l'app iPhone)
@@ -908,7 +908,7 @@ async function stayView(me, city, stayId) {
   const recs = await store.stayRecs(stay.id).catch(() => undefined);   // v216 : recommandations de ce client
   const partnerName = (id) => partners.find((p) => p.id === id)?.name || '?';
   // v244 (script 154) : réservations par WhatsApp pour ce client ; les lieux recommandés au client d'abord.
-  const [book, resList] = await Promise.all([store.stayBookable(stay.token), store.stayReservations(stay.token)]);
+  const [book, resList, qList] = await Promise.all([store.stayBookable(stay.token), store.stayReservations(stay.token), store.stayQuestions(stay.token)]);   // v248 : questions
   const recOn = new Set((recs && recs.recs ? recs.recs : []).map((r) => r.partner_id));
   const bookList = partners.filter((p) => book[p.id]).sort((a, b) => (recOn.has(b.id) ? 1 : 0) - (recOn.has(a.id) ? 1 : 0) || a.name.localeCompare(b.name));
   const clientLink = appLink('client', `c/${stay.token}`);
@@ -949,11 +949,13 @@ async function stayView(me, city, stayId) {
       </div>
       ${recs ? `<a class="card ios-row" href="#/sejour/${esc(stay.id)}/recos" style="text-decoration:none;color:inherit"><span style="flex:1;min-width:0"><b>${t('rec.g.card', { n: recs.recs.length })}</b><br>
         <small class="hint">${t(valid ? 'rec.g.card.hint' : 'rec.g.card.ended')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a>` : ''}
-      <div class="card" id="res-card"><h2>${t('res.title')}</h2>
+      <div class="card" id="res-card"><h2>${t('res.title.q')}</h2>
         ${reservationsCard(resList, { asGuide: true })}
+        ${questionsCard(qList, { asGuide: true })}
         ${valid && bookList.length ? `<div class="row" style="gap:8px;align-items:flex-end;margin-top:8px">
           <div class="field" style="margin:0;flex:1"><label for="res-pick">${t('res.g.pick')}</label><select id="res-pick">${bookList.map((p) => `<option value="${esc(p.id)}" data-kind="${esc(book[p.id])}">${recOn.has(p.id) ? '★ ' : ''}${esc(p.name)}</option>`).join('')}</select></div>
-          <button type="button" class="btn small" id="res-new" data-book="${esc(bookList[0].id)}" data-kind="${esc(book[bookList[0].id])}">${t('res.g.new')}</button></div>`
+          <button type="button" class="btn small" id="res-new" data-book="${esc(bookList[0].id)}" data-kind="${esc(book[bookList[0].id])}">${t('res.g.new')}</button></div>
+          <button type="button" class="btn small secondary" id="q-new" data-ask="${esc(bookList[0].id)}" style="margin-top:8px">${t('pq.g.new')}</button>`
           : `<p class="hint">${t(valid ? 'res.g.none' : 'res.g.ended')}</p>`}</div>
       ${canLink ? splitCard(split, city, lang) : `<div class="card">
         <h2>${t('guide.stay.visits')}</h2>
@@ -969,8 +971,9 @@ async function stayView(me, city, stayId) {
       ${guideTabs(me, 'clientes')}`,
     mount(root) {
       const rp = root.querySelector('#res-pick');
-      if (rp) rp.onchange = () => { const b = root.querySelector('#res-new'); b.dataset.book = rp.value; b.dataset.kind = rp.selectedOptions[0].dataset.kind; };
+      if (rp) rp.onchange = () => { const b = root.querySelector('#res-new'); b.dataset.book = rp.value; b.dataset.kind = rp.selectedOptions[0].dataset.kind; root.querySelector('#q-new').dataset.ask = rp.value; };
       mountReservations(root, { token: stay.token, by: 'guide', stay, city, partners, list: resList, refresh: () => location.reload() });
+      mountQuestions(root, { token: stay.token, by: 'guide', partners, list: qList, refresh: () => location.reload() });   // v248
       const lf = root.querySelector('#link-form');
       const doLink = async (code) => {
         const r = await store.linkActor(stay.id, code).catch(() => null);

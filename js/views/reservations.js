@@ -101,3 +101,80 @@ export function mountReservations(root, { token, by, stay, city, partners, list,
     }, 20000);
   }
 }
+
+// ---------- v248 (script 156) : poser une question à un établissement, par Kombrio Reservas (WhatsApp) ----------
+// La personne écrit dans sa langue ; l'établissement reçoit la question en portugais et répond par WhatsApp ;
+// la réponse s'affiche ici, traduite. Le numéro de l'établissement n'est jamais montré.
+const Q_OPEN = ['new', 'sent'];
+const Q_BADGE = { answered: 'ok', failed: 'bad' };
+const Q_ERRS = ['stay', 'ended', 'empty', 'long', 'partner', 'pending', 'limit', 'auth'];
+
+export function askButton(id) {
+  return `<button type="button" class="btn small secondary" data-ask="${esc(id)}">${t('pq.ask')}</button>`;
+}
+
+export function questionsCard(list, { asGuide = false } = {}) {
+  if (!list || !list.length) return '';
+  const item = (q) => `<li>
+    <div class="spread"><b>${esc(q.partner)}</b><span class="badge ${Q_BADGE[q.status] || ''}">${t(`pq.s.${q.status}`)}</span></div>
+    <div class="hint">❓ ${esc(q.question)}${asGuide ? ` · ${t(q.by === 'guide' ? 'res.by.guide' : 'res.by.client')}` : ''}</div>
+    ${q.answer ? `<div class="q-answer">💬 ${esc(q.answer).replace(/\n/g, '<br>')}
+      ${asGuide && q.answer_pt && q.answer_pt !== q.answer ? `<div class="hint">(${esc(q.answer_pt)})</div>` : ''}</div>` : ''}
+  </li>`;
+  return `<h3 class="q-head">${t('pq.title')}</h3><ul class="list">${list.map(item).join('')}</ul>${list.some((q) => Q_OPEN.includes(q.status)) ? `<p class="hint">${t('pq.wait.hint')}</p>` : ''}`;
+}
+
+function openAsk({ partner, onSend }) {
+  const box = document.createElement('div');
+  box.className = 'overlay';
+  box.setAttribute('role', 'dialog');
+  box.innerHTML = `<form class="card" style="width:min(460px,100%);max-height:92vh;overflow:auto;margin:0">
+    <h2 style="margin-top:0">${t('pq.form.title', { name: partner.name })}</h2>
+    <div class="field"><label for="qf-text">${t('pq.form.label')}</label><textarea id="qf-text" name="text" rows="4" maxlength="500" required placeholder="${esc(tRaw('pq.form.ph'))}"></textarea></div>
+    <p class="hint">${t('pq.form.hint')}</p>
+    <button class="btn block" id="qf-send">${t('pq.form.send')}</button>
+    <button type="button" class="btn block ghost" id="qf-cancel" style="margin-top:8px">${t('res.form.cancel')}</button>
+  </form>`;
+  document.body.appendChild(box);
+  const f = box.querySelector('form');
+  const close = () => box.remove();
+  box.querySelector('#qf-cancel').onclick = close;
+  box.onclick = (e) => { if (e.target === box) close(); };
+  setTimeout(() => f.text.focus(), 50);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = box.querySelector('#qf-send');
+    btn.disabled = true;
+    const r = await onSend(f.text.value.trim()).catch(() => null);
+    btn.disabled = false;
+    if (r && r.ok) { close(); notify(tRaw('pq.sent'), 'ok'); return; }
+    const why = r && Q_ERRS.includes(r.reason) ? `pq.err.${r.reason}` : 'err.generic';
+    let msg = box.querySelector('.notice');
+    if (!msg) { msg = document.createElement('div'); msg.className = 'notice bad'; f.insertBefore(msg, btn); }
+    msg.textContent = tRaw(why);
+  };
+}
+
+// Branche les boutons « Poser une question » et regarde toutes les 20 s si une réponse est arrivée.
+export function mountQuestions(root, { token, by, partners, list, refresh }) {
+  root.querySelectorAll('[data-ask]').forEach((b) => {
+    b.onclick = () => {
+      const partner = partners.find((p) => p.id === b.dataset.ask);
+      if (!partner) return;
+      openAsk({ partner, onSend: async (text) => {
+        const r = await store.questionAsk(token, { partner: partner.id, text, lang: getLang(), by });
+        if (r && r.ok) refresh();
+        return r;
+      } });
+    };
+  });
+  if ((list || []).some((q) => Q_OPEN.includes(q.status))) {
+    const sig = (l) => l.map((q) => `${q.id}:${q.status}`).join(',');
+    const before = sig(list);
+    const timer = setInterval(async () => {
+      if (!document.body.contains(root)) { clearInterval(timer); return; }
+      const now = await store.stayQuestions(token).catch(() => null);
+      if (now && sig(now) !== before) { clearInterval(timer); refresh(); }
+    }, 20000);
+  }
+}

@@ -5,8 +5,9 @@
 //  1. GET  ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…  → Meta vérifie l'adresse du webhook.
 //  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus : clics sur les boutons de réservation, autre horaire écrit.
 //  2 bis. POST { reservation, event: 'send' | 'decision' } appelé par la base (script 154) → envoie la demande / la décision du client.
+//  2 quater. POST { question } appelé par la base (script 156) → envoie la question d'un client ou d'un guide à l'établissement.
 //  2 ter. POST { demo: salle } appelé par Kombrio DÉMO → demande fictive sur le WhatsApp du restaurateur inscrit (« DEMO salle »).
-//  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'template_create' | 'templates' | 'reserva' | 'reserva_botoes' | 'register' | 'webhook' | 'subscribe', to?, text?, p? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
+//  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'template_create' | 'template_pergunta' | 'templates' | 'reserva' | 'reserva_botoes' | 'register' | 'webhook' | 'subscribe', to?, text?, p? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
 // Secrets : WHATSAPP_TOKEN (clé permanente de l'utilisateur système kombrio-api, déjà en place),
@@ -185,17 +186,37 @@ async function onIncoming(m: any, btn: string | null) {
       : `Qual horário vocês propõem para ${r.client} (${dayPt(r.day)}, ${r.people} ${r.people > 1 ? 'pessoas' : 'pessoa'})?\nResponda com uma mensagem, por exemplo: 21h30.`);
     return;
   }
-  // Texte libre : l'autre horaire, si une réservation de ce numéro attend une heure.
+  // Texte libre : réponse à une question citée (script 156), sinon l'autre horaire d'une réservation, sinon la dernière question.
   const text = m.text?.body?.trim();
   if (!text) return;
+  const quoted = m.context?.id ? await rpc('question_find_wa', { p_wa: m.context.id, p_phone: m.from, p_last: false }) : null;
+  if (quoted && (await answerQuestion(quoted, m.from, text, reply))) return;
   const wait = await rpc('reservation_find_wa', { p_wa: null, p_phone: m.from });
-  if (!wait) return;
+  if (!wait) {
+    const last = await rpc('question_find_wa', { p_wa: null, p_phone: m.from, p_last: true });
+    if (last) await answerQuestion(last, m.from, text, reply);
+    return;
+  }
   const r = await rpc('reservation_for_wa', { p_id: wait });
   if (!r?.id) return;
   const tr = r.client_lang === 'pt' ? null : await translate(text, r.client_lang);
   const res = await rpc('reservation_set', { p_id: r.id, p_from: ['asking_time'], p_status: 'proposed', p_data: { proposal_pt: text.slice(0, 300), proposal_tr: tr ? tr.slice(0, 400) : null } });
   if (res?.ok) await reply(m.from, `Obrigado! Vamos perguntar ao cliente se « ${text.slice(0, 100)} » serve e avisamos aqui. – Kombrio`);
 }
+
+// ---------- Questions aux établissements (script 156) ----------
+// Réponse écrite par le restaurateur : traduite dans la langue de la personne, enregistrée ; le guide reçoit une notification.
+async function answerQuestion(id: string, from: string, text: string, reply: (to: string, body: string) => Promise<unknown>): Promise<boolean> {
+  const q = await rpc('question_for_wa', { p_id: id });
+  if (!q?.id || q.wa_phone !== from) return false;
+  const tr = q.client_lang === 'pt' ? null : await translate(text, q.client_lang);
+  const res = await rpc('question_set', { p_id: q.id, p_from: ['sent', 'answered'], p_status: 'answered',
+    p_data: { answer_pt: text.slice(0, 1000), answer_tr: tr ? tr.slice(0, 1200) : null } });
+  if (!res?.ok) return false;
+  if (q.status === 'sent') await reply(from, `Obrigado! Sua resposta foi enviada para ${q.client}${q.client_lang === 'pt' ? '' : ', traduzida no idioma dele(a)'}. – Kombrio`);
+  return true;
+}
+const oneLine = (x: string) => String(x ?? '').replace(/\s+/g, ' ').trim();
 
 // Appelant autorisé pour les tests : la clé service (bouton « Test » du tableau de bord) ou un compte administrateur.
 async function isAdmin(req: Request): Promise<boolean> {
@@ -269,6 +290,29 @@ Deno.serve(async (req) => {
     // 2 ter. Kombrio DÉMO : envoyer les demandes en attente de la salle (appel depuis la démo, sans compte).
     if (typeof body.demo === 'string' && /^[a-z0-9-]{2,20}$/.test(body.demo)) {
       return new Response(JSON.stringify(await demoSend(body.demo)), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
+    if (typeof body.question === 'string' && /^[0-9a-f-]{36}$/.test(body.question)) {
+      if (!token) return json({ error: 'not_configured' }, 503);
+      const q = await rpc('question_for_wa', { p_id: body.question });
+      if (!q?.id) return json({ error: 'unknown' }, 404);
+      if (q.status !== 'new') return json({ ok: false, status: q.status });
+      const qPt = q.client_lang === 'pt' ? null : await translate(q.question, 'pt');
+      const lang = DEMO_LANG[q.client_lang] || 'português';
+      const txt = `Olá, ${q.partner}! ${q.client}, cliente indicado por ${q.guide}, pergunta:\n\n❓ ${qPt || q.question}`
+        + (qPt ? `\n\n🌍 (escrito em ${lang} e traduzido pela Kombrio)` : '')
+        + '\n\nResponda aqui mesmo com uma mensagem: a Kombrio entrega a resposta ao cliente' + (qPt ? ', traduzida.' : '.');
+      const send = (payload: Record<string, unknown>) => waSend(token, q.wa_phone, payload);
+      // Texte simple si le restaurateur nous a écrit dans les 24 h ; sinon le modèle « pergunta_cliente » approuvé par Meta.
+      let out = await send({ type: 'text', text: { body: txt.slice(0, 4000) } });
+      if (!out.body?.messages?.[0]?.id) {
+        out = await send({ type: 'template', template: { name: 'pergunta_cliente', language: { code: 'pt_BR' },
+          components: [{ type: 'body', parameters: [q.partner, q.client, q.guide, qPt || q.question].map((x) => ({ type: 'text', text: oneLine(x).slice(0, 500) })) }] } });
+      }
+      const wa = out.body?.messages?.[0]?.id;
+      await rpc('question_set', { p_id: q.id, p_from: ['new'], p_status: wa ? 'sent' : 'failed',
+        p_data: wa ? { wa_out: wa, question_pt: qPt } : { error: JSON.stringify(out.body?.error ?? out).slice(0, 500) } });
+      console.log('question send', q.id, wa ? 'ok' : JSON.stringify(out.body?.error ?? out));
+      return json({ ok: !!wa });
     }
     if (typeof body.reservation === 'string' && /^[0-9a-f-]{36}$/.test(body.reservation)) {
       if (!token) return json({ error: 'not_configured' }, 503);
@@ -370,6 +414,21 @@ Deno.serve(async (req) => {
               { type: 'QUICK_REPLY', text: 'Outro horário' },
               { type: 'QUICK_REPLY', text: 'Recusar' },
             ] },
+          ],
+        }),
+      }));
+    }
+    if (action === 'template_pergunta') {
+      // Dépose chez Meta le modèle « pergunta_cliente » (pt_BR, utilitaire) : question d'un client hors fenêtre de 24 h (script 156).
+      return json(await meta(`${wabaId}/message_templates`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'pergunta_cliente', language: 'pt_BR', category: 'UTILITY',
+          components: [
+            { type: 'HEADER', format: 'TEXT', text: 'Pergunta de um cliente – Kombrio' },
+            { type: 'BODY', text: 'Olá, {{1}}! {{2}}, cliente indicado por {{3}}, pergunta:\n\n{{4}}\n\nResponda a esta mensagem: a Kombrio entrega a resposta ao cliente, traduzida no idioma dele.',
+              example: { body_text: [['Bob Resto', 'Maria Silva', 'Ana Souza', 'Vocês têm opções vegetarianas?']] } },
+            { type: 'FOOTER', text: 'kombrio.com.br' },
           ],
         }),
       }));

@@ -1668,4 +1668,11 @@ export async function reservationRequest(token, { partner, day, time, people, no
   return check(await sb.rpc('reservation_request', { p_token: token, p_partner: partner, p_day: day, p_time: time, p_people: people, p_note: note || null, p_lang: lang, p_by: by }));
 }
 export const reservationDecide = async (token, id, accept) => check(await sb.rpc('reservation_decide', { p_token: token, p_id: id, p_accept: !!accept }));
+/* v248 : questions aux établissements par WhatsApp (script 156). Sans le 156 : liste vide. */
+export async function stayQuestions(token) {
+  const { data, error } = await sb.rpc('stay_questions', { p_token: token });
+  return error ? [] : data || [];
+}
+export const questionAsk = async (token, { partner, text, lang = 'pt', by = 'client' }) =>
+  check(await sb.rpc('question_ask', { p_token: token, p_partner: partner, p_text: text, p_lang: lang, p_by: by }));
 export async function adminReservations(days = 30) { const { data, error } = await sb.rpc('admin_reservations', { p_days: days }); return error ? [] : data || []; }
