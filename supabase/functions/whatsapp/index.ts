@@ -4,7 +4,7 @@
 // Trois usages :
 //  1. GET  ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…  → Meta vérifie l'adresse du webhook.
 //  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus (journal seulement, pour l'instant).
-//  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'template_create' | 'templates' | 'reserva' | 'register' | 'subscribe', to?, text?, p? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
+//  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'template_create' | 'templates' | 'reserva' | 'register' | 'webhook' | 'subscribe', to?, text?, p? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
 // Secrets : WHATSAPP_TOKEN (clé permanente de l'utilisateur système kombrio-api, déjà en place),
@@ -165,6 +165,13 @@ Deno.serve(async (req) => {
       const pin = Deno.env.get('WHATSAPP_PIN') ?? '';
       if (!/^\d{6}$/.test(pin)) return json({ error: 'not_configured', detail: 'WHATSAPP_PIN (6 chiffres) manquant' }, 503);
       return json(await meta(`${phoneId}/register`, { method: 'POST', body: JSON.stringify({ messaging_product: 'whatsapp', pin }) }));
+    }
+    if (action === 'webhook') {
+      // Déclare l'adresse du webhook à Meta (jeton d'app = id|secret, mot de vérification = WHATSAPP_VERIFY_TOKEN), champ « messages ».
+      const secret = Deno.env.get('WHATSAPP_APP_SECRET'), verify = Deno.env.get('WHATSAPP_VERIFY_TOKEN');
+      if (!secret || !verify) return json({ error: 'not_configured', detail: 'WHATSAPP_APP_SECRET / WHATSAPP_VERIFY_TOKEN' }, 503);
+      const q = new URLSearchParams({ object: 'whatsapp_business_account', callback_url: `${URL_}/functions/v1/whatsapp`, verify_token: verify, fields: 'messages', access_token: `${APP_ID}|${secret}` });
+      return json(await fetch(`${GRAPH}/${APP_ID}/subscriptions`, { method: 'POST', body: q }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) })));
     }
     if (action === 'subscribe') {
       // Abonne l'app Kombrio Reservas aux événements du compte WhatsApp (messages reçus → webhook).
