@@ -122,9 +122,9 @@ async function demoIncoming(m: any, btn: string): Promise<boolean> {
   const token = Deno.env.get('WHATSAPP_TOKEN');
   if (!token) return false;
   const text = String(m.text?.body ?? '').trim();
-  const reg = text.match(/^demo\s+([a-z0-9-]{2,20})$/i);
+  const reg = text.match(/^demo(?:\s+([a-z0-9-]{2,20}))?\s*$/i);   // « DEMO » seul = salle jc (celle de JC)
   if (reg) {
-    const room = reg[1].toLowerCase();
+    const room = (reg[1] || 'jc').toLowerCase();
     const st = await demoUpdate(room, (s) => { s.wa = m.from; s.wa_at = Date.now(); });
     await waSend(token, m.from, { type: 'text', text: { body: st
       ? `Olá! 👋 Este é o WhatsApp de reservas da Kombrio (demonstração).\nOs pedidos de reserva do ${DEMO_PLACE} vão chegar aqui, com botões para responder em um toque.\nVolte ao app da demonstração. 😉`
