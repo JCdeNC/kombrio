@@ -311,6 +311,14 @@ Deno.serve(async (req) => {
         } }),
       }));
     }
+    if (action === 'translate') {
+      // Essai de la traduction (Admin) : réponse brute de Hugging Face pour le premier modèle, puis le résultat final.
+      const key = Deno.env.get('HF_TOKEN') ?? '';
+      const raw = await fetch('https://router.huggingface.co/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: HF_MODELS[0], max_tokens: 100, messages: [{ role: 'user', content: `Translate into ${LANG_NAME[body.to] || 'Brazilian Portuguese'}: ${text}` }] }) })
+        .then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 600) })).catch((e) => ({ status: 0, body: String(e) }));
+      return json({ has_token: key.startsWith('hf_'), raw, result: await translate(String(text ?? ''), body.to || 'pt') });
+    }
     if (action === 'register') {
       // Active le numéro sur l'API Cloud (statut « En attente » → « Connecté »). PIN à 6 chiffres = secret WHATSAPP_PIN.
       const pin = Deno.env.get('WHATSAPP_PIN') ?? '';
