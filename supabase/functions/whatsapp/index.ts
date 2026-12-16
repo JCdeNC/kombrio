@@ -5,6 +5,7 @@
 //  1. GET  ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…  → Meta vérifie l'adresse du webhook.
 //  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus : clics sur les boutons de réservation, autre horaire écrit.
 //  2 bis. POST { reservation, event: 'send' | 'decision' } appelé par la base (script 154) → envoie la demande / la décision du client.
+//  2 ter. POST { demo: salle } appelé par Kombrio DÉMO → demande fictive sur le WhatsApp du restaurateur inscrit (« DEMO salle »).
 //  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'template_create' | 'templates' | 'reserva' | 'reserva_botoes' | 'register' | 'webhook' | 'subscribe', to?, text?, p? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
@@ -23,8 +24,8 @@ const rpc = (fn: string, args: Record<string, unknown>) =>
   fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) })
     .then(async (r) => (r.ok ? r.json() : null)).catch(() => null);
 
-// Traduction des textes libres (choix de JC le 16/12) : IA de Hugging Face (secret HF_TOKEN, Inference Providers),
-// DeepL en secours (secret DEEPL_KEY). Sans clé ou en cas d'erreur : null → on garde le texte d'origine.
+// Traduction des textes libres (choix de JC le 16/12) : DeepL API Free (secret DEEPL_KEY), puis l'IA de Hugging Face
+// en secours (secret HF_TOKEN ; il faut des crédits prépayés sur le compte HF). Sans clé ou en cas d'erreur : null → on garde le texte d'origine.
 const LANG_NAME: Record<string, string> = { pt: 'Brazilian Portuguese', fr: 'French', en: 'English', es: 'Spanish', de: 'German' };
 const HF_MODELS = ['meta-llama/Llama-3.3-70B-Instruct', 'google/gemma-3-27b-it'];
 async function translateHF(text: string, to: string): Promise<string | null> {
@@ -53,7 +54,7 @@ async function translateDeepL(text: string, to: string): Promise<string | null> 
 }
 async function translate(text: string | null | undefined, to: string): Promise<string | null> {
   if (!text || !LANG_NAME[to]) return null;
-  const out = (await translateHF(text, to)) ?? (await translateDeepL(text, to));
+  const out = (await translateDeepL(text, to)) ?? (await translateHF(text, to));   // DeepL gratuit d'abord (choix JC), IA en secours
   return out && out.trim() !== text.trim() ? out : null;   // identique = déjà dans la bonne langue
 }
 
@@ -62,8 +63,103 @@ const WEEK = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quint
 const dayPt = (d: string) => `${WEEK[new Date(`${d}T12:00:00Z`).getUTCDay()]}, ${ddmm(d)}`;
 const hourPt = (t: string) => t.replace(':', 'h');
 
+// ---------- Kombrio DÉMO (projet séparé kombrio-demo, données fictives) ----------
+// Le restaurateur envoie « DEMO <salle> » au numéro Kombrio Reservas : son numéro est noté dans la salle de démo (c'est son
+// accord pour recevoir les messages). La démo appelle ensuite cette fonction { demo: salle } : la demande fictive part sur son
+// WhatsApp, avec les boutons ; sa réponse revient dans la salle. Rien n'est écrit dans la base Kombrio.
+const DEMO_API = 'https://tfpuljlawhbxjjicibnw.supabase.co/rest/v1/rpc/';
+const DEMO_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRmcHVsamxhd2hieGpqaWNpYm53Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNjU4MDksImV4cCI6MjExMjk0MTgwOX0.gSVF-qvLpsQ-60Axgkk8kGIvglB1VaXBFgWFhRQSYAk';   // clé publique de la démo
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const demoRpc = (fn: string, body: unknown) => fetch(DEMO_API + fn, { method: 'POST', headers: { apikey: DEMO_KEY, Authorization: `Bearer ${DEMO_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+// Modifie l'état de la salle (version contrôlée, 4 essais). mut renvoie false pour ne rien changer.
+async function demoUpdate(room: string, mut: (s: any) => boolean | void): Promise<any | null> {
+  for (let i = 0; i < 4; i++) {
+    const cur = await demoRpc('demo_get', { p_room: room, p_v: -1 });
+    if (!cur) return null;
+    const st = cur.state && cur.state.visits ? cur.state : { visits: [], bookings: [], lang: 'fr', seq: 0 };
+    if (mut(st) === false) return null;
+    const res = await demoRpc('demo_save', { p_room: room, p_expected: cur.v, p_state: st });
+    if (res && !res.conflict) return st;
+  }
+  return null;
+}
+const DEMO_PLACE = 'Restaurante Sabor da Praia', DEMO_CLIENT = 'Marie', DEMO_GUIDE = 'Jean C.';
+const DEMO_LANG: Record<string, string> = { pt: 'português', fr: 'francês', en: 'inglês', es: 'espanhol', de: 'alemão' };
+const waSend = (token: string, to: string, payload: Record<string, unknown>) => fetch(`${GRAPH}/${PHONE_ID}/messages`, { method: 'POST',
+  headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', to, ...payload }) })
+  .then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) })).catch(() => ({ status: 0, body: null }));
+const plusMin = (t: string, m: number) => { const [h, mi] = t.split(':').map(Number); const x = (h * 60 + mi + m + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+
+// La démo demande l'envoi des demandes en attente de la salle (appel public, mais seulement vers un numéro qui s'est inscrit).
+async function demoSend(room: string) {
+  const token = Deno.env.get('WHATSAPP_TOKEN');
+  if (!token) return { ok: false, reason: 'token' };
+  let todo: any = null, wa = '';
+  await demoUpdate(room, (st) => {
+    todo = null; wa = st.wa || '';
+    if (!wa || !st.wa_at || Date.now() - st.wa_at > 23 * 3600e3) return false;   // fenêtre WhatsApp de 24 h
+    const b = (st.bookings || []).find((x: any) => x.status === 'pending' && !x.wa_claim);
+    if (!b) return false;
+    b.wa_claim = Date.now(); todo = { ...b, lang: st.lang || 'fr' };   // réservé avant l'envoi : jamais deux fois
+  });
+  if (!todo) return { ok: false, reason: wa ? 'nothing' : 'no_wa' };
+  const txt = `Olá, ${DEMO_PLACE}! Pedido de reserva de mesa:\n👤 Nome: ${DEMO_CLIENT}\n📅 Data: hoje\n🕐 Horário: ${hourPt(todo.time)}\n👥 Pessoas: ${todo.people}\n🧭 Indicado por: ${DEMO_GUIDE}\n🌍 Fala ${DEMO_LANG[todo.lang] || 'francês'} — a Kombrio traduz para você.\n\nPodem confirmar?`;
+  const out = await waSend(token, wa, { type: 'interactive', interactive: { type: 'button',
+    header: { type: 'text', text: 'Nova solicitação de reserva – Kombrio DEMO' }, body: { text: txt }, footer: { text: 'Demonstração · nada é real' },
+    action: { buttons: [
+      { type: 'reply', reply: { id: `d:${room}:${todo.id}:confirmar`, title: 'Confirmar' } },
+      { type: 'reply', reply: { id: `d:${room}:${todo.id}:outro`, title: 'Outro horário' } },
+      { type: 'reply', reply: { id: `d:${room}:${todo.id}:recusar`, title: 'Recusar' } },
+    ] } } });
+  const ok = !!out.body?.messages?.[0]?.id;
+  await demoUpdate(room, (st) => { const b = (st.bookings || []).find((x: any) => x.id === todo.id); if (!b) return false; b.wa_sent = ok; if (!ok) b.wa_claim = 0; });
+  return { ok };
+}
+
+// Réponses venues du WhatsApp du restaurateur pendant une démo. true = message traité ici.
+async function demoIncoming(m: any, btn: string): Promise<boolean> {
+  const token = Deno.env.get('WHATSAPP_TOKEN');
+  if (!token) return false;
+  const text = String(m.text?.body ?? '').trim();
+  const reg = text.match(/^demo\s+([a-z0-9-]{2,20})$/i);
+  if (reg) {
+    const room = reg[1].toLowerCase();
+    const st = await demoUpdate(room, (s) => { s.wa = m.from; s.wa_at = Date.now(); });
+    await waSend(token, m.from, { type: 'text', text: { body: st
+      ? `Olá! 👋 Este é o WhatsApp de reservas da Kombrio (demonstração).\nOs pedidos de reserva do ${DEMO_PLACE} vão chegar aqui, com botões para responder em um toque.\nVolte ao app da demonstração. 😉`
+      : 'Não encontramos essa demonstração. Confira o código e envie de novo.' } });
+    return true;
+  }
+  const d = btn.match(/^d:([a-z0-9-]{2,20}):(\d+):(confirmar|outro|recusar|t)(?::(\d{2}:\d{2}))?$/);
+  if (!d) return false;
+  const [, room, idS, choice, alt] = d; const id = Number(idS);
+  let before = '', b2: any = null;
+  const st = await demoUpdate(room, (s) => {
+    if (s.wa !== m.from) return false;
+    const b = (s.bookings || []).find((x: any) => x.id === id);
+    if (!b) return false;
+    before = b.status; b2 = b;
+    if (choice === 't') { if (b.status !== 'alt_ask') return false; b.status = 'alt'; b.alt = alt; b.ans = Date.now(); return; }
+    if (b.status !== 'pending') return false;   // le premier clic compte
+    b.status = choice === 'confirmar' ? 'confirmed' : choice === 'recusar' ? 'refused' : 'alt_ask'; b.ans = Date.now();
+  });
+  if (!st) { await waSend(token, m.from, { type: 'text', text: { body: `Já registramos a sua resposta (${before || 'pedido encerrado'}). Obrigado! – Kombrio DEMO` } }); return true; }
+  if (choice === 'outro') {
+    const t = b2.time;
+    await waSend(token, m.from, { type: 'interactive', interactive: { type: 'button', body: { text: `Qual horário vocês propõem para ${DEMO_CLIENT} (${b2.people} pessoas)?` },
+      action: { buttons: [plusMin(t, -60), plusMin(t, 60), plusMin(t, 90)].map((x) => ({ type: 'reply', reply: { id: `d:${room}:${id}:t:${x}`, title: hourPt(x) } })) } } });
+  } else if (choice === 't') {
+    await waSend(token, m.from, { type: 'text', text: { body: `Obrigado! Perguntamos a ${DEMO_CLIENT} se ${hourPt(alt)} serve. A resposta aparece no app. – Kombrio DEMO` } });
+  } else {
+    await waSend(token, m.from, { type: 'text', text: { body: choice === 'confirmar' ? `Obrigado! ✅ Mesa confirmada para ${DEMO_CLIENT}, hoje às ${hourPt(b2.time)}. A cliente já recebeu a resposta no idioma dela. – Kombrio DEMO` : `Obrigado pela resposta. Avisamos a cliente e o guia. – Kombrio DEMO` } });
+  }
+  return true;
+}
+
 // Message reçu d'un restaurateur : clic sur un bouton de demande, ou l'heure écrite après « Outro horário ».
 async function onIncoming(m: any, btn: string | null) {
+  if (await demoIncoming(m, String(btn ?? ''))) return;   // Kombrio DÉMO
   const token = Deno.env.get('WHATSAPP_TOKEN');
   if (!token) return;
   const reply = (to: string, body: string) => fetch(`${GRAPH}/${PHONE_ID}/messages`, { method: 'POST',
@@ -146,6 +242,7 @@ Deno.serve(async (req) => {
       }
       return new Response('forbidden', { status: 403 });
     }
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (req.method !== 'POST') return json({ error: 'method' }, 405);
 
     const raw = await req.text();
@@ -169,6 +266,10 @@ Deno.serve(async (req) => {
 
     // 3. Demande de réservation (appelée par la base, script 154) : n'agit que sur une réservation dans l'état attendu.
     const body = JSON.parse(raw || '{}');
+    // 2 ter. Kombrio DÉMO : envoyer les demandes en attente de la salle (appel depuis la démo, sans compte).
+    if (typeof body.demo === 'string' && /^[a-z0-9-]{2,20}$/.test(body.demo)) {
+      return new Response(JSON.stringify(await demoSend(body.demo)), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
     if (typeof body.reservation === 'string' && /^[0-9a-f-]{36}$/.test(body.reservation)) {
       if (!token) return json({ error: 'not_configured' }, 503);
       const meta = (path: string, init: RequestInit = {}) =>
