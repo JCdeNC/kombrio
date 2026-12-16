@@ -9,7 +9,7 @@
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
 // Secrets : WHATSAPP_TOKEN (clé permanente de l'utilisateur système kombrio-api, déjà en place),
-//           WHATSAPP_PIN (6 chiffres, vérification en deux étapes du numéro), WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET, DEEPL_KEY (traduction).
+//           WHATSAPP_PIN (6 chiffres, vérification en deux étapes du numéro), WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET, HF_TOKEN (traduction par IA, Hugging Face), DEEPL_KEY (secours, facultatif).
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -23,17 +23,38 @@ const rpc = (fn: string, args: Record<string, unknown>) =>
   fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) })
     .then(async (r) => (r.ok ? r.json() : null)).catch(() => null);
 
-// Traduction DeepL (secret DEEPL_KEY ; clé gratuite = se termine par « :fx »). Sans clé ou en cas d'erreur : texte d'origine.
+// Traduction des textes libres (choix de JC le 16/12) : IA de Hugging Face (secret HF_TOKEN, Inference Providers),
+// DeepL en secours (secret DEEPL_KEY). Sans clé ou en cas d'erreur : null → on garde le texte d'origine.
+const LANG_NAME: Record<string, string> = { pt: 'Brazilian Portuguese', fr: 'French', en: 'English', es: 'Spanish', de: 'German' };
+const HF_MODELS = ['meta-llama/Llama-3.3-70B-Instruct', 'google/gemma-3-27b-it'];
+async function translateHF(text: string, to: string): Promise<string | null> {
+  const key = Deno.env.get('HF_TOKEN');
+  if (!key) return null;
+  for (const model of HF_MODELS) {
+    const r = await fetch('https://router.huggingface.co/v1/chat/completions', { method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, temperature: 0, max_tokens: 400, messages: [
+        { role: 'system', content: `You translate short messages exchanged between a restaurant or tour business and a tourist about a booking. Translate the user's text into ${LANG_NAME[to]}. Keep times, numbers and names exactly. Reply with the translation only, no quotes, no comment. If the text is already in ${LANG_NAME[to]}, reply with it unchanged.` },
+        { role: 'user', content: text },
+      ] }), signal: AbortSignal.timeout(12000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const out = String(r?.choices?.[0]?.message?.content ?? '').trim().replace(/^["«“]+|["»”]+$/g, '').trim();
+    if (out) return out;
+  }
+  return null;
+}
 const DEEPL_LANG: Record<string, string> = { pt: 'PT-BR', fr: 'FR', en: 'EN-US', es: 'ES', de: 'DE' };
-async function translate(text: string | null | undefined, to: string): Promise<string | null> {
+async function translateDeepL(text: string, to: string): Promise<string | null> {
   const key = Deno.env.get('DEEPL_KEY');
-  if (!text || !key || !DEEPL_LANG[to]) return null;
+  if (!key) return null;
   const host = key.endsWith(':fx') ? 'https://api-free.deepl.com' : 'https://api.deepl.com';
   const r = await fetch(`${host}/v2/translate`, { method: 'POST', headers: { Authorization: `DeepL-Auth-Key ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ text: [text], target_lang: DEEPL_LANG[to] }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-  const out = r?.translations?.[0];
-  if (!out?.text) return null;
-  return String(out.detected_source_language || '').toLowerCase().startsWith(to) ? null : out.text;   // déjà dans la bonne langue
+  return r?.translations?.[0]?.text ?? null;
+}
+async function translate(text: string | null | undefined, to: string): Promise<string | null> {
+  if (!text || !LANG_NAME[to]) return null;
+  const out = (await translateHF(text, to)) ?? (await translateDeepL(text, to));
+  return out && out.trim() !== text.trim() ? out : null;   // identique = déjà dans la bonne langue
 }
 
 const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
