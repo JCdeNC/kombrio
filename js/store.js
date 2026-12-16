@@ -1637,3 +1637,19 @@ export async function adminPushDevices() { const { data, error } = await sb.rpc(
 export async function adminMonthStatement(month) { const { data, error } = await sb.rpc('admin_month_statement', { p_month: `${month}-01` }); return error ? null : data; }
 export async function adminAutoMails() { const { data, error } = await sb.rpc('admin_auto_mails'); return error ? null : data || {}; }
 export const adminAutoMailSet = async (kind, active) => check(await sb.rpc('admin_auto_mail_set', { p_kind: kind, p_active: !!active }));
+/* ---------- v244 : réservations par WhatsApp (script 154) ---------- */
+// Établissements réservables par Kombrio pour ce séjour : { [partnerId]: 'table' | 'experience' } (sans le numéro). Sans le 154 : {}.
+export async function stayBookable(token) {
+  const { data, error } = await sb.rpc('stay_bookable', { p_token: token });
+  const m = {}; if (!error) (data || []).forEach((x) => { m[x.id] = x.kind; });
+  return m;
+}
+export async function stayReservations(token) {
+  const { data, error } = await sb.rpc('stay_reservations', { p_token: token });
+  return error ? [] : data || [];
+}
+export async function reservationRequest(token, { partner, day, time, people, note = '', lang = 'pt', by = 'client' }) {
+  return check(await sb.rpc('reservation_request', { p_token: token, p_partner: partner, p_day: day, p_time: time, p_people: people, p_note: note || null, p_lang: lang, p_by: by }));
+}
+export const reservationDecide = async (token, id, accept) => check(await sb.rpc('reservation_decide', { p_token: token, p_id: id, p_accept: !!accept }));
+export async function adminReservations(days = 30) { const { data, error } = await sb.rpc('admin_reservations', { p_days: days }); return error ? [] : data || []; }

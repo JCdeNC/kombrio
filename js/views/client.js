@@ -6,6 +6,7 @@ import * as store from '../store.js';
 import { faqList } from '../faq.js';
 import { SUPABASE_URL, SUPABASE_KEY, WALLET_GOOGLE } from '../config.js';
 import { guideCard, validity, notFound, mountShowcase, recGroupsHtml, othersFolded } from './shared.js';
+import { reservationsCard, mountReservations } from './reservations.js';   // v244
 
 const LAST_KEY = 'kombrio-client-stay';
 
@@ -47,7 +48,9 @@ export async function clientView([token]) {
   // v216 (décisions JC du 09/12) : seulement les recommandations de SON guide, par catégorie (au plus N par catégorie,
   // réglé dans l'Admin) ; les autres partenaires sont repliés, noms seulement (D1). Le QR marche chez tous.
   const picked = new Set(picks.map((x) => x.partner_id));
-  const recHtml = recGroupsHtml(picks, partners, cats.list, city);
+  // v244 (script 154) : « Réserver » sur les lieux recommandés qui prennent les réservations par Kombrio ; suivi des demandes.
+  const [book, resList] = valid ? await Promise.all([store.stayBookable(token), store.stayReservations(token)]) : [{}, []];
+  const recHtml = recGroupsHtml(picks, partners, cats.list, city, book);
   const others = partners.filter((p) => !picked.has(p.id));
   const first = guide.name.split(/\s+/)[0];
 
@@ -70,6 +73,7 @@ export async function clientView([token]) {
         <p class="hint">${t('client.yourguide')}</p>
         ${guideCard(guide, city)}
       </div>
+      ${resList.length ? `<div class="card" id="res-card"><h2>${t('res.title')}</h2>${reservationsCard(resList)}</div>` : ''}
       <div class="card pick-card"><h2>${t('rec.c.title', { guide: first })}</h2>
         ${recHtml ? `<p class="hint">${t('rec.c.update', { guide: first })}</p>${recHtml}` : `<p class="hint">${t('rec.c.none', { guide: first })}</p>`}
         ${partners.some((p) => (p.offer || p.offerPromoCents) && picked.has(p.id)) ? `<p class="hint">${t('client.partners.hint')}</p>` : ''}</div>
@@ -82,6 +86,7 @@ export async function clientView([token]) {
       <div class="card"><h2>${t('help.faq.title')}</h2>${faqList('client', lang)}</div>`,
     mount(root) {
       mountShowcase(root);
+      mountReservations(root, { token, by: 'client', stay, city, partners, list: resList, refresh: () => location.reload() });
       // v216 (script 138) : mesure sans donnée personnelle — page ouverte, « Itinéraire » touché.
       store.stayTrack(token, 'open');
       root.querySelectorAll('[data-map]').forEach((a) => { a.addEventListener('click', () => store.stayTrack(token, 'map', a.dataset.map)); });

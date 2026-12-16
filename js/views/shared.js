@@ -1,4 +1,5 @@
 // Morceaux d'écran communs à plusieurs pages.
+import { bookButton } from './reservations.js';   // v244
 import { blackoutLines } from './blackouts.js';
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, initials, fmtDay, money, cents, notify, mapsLink, locale, appLink, weekdayList } from '../util.js';
@@ -156,13 +157,15 @@ export function partnerShowcase(partners, city, notes = null, opts = {}) {
         ${p.offerDays && p.offerDays.length && (p.offer || p.offerPromoCents) ? `<div class="hint"><b>${t('client.offer.days', { days: weekdayList(p.offerDays, getLang()) })}</b></div>` : ''}
         ${p.offerEnd && (p.offer || p.offerPromoCents) ? `<div class="hint">${t('client.offer.until', { day: fmtDay(p.offerEnd, getLang()) })}</div>` : ''}
         ${blackoutLines(p, 3)}
-        <a class="btn ghost small" target="_blank" rel="noopener" data-map="${esc(p.id)}" href="${esc(mapsLink(p, city.name))}">${t('client.directions')}</a>
+        <div class="row" style="gap:8px;flex-wrap:wrap">${opts.book && opts.book[p.id] ? bookButton(p.id, opts.book[p.id]) : ''}
+        <a class="btn ghost small" target="_blank" rel="noopener" data-map="${esc(p.id)}" href="${esc(mapsLink(p, city.name))}">${t('client.directions')}</a></div>
       </div>
     </article>`).join('')}</div>`;
 }
 // v216 (script 137) : les recommandations du guide, rangées par catégorie (ordre des catégories, puis ordre du guide).
 // picks = [{ partner_id, note, category }] ; cats = store.recCategories().list.
-export function recGroupsHtml(picks, partners, cats, city) {
+// v244 : book = { [partnerId]: 'table' | 'experience' } → bouton « Réserver » sur la fiche (lien client).
+export function recGroupsHtml(picks, partners, cats, city, book = null) {
   const notes = {}; picks.forEach((x) => { notes[x.partner_id] = x.note || ''; });
   const byCat = {};
   picks.forEach((x) => {
@@ -172,7 +175,7 @@ export function recGroupsHtml(picks, partners, cats, city) {
     (byCat[k] = byCat[k] || []).push(p);
   });
   return cats.filter((c) => byCat[c.key]).map((c) => `<section class="rec-group"><h3 class="rec-cat">${t(`rcat.${c.key}`)}</h3>
-    ${partnerShowcase(byCat[c.key], city, notes, { chips: false })}</section>`).join('');
+    ${partnerShowcase(byCat[c.key], city, notes, { chips: false, book })}</section>`).join('');
 }
 // v216 (D1) : les autres partenaires, repliés, noms et quartier seulement (ni photo ni offre), par ordre alphabétique.
 export function othersFolded(list) {
