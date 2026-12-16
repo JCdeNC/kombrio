@@ -1619,3 +1619,6 @@ html.fv-lock, html.fv-lock body { overflow: hidden; }
 .cq-homelink .tu-play { flex: none; width: 32px; height: 32px; }   /* v233 : flex none, sinon le rond s'étirait en ovale */
 /* v236 : accueil Admin — pastilles de même largeur (nombre et date), titres alignés ; un peu d'air avant les raccourcis */
 .sc-flatfold .sc-row > summary { min-height: 62px; } .sc-flatfold .sc-n { min-width: 44px; height: 44px; line-height: 44px; border-radius: 13px; font-size: 1.08rem; } .sc-hero + .sc-flatfold { margin-bottom: 18px; }
+
+/* v244 : « J’accepte » bien visible dans l’encadré d’un autre horaire proposé. */
+.btn.small.res-yes, body.ios .card .btn.small.res-yes { background: var(--brand); color: #fff; border-color: var(--brand); }

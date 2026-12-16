@@ -24,7 +24,7 @@ export function reservationsCard(list, { asGuide = false } = {}) {
     ${r.note ? `<div class="hint">📝 ${esc(r.note)}</div>` : ''}
     ${r.status === 'proposed' ? `<div class="notice warn" style="margin-top:6px">${t('res.proposal', { p: r.proposal || '' })}
       ${asGuide && r.proposal_pt && r.proposal_pt !== r.proposal ? `<div class="hint">(${esc(r.proposal_pt)})</div>` : ''}
-      <div class="row" style="margin-top:8px;gap:8px"><button type="button" class="btn small" data-rdec="${esc(r.id)}" data-ok="1">${t('res.accept')}</button>
+      <div class="row" style="margin-top:8px;gap:8px"><button type="button" class="btn small res-yes" data-rdec="${esc(r.id)}" data-ok="1">${t('res.accept')}</button>
       <button type="button" class="btn small secondary" data-rdec="${esc(r.id)}" data-ok="0">${t('res.decline')}</button></div></div>` : ''}
   </li>`;
   return `<ul class="list">${list.map(item).join('')}</ul>${list.some((r) => OPEN.includes(r.status)) ? `<p class="hint">${t('res.wait.hint')}</p>` : ''}`;
