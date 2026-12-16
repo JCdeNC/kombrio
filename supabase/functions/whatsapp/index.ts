@@ -4,7 +4,7 @@
 // Trois usages :
 //  1. GET  ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…  → Meta vérifie l'adresse du webhook.
 //  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus (journal seulement, pour l'instant).
-//  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'register' | 'subscribe', to?, text? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
+//  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'template_create' | 'templates' | 'reserva' | 'register' | 'subscribe', to?, text?, p? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
 // Secrets : WHATSAPP_TOKEN (clé permanente de l'utilisateur système kombrio-api, déjà en place),
@@ -80,7 +80,8 @@ Deno.serve(async (req) => {
     // 3. Tests par un administrateur.
     if (!(await isAdmin(req))) return json({ error: 'forbidden' }, 403);
     if (!token) return json({ error: 'not_configured', detail: 'WHATSAPP_TOKEN manquant' }, 503);
-    const { action, to, text } = JSON.parse(raw || '{}');
+    const body = JSON.parse(raw || '{}');
+    const { action, to, text } = body;
     const meta = (path: string, init: RequestInit = {}) =>
       fetch(`${GRAPH}/${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
 
@@ -120,6 +121,43 @@ Deno.serve(async (req) => {
       return json(await meta(`${phoneId}/whatsapp_business_profile`, {
         method: 'POST',
         body: JSON.stringify({ messaging_product: 'whatsapp', profile_picture_handle: handle, about: 'Reservas Kombrio', websites: ['https://kombrio.com.br'] }),
+      }));
+    }
+    if (action === 'template_create') {
+      // Dépose chez Meta le modèle « reserva_pedido » (pt_BR, utilitaire, 3 boutons de réponse rapide), validé par JC le 16/12.
+      return json(await meta(`${wabaId}/message_templates`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'reserva_pedido', language: 'pt_BR', category: 'UTILITY',
+          components: [
+            { type: 'HEADER', format: 'TEXT', text: 'Nova solicitação de reserva – Kombrio' },
+            { type: 'BODY', text: 'Olá, {{1}}! Um cliente gostaria de reservar:\n👤 Nome: {{2}}\n📅 Data: {{3}}\n🕐 Horário: {{4}}\n👥 Pessoas: {{5}}\n🧭 Indicado por: {{6}}\n\nPodem confirmar?',
+              example: { body_text: [['Bob Resto', 'Maria Silva', 'sexta-feira, 18/12', '20h00', '4', 'Ana Souza']] } },
+            { type: 'FOOTER', text: 'kombrio.com.br' },
+            { type: 'BUTTONS', buttons: [
+              { type: 'QUICK_REPLY', text: 'Confirmar' },
+              { type: 'QUICK_REPLY', text: 'Outro horário' },
+              { type: 'QUICK_REPLY', text: 'Recusar' },
+            ] },
+          ],
+        }),
+      }));
+    }
+    if (action === 'templates') {
+      // État des modèles (APPROVED / PENDING / REJECTED et motif).
+      return json(await meta(`${wabaId}/message_templates?fields=name,status,rejected_reason,language&limit=20`));
+    }
+    if (action === 'reserva') {
+      // Envoie une demande de réservation : { to, p: [établissement, client, date, heure, personnes, guide] }.
+      const dest = String(to ?? '').replace(/\D/g, '');
+      const p: string[] = Array.isArray(body.p) ? body.p.map((x: unknown) => String(x ?? '').trim()) : [];
+      if (!/^\d{10,15}$/.test(dest) || p.length !== 6 || p.some((x) => !x)) return json({ error: 'to_p' }, 400);
+      return json(await meta(`${phoneId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ messaging_product: 'whatsapp', to: dest, type: 'template', template: {
+          name: 'reserva_pedido', language: { code: 'pt_BR' },
+          components: [{ type: 'body', parameters: p.map((t) => ({ type: 'text', text: t.slice(0, 200) })) }],
+        } }),
       }));
     }
     if (action === 'register') {
