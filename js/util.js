@@ -107,9 +107,15 @@ export function qrSvg(text) {
 
 // Lien Google Maps vers un partenaire (adresse si connue, sinon nom + quartier + ville).
 export function mapsLink(p, cityName = '') {
-  const q = p.address || [p.name, p.area, cityName].filter(Boolean).join(', ');
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(placeQuery(p, cityName))}`;
 }
+// v245 : texte cherché par les cartes (adresse, sinon nom + quartier + ville), Waze et Plans (iPhone).
+export function placeQuery(p, cityName = '') {
+  return p.address ? [p.name, p.address].filter(Boolean).join(', ') : [p.name, p.area, cityName].filter(Boolean).join(', ');
+}
+// Waze trouve mieux une adresse seule (le nom du lieu le perd souvent).
+export const wazeLink = (p, cityName = '') => `https://waze.com/ul?q=${encodeURIComponent(p.address ? [p.address, cityName].filter(Boolean).join(', ') : placeQuery(p, cityName))}&navigate=yes`;
+export const appleMapsLink = (p, cityName = '') => `https://maps.apple.com/?q=${encodeURIComponent(placeQuery(p, cityName))}`;
 
 // Réduit une photo (fichier) en JPEG d'au plus `max` px de large : ~40 Ko, assez pour une fiche.
 export async function photoToJpeg(file, max = 640, quality = 0.72) {

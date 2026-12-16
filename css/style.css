@@ -1622,3 +1622,14 @@ html.fv-lock, html.fv-lock body { overflow: hidden; }
 
 /* v244 : « J’accepte » bien visible dans l’encadré d’un autre horaire proposé. */
 .btn.small.res-yes, body.ios .card .btn.small.res-yes { background: var(--brand); color: #fff; border-color: var(--brand); }
+/* v245 : adresse sur la fiche partenaire, fenêtre « Itinéraire », écran pour le chauffeur */
+.paddr { font-size: 13px; color: var(--muted, #666); margin-top: 2px; display: flex; gap: 4px; align-items: flex-start; }
+.route-btns { display: grid; gap: 8px; }
+.route-btns .btn { margin: 0; }
+.driver-card { background: #fff; color: #111; border-radius: 16px; width: min(520px, 100%); max-height: 94vh; overflow: auto; padding: 24px 20px; text-align: center; }
+.driver-card p { margin: 0 0 10px; }
+.driver-ask { font-size: 20px; color: #555; }
+.driver-name { font-size: 34px; font-weight: 800; line-height: 1.15; }
+.driver-addr { font-size: 26px; font-weight: 600; line-height: 1.25; }
+.driver-area { font-size: 20px; color: #444; }
+.driver-thanks { font-size: 22px; margin-top: 6px !important; }

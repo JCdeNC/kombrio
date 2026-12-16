@@ -6,7 +6,7 @@ import { pushCard, mountPush } from '../push.js';
 import { guideRecoView } from './recommend.js';   // v207
 import { guideItemsHtml } from './experience.js';   // v213
 import * as store from '../store.js';
-import { validity, statusBadge, guideAmounts, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, monthKeyOf, delta, barChart, appTabs, iosBack, infoTip, tip } from './shared.js';
+import { validity, statusBadge, guideAmounts, notFound, termsGateView, forgotLink, mountForgot, resetView, lastMonths, shortMonth, monthKeyOf, delta, barChart, appTabs, iosBack, infoTip, tip, addressLine, routeButton, mountRoutes } from './shared.js';
 import { maskTaxId, fmtTaxId, qrCardBlob, shareOrDownload, photoToJpeg, weekdayList } from '../util.js';
 import { helpButton, problemLink, mountHelp, topicLabel, alertStatus } from './help.js';
 import { installView, installCard, mountInstallCard, installEnv } from './install.js';
@@ -1264,6 +1264,7 @@ async function stayRecsView(me, city, stayId) {
     return `<li class="pick-row"><input type="checkbox" data-rc="${esc(p.id)}"${r ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="${esc(p.name)}">
       <div class="pick-body"><b>${esc(p.name)}</b>${p.id in fav ? ` <span class="badge">${t('rec.g.mine')}</span>` : ''}
         <div class="hint">${t(`ptype.${p.type}`)}${p.area ? ` · ${esc(p.area)}` : ''}</div>
+        ${addressLine(p)}<div style="margin:4px 0">${routeButton(p, city)}</div>
         ${r && open ? `<input data-rn="${esc(p.id)}" maxlength="140" placeholder="${esc(tRaw('pick.note.ph'))}" value="${esc(r.note || '')}">` : r && r.note ? `<div class="pick-note">${esc(r.note)}</div>` : ''}</div></li>`;
   };
   return {
@@ -1277,6 +1278,7 @@ async function stayRecsView(me, city, stayId) {
         <ul class="list">${list.map((p) => row(p, n >= c.max)).join('')}</ul></details>`).join('') || `<div class="card"><p class="hint">${t('pick.none')}</p></div>`}
       <div class="card"><a href="#/lugares">${t('rec.g.places')}</a></div>`,
     mount(root, ctx) {
+      mountRoutes(root);   // v245
       root.querySelectorAll('[data-rc]').forEach((k) => { k.onchange = async () => {
         k.disabled = true;
         const r = await store.stayRecSet(stay.id, k.dataset.rc, k.checked).catch(() => null);
@@ -1317,10 +1319,12 @@ async function placesView(me, city) {
       <div class="card"><h2>${t('pick.list.title', { n: favs.length })}</h2>
         ${list.length ? `<ul class="list">${list.map((p) => `<li class="pick-row"><input type="checkbox" data-pk="${esc(p.id)}"${p.id in fav ? ' checked' : ''} aria-label="${esc(p.name)}">
           <div class="pick-body"><b>${esc(p.name)}</b>${isLate.has(p.id) ? ` <span class="badge warn">${t('g.late.badge')}</span>` : ''}<div class="hint">${t(`ptype.${p.type}`)}${p.area ? ` · ${esc(p.area)}` : ''}${p.offer ? ` · ${esc(p.offer)}` : ''}</div>
+          ${addressLine(p)}<div style="margin:4px 0">${routeButton(p, city)}</div>
           ${guideItemsHtml(xpItems.filter((i) => i.partner_id === p.id), cur)}
           <input data-note="${esc(p.id)}" maxlength="140" placeholder="${esc(tRaw('pick.note.ph'))}" value="${esc(fav[p.id] || '')}"${p.id in fav ? '' : ' hidden'}></div></li>`).join('')}</ul>`
           : `<p class="hint">${t('pick.none')}</p>`}</div>`,
     mount(root, ctx) {
+      mountRoutes(root);   // v245
       const save = async (id, on, note) => { try { await store.setFavorite(id, on, note); } catch { notify(tRaw('err.generic')); } };
       root.querySelectorAll('[data-pk]').forEach((k) => { k.onchange = async () => {
         const n = root.querySelector(`[data-note="${k.dataset.pk}"]`); n.hidden = !k.checked;

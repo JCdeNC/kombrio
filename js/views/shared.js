@@ -2,7 +2,7 @@
 import { bookButton } from './reservations.js';   // v244
 import { blackoutLines } from './blackouts.js';
 import { t, tRaw, getLang } from '../i18n.js';
-import { esc, initials, fmtDay, money, cents, notify, mapsLink, locale, appLink, weekdayList } from '../util.js';
+import { esc, initials, fmtDay, money, cents, notify, mapsLink, wazeLink, appleMapsLink, locale, appLink, weekdayList } from '../util.js';
 import * as store from '../store.js';
 import { ic } from '../icons.js';
 
@@ -152,13 +152,14 @@ export function partnerShowcase(partners, city, notes = null, opts = {}) {
         <h3>${esc(p.name)}</h3>
         ${notes && notes[p.id] ? `<div class="pick-note">${ic('chat', 'ic-s')} ${esc(notes[p.id])}</div>` : ''}
         <div class="hint">${t(`ptype.${p.type}`)}${p.area ? ` · ${esc(p.area)}` : ''}</div>
+        ${addressLine(p)}
         ${p.offerPromoCents ? `<div class="offer"><b>${t('client.price')}</b> ${esc(cents(p.offerPromoCents, city.currency, getLang()))} <s class="hint">${esc(cents(p.offerPriceCents, city.currency, getLang()))}</s></div>` : ''}
         ${p.offer ? `<div class="offer"><b>${t('client.offer')}</b> ${esc(p.offer)}</div>` : ''}
         ${p.offerDays && p.offerDays.length && (p.offer || p.offerPromoCents) ? `<div class="hint"><b>${t('client.offer.days', { days: weekdayList(p.offerDays, getLang()) })}</b></div>` : ''}
         ${p.offerEnd && (p.offer || p.offerPromoCents) ? `<div class="hint">${t('client.offer.until', { day: fmtDay(p.offerEnd, getLang()) })}</div>` : ''}
         ${blackoutLines(p, 3)}
         <div class="row" style="gap:8px;flex-wrap:wrap">${opts.book && opts.book[p.id] ? bookButton(p.id, opts.book[p.id]) : ''}
-        <a class="btn ghost small" target="_blank" rel="noopener" data-map="${esc(p.id)}" href="${esc(mapsLink(p, city.name))}">${t('client.directions')}</a></div>
+        ${routeButton(p, city)}</div>
       </div>
     </article>`).join('')}</div>`;
 }
@@ -184,7 +185,55 @@ export function othersFolded(list) {
   return `<details class="rec-others"><summary>${t('rec.c.others', { n: l.length })}</summary>
     <ul class="list">${l.map((p) => `<li><b>${esc(p.name)}</b>${p.area ? ` <span class="hint">· ${esc(p.area)}</span>` : ''}</li>`).join('')}</ul></details>`;
 }
+// v245 : adresse en clair et bouton « Itinéraire » → petite fenêtre (Google Maps, Waze, Plans, copier, montrer au chauffeur).
+export const addressLine = (p) => (p.address ? `<div class="paddr">${ic('pin', 'ic-s')} ${esc(p.address)}</div>` : '');
+export function routeButton(p, city) {
+  return `<button type="button" class="btn ghost small" data-map="${esc(p.id)}" data-route="${esc(p.id)}" data-rname="${esc(p.name)}"
+    data-raddr="${esc(p.address || '')}" data-rarea="${esc(p.area || '')}" data-rcity="${esc(city.name || '')}">${t('client.directions')}</button>`;
+}
+function openRoute(b) {
+  const p = { name: b.dataset.rname, address: b.dataset.raddr, area: b.dataset.rarea };
+  const cityName = b.dataset.rcity;
+  const full = [p.address || p.area, cityName].filter(Boolean).join(' · ');
+  const copyText = [p.name, p.address || [p.area, cityName].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+  const box = document.createElement('div');
+  box.className = 'overlay';
+  box.setAttribute('role', 'dialog');
+  const link = (href, label) => `<a class="btn block secondary" target="_blank" rel="noopener" href="${esc(href)}">${label}</a>`;
+  box.innerHTML = `<div class="card route-sheet" style="width:min(420px,100%);max-height:92vh;overflow:auto;margin:0">
+    <h2 style="margin:0 0 4px">${esc(p.name)}</h2>
+    ${full ? `<p class="hint" style="margin:0 0 12px">${esc(full)}</p>` : ''}
+    <div class="route-btns">
+      ${link(mapsLink(p, cityName), 'Google Maps')}
+      ${link(wazeLink(p, cityName), 'Waze')}
+      ${document.body.classList.contains('ios') || /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? link(appleMapsLink(p, cityName), tRaw('route.apple')) : ''}
+      <button type="button" class="btn block" data-rdriver>${t('route.driver')}</button>
+      <button type="button" class="btn block ghost" data-rcopy>${t('route.copy')}</button>
+      <button type="button" class="btn block ghost" data-rclose>${t('route.close')}</button>
+    </div></div>`;
+  document.body.appendChild(box);
+  const close = () => box.remove();
+  box.onclick = (e) => { if (e.target === box) close(); };
+  box.querySelector('[data-rclose]').onclick = close;
+  box.querySelector('[data-rcopy]').onclick = async () => { try { await navigator.clipboard.writeText(copyText); notify(tRaw('route.copied'), 'ok'); } catch { window.prompt('', copyText); } };
+  box.querySelector('[data-rdriver]').onclick = () => {
+    // Toujours en portugais : c'est le chauffeur (taxi, Uber) qui lit.
+    box.innerHTML = `<div class="driver-card" role="document">
+      <p class="driver-ask">Por favor, me leve até:</p>
+      <p class="driver-name">${esc(p.name)}</p>
+      ${p.address ? `<p class="driver-addr">${esc(p.address)}</p>` : ''}
+      <p class="driver-area">${esc([p.area, cityName].filter(Boolean).join(' · '))}</p>
+      <p class="driver-thanks">Obrigado!</p>
+      <p class="hint">${t('route.driver.hint')}</p>
+      <button type="button" class="btn block ghost" data-rclose>${t('route.close')}</button></div>`;
+    box.querySelector('[data-rclose]').onclick = close;
+  };
+}
+export function mountRoutes(root) {
+  root.querySelectorAll('[data-route]').forEach((b) => { b.addEventListener('click', () => openRoute(b)); });
+}
 export function mountShowcase(root) {
+  mountRoutes(root);
   root.querySelectorAll('.chip').forEach((b) => {
     b.onclick = () => {
       root.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));
