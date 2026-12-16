@@ -189,10 +189,10 @@ export function othersFolded(list) {
 export const addressLine = (p) => (p.address ? `<div class="paddr">${ic('pin', 'ic-s')} ${esc(p.address)}</div>` : '');
 export function routeButton(p, city) {
   return `<button type="button" class="btn ghost small" data-map="${esc(p.id)}" data-route="${esc(p.id)}" data-rname="${esc(p.name)}"
-    data-raddr="${esc(p.address || '')}" data-rarea="${esc(p.area || '')}" data-rcity="${esc(city.name || '')}">${t('client.directions')}</button>`;
+    data-raddr="${esc(p.address || '')}" data-rarea="${esc(p.area || '')}" data-rcity="${esc(city.name || '')}" data-rlat="${p.lat != null ? esc(String(p.lat)) : ''}" data-rlng="${p.lng != null ? esc(String(p.lng)) : ''}">${t('client.directions')}</button>`;
 }
 function openRoute(b) {
-  const p = { name: b.dataset.rname, address: b.dataset.raddr, area: b.dataset.rarea };
+  const p = { name: b.dataset.rname, address: b.dataset.raddr, area: b.dataset.rarea, lat: b.dataset.rlat || null, lng: b.dataset.rlng || null };
   const cityName = b.dataset.rcity;
   const full = [p.address || p.area, cityName].filter(Boolean).join(' · ');
   const copyText = [p.name, p.address || [p.area, cityName].filter(Boolean).join(', ')].filter(Boolean).join(', ');

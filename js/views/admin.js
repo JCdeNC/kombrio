@@ -1522,10 +1522,25 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
       <small class="ios-sub-l">${[t(`ptype.${p.type}`), esc(p.area || ''), esc(rateLabel(p)), p.groupId ? esc(groupName(p.groupId)) : ''].filter(Boolean).join(' · ')}</small>
       ${flags(p).length ? `<small class="ios-sub-l bad-t">${flags(p).map((k) => t(k)).join(' · ')}</small>` : ''}</span>${stBadge(p)}<span class="ios-chev" aria-hidden="true">›</span></a></li>`;
   const subNav = `<nav class="adm-in no-print">${[['', 'admin.pf.tab'], ['novo', 'admin.pf.new'], ['grupos', 'admin.pf.groups'], ['regras', 'admin.pf.rules']].map(([k, l]) => `<a href="#/partners${k ? `/${k}` : ''}" class="${!one && sub === k ? 'on' : ''}">${t(l)}</a>`).join('')}</nav>`;
+  const toLocate = partnerList.filter((p) => p.address && p.lat == null && p.status !== 'off');   // v246
   const listHtml = `<div class="row adm-filter"><input type="search" id="pf-q" placeholder="${esc(tRaw('admin.pf.search'))}" aria-label="${esc(tRaw('admin.pf.search'))}">
       <select id="pf-st" aria-label="${esc(tRaw('admin.col.status'))}"><option value="">${t('admin.pf.all', { n: partnerList.length })}</option>${['pending', 'on', 'off'].map((k) => `<option value="${k}">${t(`admin.pf.st.${k}`)} (${nSt(k)})</option>`).join('')}</select></div>
     ${partnerList.length ? `<ul class="ios-list" id="pf-list">${sorted.map(row).join('')}</ul><p class="hint" id="pf-none" hidden>${t('admin.find.none')}</p>` : `<p class="hint">${t('admin.find.none')}</p>`}
-    <p style="margin-top:14px"><button type="button" class="btn ghost small" id="suspend-late">${t('admin.part.late')}</button></p>`;
+    <p style="margin-top:14px"><button type="button" class="btn ghost small" id="suspend-late">${t('admin.part.late')}</button>
+      ${toLocate.length ? ` <button type="button" class="btn ghost small" id="geo-all">${t('admin.geo.all', { n: toLocate.length })}</button>` : ''}</p>`;
+  // v246 (script 155) : point GPS de l'établissement, trouvé depuis l'adresse ou placé à la main sur la carte.
+  const geoBlock = (p) => {
+    const has = p.lat != null && p.lng != null;
+    return `<div class="pgeo" data-id="${esc(p.id)}" data-addr="${esc(p.address)}" data-city="${esc(city(p.cityId)?.name || '')}" data-lat="${has ? p.lat : ''}" data-lng="${has ? p.lng : ''}" style="margin-top:14px">
+      <h3>${t('admin.geo.title')}</h3>
+      <p class="hint" style="margin:0 0 8px">${has ? t(p.geoManual ? 'admin.geo.manual' : 'admin.geo.auto', { pos: `${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}` }) : t('admin.geo.none')}</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        ${p.address ? `<button type="button" class="btn small secondary" data-geo-find>${t('admin.geo.find')}</button>` : ''}
+        <button type="button" class="btn small ghost" data-geo-map>${t(has ? 'admin.geo.see' : 'admin.geo.place')}</button></div>
+      <div class="geo-map" hidden></div>
+      <div class="row geo-save" hidden style="gap:8px;margin-top:8px;align-items:center"><button type="button" class="btn small" data-geo-save>${t('admin.geo.save')}</button><span class="hint">${t('admin.geo.drag')}</span></div>
+    </div>`;
+  };
   // --- Fiche ---
   const fiche = (p) => {
     const vs = visits.filter((v) => v.partnerId === p.id && v.status !== 'cancelled' && store.isMainVisit(v));
@@ -1571,6 +1586,7 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
             ${phoneField(`bk-${p.id}`, t('bk.label'), t('phone.other'), { value: p.bookingPhone, optional: true })}
             <button class="btn small">${t('admin.part.save')}</button>
           </form>
+          ${geoBlock(p)}
 `)}
       </div><div>
         ${card(t('admin.pf.access'), `<h3>${t('admin.part.access')}</h3>
@@ -1698,11 +1714,29 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
           if (typed && !bookingPhone) { notify(tRaw('phone.err')); return; }
           try {
             const photo = file ? await photoToJpeg(file) : undefined;
-            await store.setPartnerDetails(form.dataset.id, { photo, address: form.address.value.trim(), bookingMode: form.bkmode.value, bookingPhone: form.bkmode.value === 'none' ? '' : bookingPhone });
+            const address = form.address.value.trim();
+            await store.setPartnerDetails(form.dataset.id, { photo, address, bookingMode: form.bkmode.value, bookingPhone: form.bkmode.value === 'none' ? '' : bookingPhone });
+            const g = root.querySelector(`.pgeo[data-id="${form.dataset.id}"]`);   // v246 : nouvelle adresse → nouveau point GPS
+            if (address && g && address !== g.dataset.addr) {
+              const pos = await store.geocodeAddress(address, g.dataset.city);
+              if (pos) await store.setPartnerGeo(form.dataset.id, pos).catch(() => {});
+              ctx.refresh(tRaw(pos ? 'admin.geo.found' : 'admin.geo.notfound', { label: pos ? pos.label : '' })); return;
+            }
             ctx.refresh(tRaw('admin.part.saved'));
           } catch { notify(tRaw('err.generic')); }
         };
       });
+      root.querySelectorAll('.pgeo').forEach((g) => mountGeo(g, ctx));   // v246
+      const geoAll = root.querySelector('#geo-all');
+      if (geoAll) geoAll.onclick = async () => {
+        geoAll.disabled = true; let ok = 0;
+        for (const p of toLocate) {
+          const pos = await store.geocodeAddress(p.address, city(p.cityId)?.name || '');
+          if (pos) { await store.setPartnerGeo(p.id, pos).catch(() => {}); ok += 1; }
+          await new Promise((r) => setTimeout(r, 1100));   // règle d'OpenStreetMap : 1 demande par seconde au plus
+        }
+        ctx.refresh(tRaw('admin.geo.all.done', { ok, n: toLocate.length }));
+      };
       const pq = root.querySelector('#pf-q'); const pst = root.querySelector('#pf-st');   // v178 : filtre de la liste
       if (pq) {
         const strip = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1801,5 +1835,55 @@ async function cities({ cityList }) {
         ctx.refresh(tRaw('admin.city.created'));
       };
     },
+  };
+}
+
+// v246 (script 155) : carte OpenStreetMap (Leaflet, chargé seulement quand on ouvre une carte).
+let leafletP = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve(window.L);
+  if (leafletP) return leafletP;
+  leafletP = new Promise((resolve, reject) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='; css.crossOrigin = '';
+    document.head.appendChild(css);
+    const js = document.createElement('script');
+    js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    js.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='; js.crossOrigin = '';
+    js.onload = () => resolve(window.L);
+    js.onerror = () => { leafletP = null; reject(new Error('leaflet')); };
+    document.head.appendChild(js);
+  });
+  return leafletP;
+}
+const RIO = [-22.9068, -43.1729];
+function mountGeo(g, ctx) {
+  const id = g.dataset.id;
+  const find = g.querySelector('[data-geo-find]');
+  if (find) find.onclick = async () => {
+    find.disabled = true;
+    const pos = await store.geocodeAddress(g.dataset.addr, g.dataset.city);
+    if (!pos) { find.disabled = false; notify(tRaw('admin.geo.notfound')); return; }
+    try { await store.setPartnerGeo(id, pos); ctx.refresh(tRaw('admin.geo.found', { label: pos.label })); } catch { find.disabled = false; notify(tRaw('err.generic')); }
+  };
+  const open = g.querySelector('[data-geo-map]');
+  open.onclick = async () => {
+    open.disabled = true;
+    let L;
+    try { L = await loadLeaflet(); } catch { open.disabled = false; notify(tRaw('admin.geo.nomap')); return; }
+    const box = g.querySelector('.geo-map'); box.hidden = false; g.querySelector('.geo-save').hidden = false; open.hidden = true;
+    let at = g.dataset.lat ? [Number(g.dataset.lat), Number(g.dataset.lng)] : null;
+    if (!at && g.dataset.addr) { const pos = await store.geocodeAddress(g.dataset.addr, g.dataset.city); if (pos) at = [pos.lat, pos.lng]; }
+    const map = L.map(box).setView(at || RIO, at ? 17 : 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    const mk = L.marker(at || RIO, { draggable: true }).addTo(map);
+    map.on('click', (e) => mk.setLatLng(e.latlng));
+    g.querySelector('[data-geo-save]').onclick = async (e) => {
+      e.target.disabled = true;
+      const ll = mk.getLatLng();
+      try { await store.setPartnerGeo(id, { lat: Math.round(ll.lat * 1e6) / 1e6, lng: Math.round(ll.lng * 1e6) / 1e6, manual: true }); ctx.refresh(tRaw('admin.geo.saved')); }
+      catch { e.target.disabled = false; notify(tRaw('err.generic')); }
+    };
   };
 }

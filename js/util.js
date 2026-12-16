@@ -107,6 +107,7 @@ export function qrSvg(text) {
 
 // Lien Google Maps vers un partenaire (adresse si connue, sinon nom + quartier + ville).
 export function mapsLink(p, cityName = '') {
+  if (!p.address && p.lat != null && p.lng != null && p.lat !== '') return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(placeQuery(p, cityName))}`;
 }
 // v245 : texte cherché par les cartes (adresse, sinon nom + quartier + ville), Waze et Plans (iPhone).
@@ -114,8 +115,12 @@ export function placeQuery(p, cityName = '') {
   return p.address ? [p.name, p.address].filter(Boolean).join(', ') : [p.name, p.area, cityName].filter(Boolean).join(', ');
 }
 // Waze trouve mieux une adresse seule (le nom du lieu le perd souvent).
-export const wazeLink = (p, cityName = '') => `https://waze.com/ul?q=${encodeURIComponent(p.address ? [p.address, cityName].filter(Boolean).join(', ') : placeQuery(p, cityName))}&navigate=yes`;
-export const appleMapsLink = (p, cityName = '') => `https://maps.apple.com/?q=${encodeURIComponent(placeQuery(p, cityName))}`;
+// v246 : avec un point GPS (script 155), Waze et Plans vont droit au bon endroit.
+const hasGeo = (p) => p.lat != null && p.lng != null && p.lat !== '' && p.lng !== '';
+export const wazeLink = (p, cityName = '') => (hasGeo(p) ? `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`
+  : `https://waze.com/ul?q=${encodeURIComponent(p.address ? [p.address, cityName].filter(Boolean).join(', ') : placeQuery(p, cityName))}&navigate=yes`);
+export const appleMapsLink = (p, cityName = '') => (hasGeo(p) ? `https://maps.apple.com/?ll=${p.lat},${p.lng}&q=${encodeURIComponent(p.name || '')}`
+  : `https://maps.apple.com/?q=${encodeURIComponent(placeQuery(p, cityName))}`);
 
 // Réduit une photo (fichier) en JPEG d'au plus `max` px de large : ~40 Ko, assez pour une fiche.
 export async function photoToJpeg(file, max = 640, quality = 0.72) {

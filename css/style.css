@@ -1633,3 +1633,5 @@ html.fv-lock, html.fv-lock body { overflow: hidden; }
 .driver-addr { font-size: 26px; font-weight: 600; line-height: 1.25; }
 .driver-area { font-size: 20px; color: #444; }
 .driver-thanks { font-size: 22px; margin-top: 6px !important; }
+/* v246 : carte du point GPS dans l'Admin */
+.geo-map { height: 280px; border-radius: 12px; overflow: hidden; margin-top: 10px; border: 1px solid var(--line); }

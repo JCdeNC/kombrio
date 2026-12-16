@@ -50,7 +50,7 @@ const toGuide = (r) => r && ({
 });
 const toPartner = (r) => r && ({
   id: r.id, cityId: r.city_id, type: r.type, name: r.name, area: r.area, offer: r.offer || '', token: r.token, status: r.status, taxId: r.tax_id,
-  photo: r.photo || '', address: r.address || '', reportToken: r.report_token || '', managerToken: r.manager_token || '',
+  photo: r.photo || '', address: r.address || '', lat: r.lat ?? null, lng: r.lng ?? null, geoManual: !!r.geo_manual, reportToken: r.report_token || '', managerToken: r.manager_token || '',
   lang: r.lang || 'pt', validatedAt: r.validated_at || '', rateTc: Number(r.rate_tc) || 0, rateAgency: Number(r.rate_agency) || 0, groupId: r.group_id || null, ownership: r.ownership === 'franchise' ? 'franchise' : 'own',
   isTest: !!r.is_test, activationCode: r.activation_code || '', managerName: r.manager_name || '', managerEmail: r.manager_email || '',
   bookingMode: r.booking_mode || '',   // v238 : required | optional | none | '' (pas encore répondu)
@@ -466,11 +466,12 @@ export async function listPartners() {
 }
 // Version publique, sans code secret (page du client, noms pour le guide).
 export async function publicPartners(cityId) {
-  const [rows, bl] = await Promise.all([sb.rpc('public_partners', { p_city: cityId }), sb.rpc('public_blackouts', { p_city: cityId })]);
+  const [rows, bl, gg] = await Promise.all([sb.rpc('public_partners', { p_city: cityId }), sb.rpc('public_blackouts', { p_city: cityId }), sb.rpc('public_partner_geo', { p_city: cityId })]);
   // v118 : jours sans commission à venir (liste vide tant que le script 070 n'est pas lancé).
   const black = bl.error ? [] : (bl.data || []);
+  const geo = {}; (gg.error ? [] : (gg.data || [])).forEach((g) => { geo[g.id] = g; });   // v246 (script 155) : points GPS
   return check(rows).map((r) => ({
-    ...r, offer: r.offer || '', offerPriceCents: num(r.offer_price_cents), offerPromoCents: num(r.offer_promo_cents), offerEnd: r.offer_end || '', offerDays: (r.offer_days || []).map(Number), j1Enabled: !!r.j1_enabled,
+    ...r, lat: geo[r.id] ? geo[r.id].lat : null, lng: geo[r.id] ? geo[r.id].lng : null, offer: r.offer || '', offerPriceCents: num(r.offer_price_cents), offerPromoCents: num(r.offer_promo_cents), offerEnd: r.offer_end || '', offerDays: (r.offer_days || []).map(Number), j1Enabled: !!r.j1_enabled,
     blackouts: black.filter((b) => b.partner_id === r.id).map(toBlackout) }));
 }
 // v118 : jours sans commission (ex. jours de match), choisis par le gérant. v120 : horaire facultatif (from/to, « HH:MM »).
@@ -528,6 +529,21 @@ export async function setPartnerDetails(partnerId, { photo, address, bookingPhon
   if (bookingMode !== undefined) row.booking_mode = bookingMode || null;   // v238
   if (photo !== undefined) row.photo = photo || null;
   check(await sb.from('partners').update(row).eq('id', partnerId));
+}
+// v246 (script 155) : point GPS d'un établissement (manual = placé à la main sur la carte de l'Admin).
+export async function setPartnerGeo(partnerId, { lat, lng, manual = false }) {
+  const ok = Number.isFinite(lat) && Number.isFinite(lng);
+  check(await sb.from('partners').update({ lat: ok ? lat : null, lng: ok ? lng : null, geo_manual: ok && manual, geo_at: ok ? new Date().toISOString() : null }).eq('id', partnerId));
+}
+// v246 : adresse → point GPS, par OpenStreetMap (Nominatim, gratuit ; une demande à la fois, au plus 1 par seconde).
+export async function geocodeAddress(address, cityName = '') {
+  const q = [address, cityName, 'Brasil'].filter(Boolean).join(', ');
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt&q=${encodeURIComponent(q)}`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d && d[0] ? { lat: Number(d[0].lat), lng: Number(d[0].lon), label: d[0].display_name || '' } : null;
+  } catch { return null; }
 }
 // v238 (script 152) : faut-il réserver, et à quel numéro — réglé par le gérant (« none » = pas de numéro).
 export async function setBooking(managerToken, mode, phone) {
