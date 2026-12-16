@@ -4,7 +4,7 @@
 // Trois usages :
 //  1. GET  ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…  → Meta vérifie l'adresse du webhook.
 //  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus (journal seulement, pour l'instant).
-//  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'template_create' | 'templates' | 'reserva' | 'register' | 'webhook' | 'subscribe', to?, text?, p? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
+//  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'template_create' | 'templates' | 'reserva' | 'reserva_botoes' | 'register' | 'webhook' | 'subscribe', to?, text?, p? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
 // Secrets : WHATSAPP_TOKEN (clé permanente de l'utilisateur système kombrio-api, déjà en place),
@@ -157,6 +157,27 @@ Deno.serve(async (req) => {
         body: JSON.stringify({ messaging_product: 'whatsapp', to: dest, type: 'template', template: {
           name: 'reserva_pedido', language: { code: 'pt_BR' },
           components: [{ type: 'body', parameters: p.map((t) => ({ type: 'text', text: t.slice(0, 200) })) }],
+        } }),
+      }));
+    }
+    if (action === 'reserva_botoes') {
+      // Même demande en message interactif (3 boutons) : sans modèle, mais seulement dans les 24 h après un message reçu.
+      const dest = String(to ?? '').replace(/\D/g, '');
+      const p: string[] = Array.isArray(body.p) ? body.p.map((x: unknown) => String(x ?? '').trim()) : [];
+      if (!/^\d{10,15}$/.test(dest) || p.length !== 6 || p.some((x) => !x)) return json({ error: 'to_p' }, 400);
+      const txt = `Olá, ${p[0]}! Um cliente gostaria de reservar:\n👤 Nome: ${p[1]}\n📅 Data: ${p[2]}\n🕐 Horário: ${p[3]}\n👥 Pessoas: ${p[4]}\n🧭 Indicado por: ${p[5]}\n\nPodem confirmar?`;
+      return json(await meta(`${phoneId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ messaging_product: 'whatsapp', to: dest, type: 'interactive', interactive: {
+          type: 'button',
+          header: { type: 'text', text: 'Nova solicitação de reserva – Kombrio' },
+          body: { text: txt.slice(0, 1024) },
+          footer: { text: 'kombrio.com.br' },
+          action: { buttons: [
+            { type: 'reply', reply: { id: 'confirmar', title: 'Confirmar' } },
+            { type: 'reply', reply: { id: 'outro_horario', title: 'Outro horário' } },
+            { type: 'reply', reply: { id: 'recusar', title: 'Recusar' } },
+          ] },
         } }),
       }));
     }
