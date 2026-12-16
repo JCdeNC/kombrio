@@ -4,7 +4,7 @@
 // Trois usages :
 //  1. GET  ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…  → Meta vérifie l'adresse du webhook.
 //  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus (journal seulement, pour l'instant).
-//  3. POST { action: 'check' | 'hello' | 'text' | 'register' | 'subscribe', to?, text? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
+//  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'register' | 'subscribe', to?, text? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
 // Secrets : WHATSAPP_TOKEN (clé permanente de l'utilisateur système kombrio-api, déjà en place),
@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
     // Numéro « Kombrio Reservas » +55 21 92037-6881 (compte WhatsApp 1697165698461130), pas un secret.
     const phoneId = '1556644757527738';
     const wabaId = '1697165698461130';
+    const APP_ID = '1874589651341503';   // app Meta « Kombrio Reservas »
     const u = new URL(req.url);
 
     // 1. Vérification du webhook par Meta.
@@ -85,7 +86,7 @@ Deno.serve(async (req) => {
 
     if (action === 'check') {
       // Prouve que la clé fonctionne : lit le numéro (nom affiché, qualité).
-      return json(await meta(`${phoneId}?fields=display_phone_number,verified_name,quality_rating,code_verification_status`));
+      return json(await meta(`${phoneId}?fields=display_phone_number,verified_name,quality_rating,code_verification_status,name_status`));
     }
     if (action === 'hello') {
       const dest = String(to ?? '').replace(/\D/g, '');
@@ -102,6 +103,23 @@ Deno.serve(async (req) => {
       return json(await meta(`${phoneId}/messages`, {
         method: 'POST',
         body: JSON.stringify({ messaging_product: 'whatsapp', to: dest, type: 'text', text: { body: String(text).slice(0, 4000) } }),
+      }));
+    }
+    if (action === 'photo') {
+      // Photo de profil WhatsApp = logo Kombrio publié sur app.kombrio.com.br (envoi « résumable » de Meta, puis profil).
+      const img = await fetch('https://app.kombrio.com.br/logo-kombrio-1024.png');
+      if (!img.ok) return json({ error: 'logo', status: img.status }, 502);
+      const bytes = new Uint8Array(await img.arrayBuffer());
+      const up = await meta(`${APP_ID}/uploads?file_length=${bytes.length}&file_type=image/png`, { method: 'POST' });
+      const session = up.body?.id;
+      if (!session) return json({ step: 'session', ...up });
+      const sent = await fetch(`${GRAPH}/${session}`, { method: 'POST', headers: { Authorization: `OAuth ${token}`, file_offset: '0' }, body: bytes })
+        .then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
+      const handle = sent.body?.h;
+      if (!handle) return json({ step: 'upload', ...sent });
+      return json(await meta(`${phoneId}/whatsapp_business_profile`, {
+        method: 'POST',
+        body: JSON.stringify({ messaging_product: 'whatsapp', profile_picture_handle: handle, about: 'Reservas Kombrio', websites: ['https://kombrio.com.br'] }),
       }));
     }
     if (action === 'register') {
