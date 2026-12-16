@@ -4,6 +4,7 @@ import { blackoutLines } from './blackouts.js';
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, initials, fmtDay, money, cents, notify, mapsLink, wazeLink, appleMapsLink, locale, appLink, weekdayList } from '../util.js';
 import * as store from '../store.js';
+import { loadLeaflet, osmTiles } from '../map.js';   // v247
 import { ic } from '../icons.js';
 
 
@@ -227,6 +228,53 @@ function openRoute(b) {
       <p class="hint">${t('route.driver.hint')}</p>
       <button type="button" class="btn block ghost" data-rclose>${t('route.close')}</button></div>`;
     box.querySelector('[data-rclose]').onclick = close;
+  };
+}
+// v247 : petite carte des lieux (ceux qui ont un point GPS, script 155). Bouton d'abord : la carte ne se charge qu'au toucher.
+const withGeo = (list) => list.filter((p) => p.lat != null && p.lng != null);
+export function placesMapHtml(list) {
+  const n = withGeo(list).length;
+  if (!n) return '';
+  return `<div class="places-map-wrap"><button type="button" class="btn ghost small" data-pmap>${ic('pin', 'ic-s')} ${t('map.show', { n })}</button>
+    <div class="places-map" hidden></div>
+    <div class="row places-map-tools" hidden style="gap:8px;margin-top:8px"><button type="button" class="btn ghost small" data-pme>${t('map.me')}</button>
+      <button type="button" class="btn ghost small" data-phide>${t('map.hide')}</button></div></div>`;
+}
+export function mountPlacesMap(root, list, city, { onRoute } = {}) {
+  const wrap = root.querySelector('.places-map-wrap');
+  if (!wrap) return;
+  const pts = withGeo(list);
+  const btn = wrap.querySelector('[data-pmap]'); const box = wrap.querySelector('.places-map'); const tools = wrap.querySelector('.places-map-tools');
+  let map = null; let L = null;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try { L = await loadLeaflet(); } catch { btn.disabled = false; notify(tRaw('map.err')); return; }
+    btn.hidden = true; box.hidden = false; tools.hidden = false;
+    if (map) { map.invalidateSize(); return; }
+    map = L.map(box, { scrollWheelZoom: false });
+    osmTiles(L).addTo(map);
+    const tmp = document.createElement('div');
+    pts.forEach((p) => {
+      tmp.innerHTML = routeButton(p, city);
+      const pop = `<b>${esc(p.name)}</b><br><span class="hint">${t(`ptype.${p.type}`)}${p.area ? ` · ${esc(p.area)}` : ''}</span><div style="margin-top:6px">${tmp.innerHTML}</div>`;
+      L.marker([Number(p.lat), Number(p.lng)], { title: p.name }).addTo(map).bindPopup(pop);
+    });
+    map.on('popupopen', (e) => {
+      const b = e.popup.getElement().querySelector('[data-route]');
+      if (b) b.onclick = () => { if (onRoute) onRoute(b.dataset.route); openRoute(b); };
+    });
+    const bounds = L.latLngBounds(pts.map((p) => [Number(p.lat), Number(p.lng)]));
+    if (pts.length === 1) map.setView(bounds.getCenter(), 16); else map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
+  };
+  wrap.querySelector('[data-phide]').onclick = () => { box.hidden = true; tools.hidden = true; btn.hidden = false; btn.disabled = false; };
+  // « Où suis-je ? » : la position reste dans le téléphone, rien n'est envoyé ni enregistré.
+  wrap.querySelector('[data-pme]').onclick = () => {
+    if (!navigator.geolocation || !map) { notify(tRaw('map.me.err')); return; }
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const me = [pos.coords.latitude, pos.coords.longitude];
+      L.circleMarker(me, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map).bindTooltip(tRaw('map.me.here'));
+      map.fitBounds(L.latLngBounds([me, ...pts.map((p) => [Number(p.lat), Number(p.lng)])]), { padding: [30, 30], maxZoom: 16 });
+    }, () => notify(tRaw('map.me.err')), { enableHighAccuracy: true, timeout: 10000 });
   };
 }
 export function mountRoutes(root) {

@@ -5,6 +5,7 @@ import { esc, money, cents, parseCents, fmtMoment, fmtDay, qrSvg, appLink, notif
 import { releveAdmin } from './admin-releve.js';
 import { payoutVisitsTable } from './payout-statement.js';   // v219 : relevé d'un virement ligne par ligne
 import * as store from '../store.js';
+import { loadLeaflet, RIO, osmTiles } from '../map.js';   // v247
 import { receiptZone, mountReceipts } from '../receipt.js';
 import { forgotLink, mountForgot, resetView, statusBadge, lastMonths, shortMonth, monthKeyOf, barChart, tip } from './shared.js';
 import { maskTaxId, photoToJpeg, fmtCadastur, maskCadastur, cadasturLink, waLink, waText, maskPixTyped } from '../util.js';
@@ -1838,26 +1839,6 @@ async function cities({ cityList }) {
   };
 }
 
-// v246 (script 155) : carte OpenStreetMap (Leaflet, chargé seulement quand on ouvre une carte).
-let leafletP = null;
-function loadLeaflet() {
-  if (window.L) return Promise.resolve(window.L);
-  if (leafletP) return leafletP;
-  leafletP = new Promise((resolve, reject) => {
-    const css = document.createElement('link');
-    css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-    css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='; css.crossOrigin = '';
-    document.head.appendChild(css);
-    const js = document.createElement('script');
-    js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-    js.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='; js.crossOrigin = '';
-    js.onload = () => resolve(window.L);
-    js.onerror = () => { leafletP = null; reject(new Error('leaflet')); };
-    document.head.appendChild(js);
-  });
-  return leafletP;
-}
-const RIO = [-22.9068, -43.1729];
 function mountGeo(g, ctx) {
   const id = g.dataset.id;
   const find = g.querySelector('[data-geo-find]');
@@ -1875,8 +1856,8 @@ function mountGeo(g, ctx) {
     const box = g.querySelector('.geo-map'); box.hidden = false; g.querySelector('.geo-save').hidden = false; open.hidden = true;
     let at = g.dataset.lat ? [Number(g.dataset.lat), Number(g.dataset.lng)] : null;
     if (!at && g.dataset.addr) { const pos = await store.geocodeAddress(g.dataset.addr, g.dataset.city); if (pos) at = [pos.lat, pos.lng]; }
-    const map = L.map(box).setView(at || RIO, at ? 17 : 12);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    const map = L.map(box).setView(at || RIO, at ? 17 : 12);   // RIO : centre par défaut (js/map.js)
+    osmTiles(L).addTo(map);
     const mk = L.marker(at || RIO, { draggable: true }).addTo(map);
     map.on('click', (e) => mk.setLatLng(e.latlng));
     g.querySelector('[data-geo-save]').onclick = async (e) => {

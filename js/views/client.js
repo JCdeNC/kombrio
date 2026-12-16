@@ -5,7 +5,7 @@ import { esc, fmtDay, stayIsValid, qrSvg, appLink, qrCardBlob, shareOrDownload }
 import * as store from '../store.js';
 import { faqList } from '../faq.js';
 import { SUPABASE_URL, SUPABASE_KEY, WALLET_GOOGLE } from '../config.js';
-import { guideCard, validity, notFound, mountShowcase, recGroupsHtml, othersFolded } from './shared.js';
+import { guideCard, validity, notFound, mountShowcase, recGroupsHtml, othersFolded, placesMapHtml, mountPlacesMap } from './shared.js';
 import { reservationsCard, mountReservations } from './reservations.js';   // v244
 
 const LAST_KEY = 'kombrio-client-stay';
@@ -53,6 +53,7 @@ export async function clientView([token]) {
   const recHtml = recGroupsHtml(picks, partners, cats.list, city, book);
   const others = partners.filter((p) => !picked.has(p.id));
   const first = guide.name.split(/\s+/)[0];
+  const recPlaces = partners.filter((p) => picked.has(p.id));   // v247 : carte des lieux recommandés
 
   return {
     html: `
@@ -75,7 +76,7 @@ export async function clientView([token]) {
       </div>
       ${resList.length ? `<div class="card" id="res-card"><h2>${t('res.title')}</h2>${reservationsCard(resList)}</div>` : ''}
       <div class="card pick-card"><h2>${t('rec.c.title', { guide: first })}</h2>
-        ${recHtml ? `<p class="hint">${t('rec.c.update', { guide: first })}</p>${recHtml}` : `<p class="hint">${t('rec.c.none', { guide: first })}</p>`}
+        ${recHtml ? `<p class="hint">${t('rec.c.update', { guide: first })}</p>${placesMapHtml(recPlaces)}${recHtml}` : `<p class="hint">${t('rec.c.none', { guide: first })}</p>`}
         ${partners.some((p) => (p.offer || p.offerPromoCents) && picked.has(p.id)) ? `<p class="hint">${t('client.partners.hint')}</p>` : ''}</div>
       <div class="card">
         <p class="hint" style="margin-top:0">${t('client.onlylist')}</p>
@@ -86,6 +87,7 @@ export async function clientView([token]) {
       <div class="card"><h2>${t('help.faq.title')}</h2>${faqList('client', lang)}</div>`,
     mount(root) {
       mountShowcase(root);
+      mountPlacesMap(root, recPlaces, city, { onRoute: (id) => store.stayTrack(token, 'map', id) });   // v247
       mountReservations(root, { token, by: 'client', stay, city, partners, list: resList, refresh: () => location.reload() });
       // v216 (script 138) : mesure sans donnée personnelle — page ouverte, « Itinéraire » touché.
       store.stayTrack(token, 'open');

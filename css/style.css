@@ -1635,3 +1635,8 @@ html.fv-lock, html.fv-lock body { overflow: hidden; }
 .driver-thanks { font-size: 22px; margin-top: 6px !important; }
 /* v246 : carte du point GPS dans l'Admin */
 .geo-map { height: 280px; border-radius: 12px; overflow: hidden; margin-top: 10px; border: 1px solid var(--line); }
+/* v247 : carte des lieux recommandés (client, guide) */
+.places-map-wrap { margin: 8px 0 12px; }
+.places-map { height: 320px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); margin-top: 8px; }
+.places-map .leaflet-popup-content { margin: 10px 12px; }
+.places-map .leaflet-popup-content .btn { margin: 0; }
