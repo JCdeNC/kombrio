@@ -3,17 +3,82 @@
 //
 // Trois usages :
 //  1. GET  ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…  → Meta vérifie l'adresse du webhook.
-//  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus (journal seulement, pour l'instant).
+//  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus : clics sur les boutons de réservation, autre horaire écrit.
+//  2 bis. POST { reservation, event: 'send' | 'decision' } appelé par la base (script 154) → envoie la demande / la décision du client.
 //  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'template_create' | 'templates' | 'reserva' | 'reserva_botoes' | 'register' | 'webhook' | 'subscribe', to?, text?, p? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
 // Secrets : WHATSAPP_TOKEN (clé permanente de l'utilisateur système kombrio-api, déjà en place),
-//           WHATSAPP_PIN (6 chiffres, vérification en deux étapes du numéro), plus tard WHATSAPP_VERIFY_TOKEN et WHATSAPP_APP_SECRET.
+//           WHATSAPP_PIN (6 chiffres, vérification en deux étapes du numéro), WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET, DEEPL_KEY (traduction).
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const PHONE_ID = '1556644757527738';   // numéro « Kombrio Reservas »
+
+// ---------- Réservations (script 154) ----------
+// Appel d'une fonction de la base avec la clé de service.
+const rpc = (fn: string, args: Record<string, unknown>) =>
+  fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) })
+    .then(async (r) => (r.ok ? r.json() : null)).catch(() => null);
+
+// Traduction DeepL (secret DEEPL_KEY ; clé gratuite = se termine par « :fx »). Sans clé ou en cas d'erreur : texte d'origine.
+const DEEPL_LANG: Record<string, string> = { pt: 'PT-BR', fr: 'FR', en: 'EN-US', es: 'ES', de: 'DE' };
+async function translate(text: string | null | undefined, to: string): Promise<string | null> {
+  const key = Deno.env.get('DEEPL_KEY');
+  if (!text || !key || !DEEPL_LANG[to]) return null;
+  const host = key.endsWith(':fx') ? 'https://api-free.deepl.com' : 'https://api.deepl.com';
+  const r = await fetch(`${host}/v2/translate`, { method: 'POST', headers: { Authorization: `DeepL-Auth-Key ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: [text], target_lang: DEEPL_LANG[to] }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  const out = r?.translations?.[0];
+  if (!out?.text) return null;
+  return String(out.detected_source_language || '').toLowerCase().startsWith(to) ? null : out.text;   // déjà dans la bonne langue
+}
+
+const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+const WEEK = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const dayPt = (d: string) => `${WEEK[new Date(`${d}T12:00:00Z`).getUTCDay()]}, ${ddmm(d)}`;
+const hourPt = (t: string) => t.replace(':', 'h');
+
+// Message reçu d'un restaurateur : clic sur un bouton de demande, ou l'heure écrite après « Outro horário ».
+async function onIncoming(m: any, btn: string | null) {
+  const token = Deno.env.get('WHATSAPP_TOKEN');
+  if (!token) return;
+  const reply = (to: string, body: string) => fetch(`${GRAPH}/${PHONE_ID}/messages`, { method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body } }) }).catch(() => null);
+  let id: string | null = null, choice: string | null = null;
+  const b = String(btn ?? '');
+  const mm = b.match(/^r:([0-9a-f-]{36}):(confirmar|outro_horario|recusar)$/);
+  if (mm) { id = mm[1]; choice = mm[2]; }
+  else if (b) {   // bouton du modèle : le texte du bouton, et le message auquel il répond
+    choice = /^confirmar/i.test(b) ? 'confirmar' : /^outro/i.test(b) ? 'outro_horario' : /^recusar/i.test(b) ? 'recusar' : null;
+    if (choice) id = await rpc('reservation_find_wa', { p_wa: m.context?.id ?? null, p_phone: '' });
+  }
+  if (id && choice) {
+    const r = await rpc('reservation_for_wa', { p_id: id });
+    if (!r?.id || r.wa_phone !== m.from) return;
+    const resume = `${r.client} · ${dayPt(r.day)} · ${hourPt(r.at_time)} · ${r.people} ${r.people > 1 ? 'pessoas' : 'pessoa'}`;
+    const next = choice === 'confirmar' ? 'confirmed' : choice === 'recusar' ? 'refused' : 'asking_time';
+    const res = await rpc('reservation_set', { p_id: r.id, p_from: ['sent'], p_status: next, p_data: {} });
+    if (!res?.ok) { await reply(m.from, `Já registramos a sua resposta para esta reserva (${resume}). Obrigado! – Kombrio`); return; }
+    await reply(m.from, next === 'confirmed' ? `Obrigado! ✅ Reserva confirmada:\n${resume}\nAvisamos o cliente e o guia. – Kombrio`
+      : next === 'refused' ? `Obrigado pela resposta. Avisamos o cliente e o guia. – Kombrio`
+      : `Qual horário vocês propõem para ${r.client} (${dayPt(r.day)}, ${r.people} ${r.people > 1 ? 'pessoas' : 'pessoa'})?\nResponda com uma mensagem, por exemplo: 21h30.`);
+    return;
+  }
+  // Texte libre : l'autre horaire, si une réservation de ce numéro attend une heure.
+  const text = m.text?.body?.trim();
+  if (!text) return;
+  const wait = await rpc('reservation_find_wa', { p_wa: null, p_phone: m.from });
+  if (!wait) return;
+  const r = await rpc('reservation_for_wa', { p_id: wait });
+  if (!r?.id) return;
+  const tr = r.client_lang === 'pt' ? null : await translate(text, r.client_lang);
+  const res = await rpc('reservation_set', { p_id: r.id, p_from: ['asking_time'], p_status: 'proposed', p_data: { proposal_pt: text.slice(0, 300), proposal_tr: tr ? tr.slice(0, 400) : null } });
+  if (res?.ok) await reply(m.from, `Obrigado! Vamos perguntar ao cliente se « ${text.slice(0, 100)} » serve e avisamos aqui. – Kombrio`);
+}
 
 // Appelant autorisé pour les tests : la clé service (bouton « Test » du tableau de bord) ou un compte administrateur.
 async function isAdmin(req: Request): Promise<boolean> {
@@ -47,7 +112,7 @@ Deno.serve(async (req) => {
   try {
     const token = Deno.env.get('WHATSAPP_TOKEN');
     // Numéro « Kombrio Reservas » +55 21 92037-6881 (compte WhatsApp 1697165698461130), pas un secret.
-    const phoneId = '1556644757527738';
+    const phoneId = PHONE_ID;
     const wabaId = '1697165698461130';
     const APP_ID = '1874589651341503';   // app Meta « Kombrio Reservas »
     const u = new URL(req.url);
@@ -71,16 +136,60 @@ Deno.serve(async (req) => {
       const ev = JSON.parse(raw || '{}');
       for (const e of ev.entry ?? []) for (const ch of e.changes ?? []) {
         const v = ch.value ?? {};
-        for (const m of v.messages ?? []) console.log('whatsapp message', JSON.stringify({ from: m.from, type: m.type, text: m.text?.body, button: m.button?.payload ?? m.interactive?.button_reply?.id }));
         for (const s of v.statuses ?? []) console.log('whatsapp status', JSON.stringify({ id: s.id, status: s.status, to: s.recipient_id }));
+        for (const m of v.messages ?? []) {
+          const btn = m.interactive?.button_reply?.id ?? m.button?.payload ?? m.button?.text ?? null;
+          console.log('whatsapp message', JSON.stringify({ from: m.from, type: m.type, text: m.text?.body, button: btn }));
+          try { await onIncoming(m, btn); } catch (err) { console.error('reservation incoming', err); }
+        }
       }
       return json({ ok: true });   // Meta attend un 200 rapide
     }
 
-    // 3. Tests par un administrateur.
+    // 3. Demande de réservation (appelée par la base, script 154) : n'agit que sur une réservation dans l'état attendu.
+    const body = JSON.parse(raw || '{}');
+    if (typeof body.reservation === 'string' && /^[0-9a-f-]{36}$/.test(body.reservation)) {
+      if (!token) return json({ error: 'not_configured' }, 503);
+      const meta = (path: string, init: RequestInit = {}) =>
+        fetch(`${GRAPH}/${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
+      const r = await rpc('reservation_for_wa', { p_id: body.reservation });
+      if (!r?.id) return json({ error: 'unknown' }, 404);
+      const send = (payload: Record<string, unknown>) => meta(`${phoneId}/messages`, { method: 'POST', body: JSON.stringify({ messaging_product: 'whatsapp', to: r.wa_phone, ...payload }) });
+      const resume = `${r.client} · ${dayPt(r.day)} · ${hourPt(r.at_time)} · ${r.people} ${r.people > 1 ? 'pessoas' : 'pessoa'}`;
+      if (body.event === 'send' && r.status === 'new') {
+        const notePt = r.note ? (r.client_lang === 'pt' ? null : await translate(r.note, 'pt')) : null;
+        const txt = `Olá, ${r.partner}! ${r.kind === 'table' ? 'Pedido de reserva de mesa' : 'Pedido de reserva'}:\n👤 Nome: ${r.client}\n📅 Data: ${dayPt(r.day)}\n🕐 Horário: ${hourPt(r.at_time)}\n👥 Pessoas: ${r.people}\n🧭 Indicado por: ${r.guide}`
+          + (r.note ? `\n📝 Obs.: ${notePt || r.note}` : '') + '\n\nPodem confirmar?';
+        // D'abord le message à boutons (possible si le restaurateur nous a écrit dans les 24 h), sinon le modèle approuvé par Meta.
+        let out = await send({ type: 'interactive', interactive: { type: 'button',
+          header: { type: 'text', text: 'Nova solicitação de reserva – Kombrio' }, body: { text: txt.slice(0, 1024) }, footer: { text: 'kombrio.com.br' },
+          action: { buttons: [
+            { type: 'reply', reply: { id: `r:${r.id}:confirmar`, title: 'Confirmar' } },
+            { type: 'reply', reply: { id: `r:${r.id}:outro_horario`, title: 'Outro horário' } },
+            { type: 'reply', reply: { id: `r:${r.id}:recusar`, title: 'Recusar' } },
+          ] } } });
+        if (!out.body?.messages?.[0]?.id) {
+          out = await send({ type: 'template', template: { name: 'reserva_pedido', language: { code: 'pt_BR' },
+            components: [{ type: 'body', parameters: [r.partner, r.client, dayPt(r.day), hourPt(r.at_time), String(r.people), r.guide].map((x) => ({ type: 'text', text: String(x).slice(0, 200) })) }] } });
+        }
+        const wa = out.body?.messages?.[0]?.id;
+        await rpc('reservation_set', { p_id: r.id, p_from: ['new'], p_status: wa ? 'sent' : 'failed',
+          p_data: wa ? { wa_out: wa, note_pt: notePt } : { error: JSON.stringify(out.body?.error ?? out).slice(0, 500) } });
+        console.log('reservation send', r.id, wa ? 'ok' : JSON.stringify(out.body?.error ?? out));
+        return json({ ok: !!wa });
+      }
+      if (body.event === 'decision' && (r.status === 'accepted' || r.status === 'declined')) {
+        await send({ type: 'text', text: { body: r.status === 'accepted'
+          ? `✅ O cliente aceitou o horário proposto (${r.proposal_pt}). Reserva confirmada:\n${resume.replace(hourPt(r.at_time), r.proposal_pt || hourPt(r.at_time))}\nObrigado! – Kombrio`
+          : `O cliente não pode nesse horário (${r.proposal_pt}). Pedido encerrado, obrigado pela resposta! – Kombrio` } });
+        return json({ ok: true });
+      }
+      return json({ ok: false, status: r.status });
+    }
+
+    // 4. Tests par un administrateur.
     if (!(await isAdmin(req))) return json({ error: 'forbidden' }, 403);
     if (!token) return json({ error: 'not_configured', detail: 'WHATSAPP_TOKEN manquant' }, 503);
-    const body = JSON.parse(raw || '{}');
     const { action, to, text } = body;
     const meta = (path: string, init: RequestInit = {}) =>
       fetch(`${GRAPH}/${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
