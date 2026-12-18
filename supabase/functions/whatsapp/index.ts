@@ -96,9 +96,9 @@ const plusMin = (t: string, m: number) => { const [h, mi] = t.split(':').map(Num
 async function demoSend(room: string) {
   const token = Deno.env.get('WHATSAPP_TOKEN');
   if (!token) return { ok: false, reason: 'token' };
-  let todo: any = null, wa = '';
+  let todo: any = null, wa = '', waAt = 0;
   await demoUpdate(room, (st) => {
-    todo = null; wa = st.wa || '';
+    todo = null; wa = st.wa || ''; waAt = st.wa_at || 0;
     if (!wa) return false;   // le restaurateur doit s'être inscrit (« DEMO ») ; hors fenêtre de 24 h, le modèle approuvé prend le relais
     const b = (st.bookings || []).find((x: any) => x.status === 'pending' && !x.wa_claim);
     if (!b) return false;
@@ -106,7 +106,11 @@ async function demoSend(room: string) {
   });
   if (!todo) return { ok: false, reason: wa ? 'nothing' : 'no_wa' };
   const txt = `Olá, ${DEMO_PLACE}! Pedido de reserva de mesa:\n👤 Nome: ${DEMO_CLIENT}\n📅 Data: hoje\n🕐 Horário: ${hourPt(todo.time)}\n👥 Pessoas: ${todo.people}\n🧭 Indicado por: ${DEMO_GUIDE}\n🌍 Fala ${DEMO_LANG[todo.lang] || 'francês'} — a Kombrio traduz para você.\n\nPodem confirmar?`;
-  let out = await waSend(token, wa, { type: 'interactive', interactive: { type: 'button',
+  // Meta accepte d'abord un message à boutons même hors fenêtre de 24 h, puis le fait échouer (erreur 131047) :
+  // on choisit donc AVANT d'envoyer, d'après l'heure du dernier message du restaurateur.
+  const inWindow = !!waAt && Date.now() - waAt < 23 * 3600e3;
+  let out: any = { body: null };
+  if (inWindow) out = await waSend(token, wa, { type: 'interactive', interactive: { type: 'button',
     header: { type: 'text', text: 'Nova solicitação de reserva – Kombrio DEMO' }, body: { text: txt }, footer: { text: 'Demonstração · nada é real' },
     action: { buttons: [
       { type: 'reply', reply: { id: `d:${room}:${todo.id}:confirmar`, title: 'Confirmar' } },
@@ -282,7 +286,7 @@ Deno.serve(async (req) => {
       const ev = JSON.parse(raw || '{}');
       for (const e of ev.entry ?? []) for (const ch of e.changes ?? []) {
         const v = ch.value ?? {};
-        for (const s of v.statuses ?? []) console.log('whatsapp status', JSON.stringify({ id: s.id, status: s.status, to: s.recipient_id }));
+        for (const s of v.statuses ?? []) console.log('whatsapp status', JSON.stringify({ id: s.id, status: s.status, to: s.recipient_id, errors: s.errors }));
         for (const m of v.messages ?? []) {
           const btn = m.interactive?.button_reply?.id ?? m.button?.payload ?? m.button?.text ?? null;
           console.log('whatsapp message', JSON.stringify({ from: m.from, type: m.type, text: m.text?.body, button: btn }));
@@ -333,19 +337,18 @@ Deno.serve(async (req) => {
         const notePt = r.note ? (r.client_lang === 'pt' ? null : await translate(r.note, 'pt')) : null;
         const txt = `Olá, ${r.partner}! ${r.kind === 'table' ? 'Pedido de reserva de mesa' : 'Pedido de reserva'}:\n👤 Nome: ${r.client}\n📅 Data: ${dayPt(r.day)}\n🕐 Horário: ${hourPt(r.at_time)}\n👥 Pessoas: ${r.people}\n🧭 Indicado por: ${r.guide}`
           + (r.note ? `\n📝 Obs.: ${notePt || r.note}` : '') + '\n\nPodem confirmar?';
-        // D'abord le message à boutons (possible si le restaurateur nous a écrit dans les 24 h), sinon le modèle approuvé par Meta.
-        let out = await send({ type: 'interactive', interactive: { type: 'button',
+        // Modèle approuvé par Meta en premier (mêmes 3 boutons) : un message à boutons hors fenêtre de 24 h est d'abord accepté
+        // puis échoue (erreur 131047), sans qu'on le sache ici. Le message à boutons ne sert plus qu'en secours.
+        let out: any = await send({ type: 'template', template: { name: 'reserva_pedido', language: { code: 'pt_BR' },
+            components: [{ type: 'body', parameters: [r.partner, r.client, dayPt(r.day), hourPt(r.at_time), String(r.people), r.guide].map((x) => ({ type: 'text', text: String(x).slice(0, 200) })) },
+              ...['confirmar', 'outro_horario', 'recusar'].map((c, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: `r:${r.id}:${c}` }] }))] } });
+        if (!out.body?.messages?.[0]?.id) out = await send({ type: 'interactive', interactive: { type: 'button',
           header: { type: 'text', text: 'Nova solicitação de reserva – Kombrio' }, body: { text: txt.slice(0, 1024) }, footer: { text: 'kombrio.com.br' },
           action: { buttons: [
             { type: 'reply', reply: { id: `r:${r.id}:confirmar`, title: 'Confirmar' } },
             { type: 'reply', reply: { id: `r:${r.id}:outro_horario`, title: 'Outro horário' } },
             { type: 'reply', reply: { id: `r:${r.id}:recusar`, title: 'Recusar' } },
           ] } } });
-        if (!out.body?.messages?.[0]?.id) {
-          out = await send({ type: 'template', template: { name: 'reserva_pedido', language: { code: 'pt_BR' },
-            components: [{ type: 'body', parameters: [r.partner, r.client, dayPt(r.day), hourPt(r.at_time), String(r.people), r.guide].map((x) => ({ type: 'text', text: String(x).slice(0, 200) })) },
-              ...['confirmar', 'outro_horario', 'recusar'].map((c, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: `r:${r.id}:${c}` }] }))] } });
-        }
         const wa = out.body?.messages?.[0]?.id;
         await rpc('reservation_set', { p_id: r.id, p_from: ['new'], p_status: wa ? 'sent' : 'failed',
           p_data: wa ? { wa_out: wa, note_pt: notePt } : { error: JSON.stringify(out.body?.error ?? out).slice(0, 500) } });
