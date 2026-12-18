@@ -99,20 +99,27 @@ async function demoSend(room: string) {
   let todo: any = null, wa = '';
   await demoUpdate(room, (st) => {
     todo = null; wa = st.wa || '';
-    if (!wa || !st.wa_at || Date.now() - st.wa_at > 23 * 3600e3) return false;   // fenêtre WhatsApp de 24 h
+    if (!wa) return false;   // le restaurateur doit s'être inscrit (« DEMO ») ; hors fenêtre de 24 h, le modèle approuvé prend le relais
     const b = (st.bookings || []).find((x: any) => x.status === 'pending' && !x.wa_claim);
     if (!b) return false;
     b.wa_claim = Date.now(); todo = { ...b, lang: st.lang || 'fr' };   // réservé avant l'envoi : jamais deux fois
   });
   if (!todo) return { ok: false, reason: wa ? 'nothing' : 'no_wa' };
   const txt = `Olá, ${DEMO_PLACE}! Pedido de reserva de mesa:\n👤 Nome: ${DEMO_CLIENT}\n📅 Data: hoje\n🕐 Horário: ${hourPt(todo.time)}\n👥 Pessoas: ${todo.people}\n🧭 Indicado por: ${DEMO_GUIDE}\n🌍 Fala ${DEMO_LANG[todo.lang] || 'francês'} — a Kombrio traduz para você.\n\nPodem confirmar?`;
-  const out = await waSend(token, wa, { type: 'interactive', interactive: { type: 'button',
+  let out = await waSend(token, wa, { type: 'interactive', interactive: { type: 'button',
     header: { type: 'text', text: 'Nova solicitação de reserva – Kombrio DEMO' }, body: { text: txt }, footer: { text: 'Demonstração · nada é real' },
     action: { buttons: [
       { type: 'reply', reply: { id: `d:${room}:${todo.id}:confirmar`, title: 'Confirmar' } },
       { type: 'reply', reply: { id: `d:${room}:${todo.id}:outro`, title: 'Outro horário' } },
       { type: 'reply', reply: { id: `d:${room}:${todo.id}:recusar`, title: 'Recusar' } },
     ] } } });
+  if (!out.body?.messages?.[0]?.id) {
+    // Hors fenêtre de 24 h : modèle « reserva_pedido » (approuvé par Meta le 17/12/2026), boutons avec les mêmes réponses.
+    out = await waSend(token, wa, { type: 'template', template: { name: 'reserva_pedido', language: { code: 'pt_BR' }, components: [
+      { type: 'body', parameters: [DEMO_PLACE + ' (DEMO)', DEMO_CLIENT, 'hoje', hourPt(todo.time), String(todo.people), DEMO_GUIDE].map((x) => ({ type: 'text', text: x })) },
+      ...['confirmar', 'outro', 'recusar'].map((c, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: `d:${room}:${todo.id}:${c}` }] })),
+    ] } });
+  }
   const ok = !!out.body?.messages?.[0]?.id;
   await demoUpdate(room, (st) => { const b = (st.bookings || []).find((x: any) => x.id === todo.id); if (!b) return false; b.wa_sent = ok; if (!ok) b.wa_claim = 0; });
   return { ok };
@@ -336,7 +343,8 @@ Deno.serve(async (req) => {
           ] } } });
         if (!out.body?.messages?.[0]?.id) {
           out = await send({ type: 'template', template: { name: 'reserva_pedido', language: { code: 'pt_BR' },
-            components: [{ type: 'body', parameters: [r.partner, r.client, dayPt(r.day), hourPt(r.at_time), String(r.people), r.guide].map((x) => ({ type: 'text', text: String(x).slice(0, 200) })) }] } });
+            components: [{ type: 'body', parameters: [r.partner, r.client, dayPt(r.day), hourPt(r.at_time), String(r.people), r.guide].map((x) => ({ type: 'text', text: String(x).slice(0, 200) })) },
+              ...['confirmar', 'outro_horario', 'recusar'].map((c, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: `r:${r.id}:${c}` }] }))] } });
         }
         const wa = out.body?.messages?.[0]?.id;
         await rpc('reservation_set', { p_id: r.id, p_from: ['new'], p_status: wa ? 'sent' : 'failed',
