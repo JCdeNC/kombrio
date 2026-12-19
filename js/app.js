@@ -1,25 +1,39 @@
 // Point d'entrée commun aux 4 applications : Client, Partenaire, Guide, Administrateur.
 // Chaque application a son dossier (client/, partner/, guide/, admin/) et sa page index.html
 // qui indique laquelle elle est (window.KOMBRIO_APP). Elle n'ouvre que ses propres écrans.
-import { t, tRaw, LANGS, GUIDE_ONLY_LANGS, RICH_APPS, chosenLang, chooseLang, useLang, getLang, browserLang, setLangScope } from './i18n.js';
+import { t, tRaw, LANGS, GUIDE_ONLY_LANGS, RICH_APPS, chosenLang, chooseLang, useLang, getLang, browserLang, setLangScope, onLangMissing } from './i18n.js';
 import { esc, maskMoney } from './util.js';
 import * as store from './store.js';
 import { VERSION, RELEASE, VERSION_DATE } from './version.js';
-import { homeView } from './views/home.js';
-import { guideView } from './views/guide.js';
-import { clientView, clientHome, privacyView, catalogView } from './views/client.js';
-import { scanView } from './views/scan.js';
-import { partnerView, partnerHome, reportView, activateView, signupView, termsView, staffEnrollView, groupQrView, companyInviteRoute } from './views/partner.js';
-import { simulatorRoute } from './views/simulator.js';
-import { calculatorRoute } from './views/calculator.js';
-import { accountantSignupView, accountantSpaceView } from './views/accountants.js';
-import { installView } from './views/install.js';
-import { tutoView } from './views/tuto.js';
-import { startHereView } from './views/comecar.js';   // v225
-import { adminView } from './views/admin.js';
 import { captureOrigin } from './origin.js';
-import { verifyView } from './views/verify.js';
 import { openFile, inApp } from './fileview.js';   // v208
+// v250 : chaque écran n'est téléchargé que lorsqu'on l'ouvre (la page touriste ne charge plus l'Admin, le restaurant ni le guide).
+const lazy = (path, name) => (...args) => import(path).then((m) => m[name](...args));
+const homeView = lazy('./views/home.js', 'homeView');
+const guideView = lazy('./views/guide.js', 'guideView');
+const clientView = lazy('./views/client.js', 'clientView');
+const clientHome = lazy('./views/client.js', 'clientHome');
+const privacyView = lazy('./views/client.js', 'privacyView');
+const catalogView = lazy('./views/client.js', 'catalogView');
+const scanView = lazy('./views/scan.js', 'scanView');
+const partnerView = lazy('./views/partner.js', 'partnerView');
+const partnerHome = lazy('./views/partner.js', 'partnerHome');
+const reportView = lazy('./views/partner.js', 'reportView');
+const activateView = lazy('./views/partner.js', 'activateView');
+const signupView = lazy('./views/partner.js', 'signupView');
+const termsView = lazy('./views/partner.js', 'termsView');
+const staffEnrollView = lazy('./views/partner.js', 'staffEnrollView');
+const groupQrView = lazy('./views/partner.js', 'groupQrView');
+const companyInviteRoute = lazy('./views/partner.js', 'companyInviteRoute');
+const simulatorRoute = lazy('./views/simulator.js', 'simulatorRoute');
+const calculatorRoute = lazy('./views/calculator.js', 'calculatorRoute');
+const accountantSignupView = lazy('./views/accountants.js', 'accountantSignupView');
+const accountantSpaceView = lazy('./views/accountants.js', 'accountantSpaceView');
+const installView = lazy('./views/install.js', 'installView');
+const tutoView = lazy('./views/tuto.js', 'tutoView');
+const startHereView = lazy('./views/comecar.js', 'startHereView');   // v225
+const adminView = lazy('./views/admin.js', 'adminView');
+const verifyView = lazy('./views/verify.js', 'verifyView');
 
 const APP = window.KOMBRIO_APP || 'hub';
 const ICON = new URL('../icon.svg', import.meta.url).href;
@@ -115,7 +129,7 @@ async function render() {
   let lang = chosenLang() || fallback;
   if (conf.langs && !conf.langs.includes(lang)) lang = conf.langs[0];
   if (!RICH_APPS.includes(APP) && GUIDE_ONLY_LANGS.includes(lang)) lang = fallback;
-  useLang(lang);
+  await useLang(lang);   // v250 : télécharge la langue choisie seulement
 
   const root = document.getElementById('app');
   let out;
@@ -245,6 +259,7 @@ function addEye(input) {
 }
 
 window.addEventListener('hashchange', render);
+onLangMissing(() => render());   // v250 : un texte absent de la langue choisie → portugais chargé, écran redessiné
 render();
 
 // v15 : service worker (installation propre sur Android, page « sem conexão » hors ligne).
