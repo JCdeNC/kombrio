@@ -270,7 +270,7 @@ export default {
   "su.co.open": "Mein Unternehmen registrieren",
   "su.co.card.text": "Vertreten Sie ein Unternehmen? Registrieren Sie die Tour Company oder Agentur separat, mit CNPJ und verantwortlicher Person.",
   "su.co.card.title": "Tour Company oder Agentur",
-  "g.verify.pending": "Aktives Konto, wird von Kombrio geprüft. Sie können bereits Gruppen anlegen und Provisionen erzielen; Pix-Auszahlungen beginnen nach der Prüfung.",
+  "g.verify.pending": "Aktives Konto, wird von Kombrio geprüft. Sie können bereits Gruppen anlegen und Provisionen erzielen; Pix-Auszahlungen und WhatsApp-Reservierungen beginnen nach der Prüfung.",
   "grp.split.title": "Provisionen nach Rolle",
   "grp.split.hint": "Für jeden Besuch der Gruppe: was jeder erhält (netto, nach dem Kombrio-Anteil). ≈ = Schätzung bis zur Zahlung des Partners.",
   "grp.split.you": "Sie",

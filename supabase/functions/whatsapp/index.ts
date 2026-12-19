@@ -6,7 +6,8 @@
 //  2. POST venant de Meta (signature X-Hub-Signature-256)          → messages et réponses reçus : clics sur les boutons de réservation, autre horaire écrit.
 //  2 bis. POST { reservation, event: 'send' | 'decision' } appelé par la base (script 154) → envoie la demande / la décision du client.
 //  2 quater. POST { question } appelé par la base (script 156) → envoie la question d'un client ou d'un guide à l'établissement.
-//  2 ter. POST { demo: salle } appelé par Kombrio DÉMO → demande fictive sur le WhatsApp du restaurateur inscrit (« DEMO salle »).
+//  2 ter. POST { demo: salle } appelé par Kombrio DÉMO → demande fictive sur le WhatsApp du restaurateur inscrit (« DEMO salle »),
+//         numéro gardé dans la base Kombrio (script 157), au plus 20 envois par salle et par jour.
 //  3. POST { action: 'check' | 'hello' | 'text' | 'photo' | 'template_create' | 'template_pergunta' | 'templates' | 'reserva' | 'reserva_botoes' | 'register' | 'webhook' | 'subscribe', to?, text?, p? } par un administrateur → test : lire le numéro / envoyer le modèle hello_world.
 //
 // Déployer SANS vérification JWT (Meta ne peut pas envoyer de jeton) : chaque usage fait sa propre vérification.
@@ -65,9 +66,11 @@ const dayPt = (d: string) => `${WEEK[new Date(`${d}T12:00:00Z`).getUTCDay()]}, $
 const hourPt = (t: string) => t.replace(':', 'h');
 
 // ---------- Kombrio DÉMO (projet séparé kombrio-demo, données fictives) ----------
-// Le restaurateur envoie « DEMO <salle> » au numéro Kombrio Reservas : son numéro est noté dans la salle de démo (c'est son
-// accord pour recevoir les messages). La démo appelle ensuite cette fonction { demo: salle } : la demande fictive part sur son
-// WhatsApp, avec les boutons ; sa réponse revient dans la salle. Rien n'est écrit dans la base Kombrio.
+// Le restaurateur envoie « DEMO <salle> » au numéro Kombrio Reservas (c'est son accord pour recevoir les messages). La démo
+// appelle ensuite cette fonction { demo: salle } : la demande fictive part sur son WhatsApp, avec les boutons ; sa réponse
+// revient dans la salle. Audit du 19/12 : l'état d'une salle est public (n'importe qui peut le modifier), donc le numéro
+// n'y est plus ; il est gardé dans la base Kombrio (table demo_whatsapp, script 157), seule donnée de la démo écrite là-bas.
+// À l'écran de la démo, seulement « •••• 1234 ».
 const DEMO_API = 'https://tfpuljlawhbxjjicibnw.supabase.co/rest/v1/rpc/';
 const DEMO_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRmcHVsamxhd2hieGpqaWNpYm53Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNjU4MDksImV4cCI6MjExMjk0MTgwOX0.gSVF-qvLpsQ-60Axgkk8kGIvglB1VaXBFgWFhRQSYAk';   // clé publique de la démo
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -79,6 +82,7 @@ async function demoUpdate(room: string, mut: (s: any) => boolean | void): Promis
     const cur = await demoRpc('demo_get', { p_room: room, p_v: -1 });
     if (!cur) return null;
     const st = cur.state && cur.state.visits ? cur.state : { visits: [], bookings: [], lang: 'fr', seq: 0 };
+    if (typeof st.wa === 'string' && /^\d{6,}$/.test(st.wa)) st.wa = '•••• ' + st.wa.slice(-4);   // ancien numéro en clair : masqué
     if (mut(st) === false) return null;
     const res = await demoRpc('demo_save', { p_room: room, p_expected: cur.v, p_state: st });
     if (res && !res.conflict) return st;
@@ -92,19 +96,32 @@ const waSend = (token: string, to: string, payload: Record<string, unknown>) => 
   .then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) })).catch(() => ({ status: 0, body: null }));
 const plusMin = (t: string, m: number) => { const [h, mi] = t.split(':').map(Number); const x = (h * 60 + mi + m + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
 
-// La démo demande l'envoi des demandes en attente de la salle (appel public, mais seulement vers un numéro qui s'est inscrit).
+// La démo demande l'envoi des demandes en attente de la salle. Appel public : le numéro vient de la base Kombrio (inscrit par
+// un vrai message « DEMO salle », signé par Meta), jamais de l'état de la salle ; au plus 20 envois par salle et par jour.
 async function demoSend(room: string) {
   const token = Deno.env.get('WHATSAPP_TOKEN');
   if (!token) return { ok: false, reason: 'token' };
-  let todo: any = null, wa = '', waAt = 0;
+  let todo: any = null, on = false;
   await demoUpdate(room, (st) => {
-    todo = null; wa = st.wa || ''; waAt = st.wa_at || 0;
-    if (!wa) return false;   // le restaurateur doit s'être inscrit (« DEMO ») ; hors fenêtre de 24 h, le modèle approuvé prend le relais
+    todo = null; on = !!st.wa;
+    if (!on) return false;   // pas inscrit à l'écran (ou « Recomeçar ») : rien à envoyer
     const b = (st.bookings || []).find((x: any) => x.status === 'pending' && !x.wa_claim);
     if (!b) return false;
     b.wa_claim = Date.now(); todo = { ...b, lang: st.lang || 'fr' };   // réservé avant l'envoi : jamais deux fois
   });
-  if (!todo) return { ok: false, reason: wa ? 'nothing' : 'no_wa' };
+  if (!todo) return { ok: false, reason: on ? 'nothing' : 'no_wa' };
+  const reg = await rpc('demo_wa_take', { p_room: room });
+  if (!reg?.ok) {
+    // Aucun numéro inscrit (ou plus de 30 jours) : l'écran redemande « DEMO ». Plafond du jour atteint : la demande reste à l'écran.
+    const cap = reg?.reason === 'cap';
+    await demoUpdate(room, (st) => {
+      const b = (st.bookings || []).find((x: any) => x.id === todo.id);
+      if (b) { if (cap) b.wa_sent = false; else b.wa_claim = 0; }
+      if (!cap) st.wa = null;
+    });
+    return { ok: false, reason: cap ? 'cap' : 'no_wa' };
+  }
+  const wa = String(reg.wa), waAt = Number(reg.wa_at) || 0;   // hors fenêtre de 24 h, le modèle approuvé prend le relais
   const txt = `Olá, ${DEMO_PLACE}! Pedido de reserva de mesa:\n👤 Nome: ${DEMO_CLIENT}\n📅 Data: hoje\n🕐 Horário: ${hourPt(todo.time)}\n👥 Pessoas: ${todo.people}\n🧭 Indicado por: ${DEMO_GUIDE}\n🌍 Fala ${DEMO_LANG[todo.lang] || 'francês'} — a Kombrio traduz para você.\n\nPodem confirmar?`;
   // Meta accepte d'abord un message à boutons même hors fenêtre de 24 h, puis le fait échouer (erreur 131047) :
   // on choisit donc AVANT d'envoyer, d'après l'heure du dernier message du restaurateur.
@@ -137,7 +154,9 @@ async function demoIncoming(m: any, btn: string): Promise<boolean> {
   const reg = text.match(/^demo(?:\s+([a-z0-9-]{2,20}))?\s*$/i);   // « DEMO » seul = salle jc (celle de JC)
   if (reg) {
     const room = (reg[1] || 'jc').toLowerCase();
-    const st = await demoUpdate(room, (s) => { s.wa = m.from; s.wa_at = Date.now(); });
+    // Le numéro est gardé dans la base Kombrio (script 157) ; la salle publique ne reçoit que « •••• 1234 » pour l'écran.
+    const okReg = await rpc('demo_wa_register', { p_room: room, p_wa: String(m.from ?? '') });
+    const st = okReg === true ? await demoUpdate(room, (s) => { s.wa = '•••• ' + String(m.from).slice(-4); s.wa_at = Date.now(); }) : null;
     await waSend(token, m.from, { type: 'text', text: { body: st
       ? `Olá! 👋 Este é o WhatsApp de reservas da Kombrio (demonstração).\nOs pedidos de reserva do ${DEMO_PLACE} vão chegar aqui, com botões para responder em um toque.\nVolte ao app da demonstração. 😉`
       : 'Não encontramos essa demonstração. Confira o código e envie de novo.' } });
@@ -146,9 +165,10 @@ async function demoIncoming(m: any, btn: string): Promise<boolean> {
   const d = btn.match(/^d:([a-z0-9-]{2,20}):(\d+):(confirmar|outro|recusar|t)(?::(\d{2}:\d{2}))?$/);
   if (!d) return false;
   const [, room, idS, choice, alt] = d; const id = Number(idS);
+  const owner = await rpc('demo_wa_of', { p_room: room });   // seul le numéro inscrit (base Kombrio) peut répondre
   let before = '', b2: any = null;
   const st = await demoUpdate(room, (s) => {
-    if (s.wa !== m.from) return false;
+    if (!owner || owner !== m.from) return false;
     const b = (s.bookings || []).find((x: any) => x.id === id);
     if (!b) return false;
     before = b.status; b2 = b;

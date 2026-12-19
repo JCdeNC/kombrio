@@ -356,7 +356,7 @@ export default {
   "su.co.open": "Register my company",
   "su.co.card.text": "Do you represent a company? Register the Tour Company or agency separately, with its CNPJ and the person in charge.",
   "su.co.card.title": "Tour Company or agency",
-  "g.verify.pending": "Active account, under review by Kombrio. You can already create groups and earn commissions; Pix payouts start after validation.",
+  "g.verify.pending": "Active account, under review by Kombrio. You can already create groups and earn commissions; Pix payouts and WhatsApp bookings start after validation.",
   "grp.split.title": "Commissions by role",
   "grp.split.hint": "For each visit of the group: what each one receives (net, after the Kombrio share). ≈ = estimate until the partner pays.",
   "grp.split.you": "you",

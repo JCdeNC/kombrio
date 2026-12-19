@@ -1292,7 +1292,7 @@ export default {
   "su.co.open": "Inscrire mon entreprise",
   "su.co.card.text": "Vous représentez une entreprise ? Inscrivez la Tour Company ou l'agence à part, avec le CNPJ et le responsable.",
   "su.co.card.title": "Tour Company ou agence",
-  "g.verify.pending": "Compte actif, en cours de vérification par Kombrio. Vous pouvez déjà créer des groupes et générer des commissions ; les virements (Pix) commencent après la validation.",
+  "g.verify.pending": "Compte actif, en cours de vérification par Kombrio. Vous pouvez déjà créer des groupes et générer des commissions ; les virements (Pix) et les réservations par WhatsApp commencent après la validation.",
   "grp.split.title": "Commissions par rôle",
   "grp.split.hint": "Pour chaque passage du groupe : ce que chacun touche (net, après la part Kombrio). ≈ = estimation jusqu'au paiement du partenaire.",
   "grp.split.you": "vous",

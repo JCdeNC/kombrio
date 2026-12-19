@@ -1292,7 +1292,7 @@ export default {
   "su.co.open": "Cadastrar minha empresa",
   "su.co.card.text": "Você representa uma empresa? Cadastre a Tour Company ou a agência à parte, com o CNPJ e o responsável.",
   "su.co.card.title": "Tour Company ou Agência",
-  "g.verify.pending": "Conta ativa, em análise pela Kombrio. Você já pode criar grupos e gerar comissões; os repasses (Pix) começam depois da validação.",
+  "g.verify.pending": "Conta ativa, em análise pela Kombrio. Você já pode criar grupos e gerar comissões; os repasses (Pix) e as reservas por WhatsApp começam depois da validação.",
   "grp.split.title": "Comissões por função",
   "grp.split.hint": "Para cada passagem do grupo: o que cada um recebe (líquido, depois da parte Kombrio). ≈ = estimativa até o pagamento do parceiro.",
   "grp.split.you": "você",
