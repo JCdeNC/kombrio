@@ -646,7 +646,7 @@ function saveError(r, c, photoMin) {
   return tRaw(['amount', 'commission', 'note', 'already', 'counter_late', 'photo'].includes(reason) ? `rs.err.${reason}` : 'err.generic');
 }
 // v67 : scanner de QR dans l'app (caméra arrière) : BarcodeDetector si le téléphone le permet, sinon jsQR.
-const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+const JSQR = new URL('../vendor/jsqr-1.4.0.js', import.meta.url).href;   // v251 : copie dans le dépôt
 // v94 : le QR client créé par le guide est « C- » + 24 lettres et chiffres (randomToken), pas seulement de l'hexadécimal :
 // avant, le scanner de la fiche le refusait (« Ce QR n'est pas un QR Kombrio »). Les ventes directes restent « C- » + 32 hexa.
 export const refOf = (text) => {

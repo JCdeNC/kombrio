@@ -7,7 +7,7 @@ import * as store from '../store.js';
 import { LOGO_K } from '../icons.js';
 import { saveFile } from '../fileview.js';   // v208
 
-const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+const XLSX_URL = new URL('../vendor/xlsx-0.20.3.full.min.js', import.meta.url).href;   // v251 : copie dans le dépôt
 const loadXlsx = () => new Promise((ok, ko) => {
   if (window.XLSX) { ok(window.XLSX); return; }
   const el = document.createElement('script'); el.src = XLSX_URL;

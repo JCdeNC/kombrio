@@ -7,7 +7,10 @@ import { t, tRaw } from './i18n.js';
 import { esc, photoToJpeg } from './util.js';
 import { openFile } from './fileview.js';   // v208
 
-const TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+// v251 : script principal et worker copiés dans le dépôt ; le moteur .wasm et le dictionnaire viennent encore de jsdelivr,
+// mais ne tournent que dans le worker (sans accès à la session). Voir js/vendor/LISEZMOI.md.
+const TESSERACT = new URL('./vendor/tesseract-5.1.1.min.js', import.meta.url).href;
+const TESS_WORKER = new URL('./vendor/tesseract-5.1.1.worker.min.js', import.meta.url).href;
 let loader = null;
 function loadTesseract() {
   if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -58,7 +61,7 @@ export function findAmounts(text) {
 
 export async function readReceiptImage(file) {
   const T = await loadTesseract();
-  const { data } = await T.recognize(file, 'eng');
+  const { data } = await T.recognize(file, 'eng', { workerPath: TESS_WORKER });
   const text = data?.text || '';
   return { text, e2e: findE2e(text), amounts: findAmounts(text) };
 }

@@ -3,7 +3,7 @@
 // - Client et partenaire : pas de compte. Le code secret de leur QR passe par des fonctions de la base
 //   (supabase/002_branchement.sql) qui vérifient tout côté serveur.
 import { getOrigin } from './origin.js';
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { createClient } from './vendor/supabase.js';   // v251 : copie dans le dépôt (avant : cdn.jsdelivr.net)
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { randomToken } from './util.js';
 
