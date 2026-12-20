@@ -108,6 +108,12 @@ def main():
 
     print(f"Textes : pt {len(K['pt'])}, fr {len(K['fr'])}, en {len(K['en'])}, es {len(K['es'])}, de {len(K['de'])} ; "
           f"utilisés dans le code {len(used)} ; écrans guide/touriste {len(scope)}.")
+    # v251 : le petit dictionnaire de la page du touriste doit suivre les textes complets.
+    import subprocess
+    lite = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'construire-langues-touriste.py'), '--check'],
+                          capture_output=True, text=True)
+    if lite.returncode:
+        problems.append(lite.stdout.strip())
     if problems:
         print('\nPROBLÈMES :')
         for p in problems:

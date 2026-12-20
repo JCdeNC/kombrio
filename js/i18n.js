@@ -6,17 +6,31 @@ const LOADERS = {
   pt: () => import('./lang/pt.js'), fr: () => import('./lang/fr.js'), en: () => import('./lang/en.js'),
   es: () => import('./lang/es.js'), de: () => import('./lang/de.js'),
 };
+// v251 : la page du touriste charge d'abord son petit dictionnaire (js/lang/touriste/, 10 à 13 Ko au lieu de 70 à 336 Ko),
+// fabriqué par outils/construire-langues-touriste.py. S'il manque un texte, le dictionnaire complet arrive en secours.
+const LITE = {
+  pt: () => import('./lang/touriste/pt.js'), fr: () => import('./lang/touriste/fr.js'), en: () => import('./lang/touriste/en.js'),
+  es: () => import('./lang/touriste/es.js'), de: () => import('./lang/touriste/de.js'),
+};
+let lite = false;
 const DICTS = {};
 const loading = {};
-function load(lang) {
-  if (!loading[lang]) loading[lang] = LOADERS[lang]().then((m) => { DICTS[lang] = m.default; });
+const full = {};   // langues dont le dictionnaire complet est arrivé
+function load(lang, small = false) {
+  if (small && !full[lang]) {
+    const k = `lite-${lang}`;
+    if (!loading[k]) loading[k] = LITE[lang]().then((m) => { if (!full[lang]) DICTS[lang] = m.default; }).catch(() => load(lang));
+    return loading[k];
+  }
+  if (!loading[lang]) loading[lang] = LOADERS[lang]().then((m) => { DICTS[lang] = m.default; full[lang] = true; });
   return loading[lang];
 }
 let missingCb = null;
 // L'app redessine l'écran quand une langue de secours vient d'arriver.
 export function onLangMissing(cb) { missingCb = cb; }
 function askFallback() {
-  const next = !DICTS.pt ? 'pt' : !DICTS.fr ? 'fr' : null;   // le portugais d'abord ; le français seulement s'il manque encore
+  // v251 : d'abord le dictionnaire complet de la langue choisie (page du touriste), puis le portugais, puis le français.
+  const next = !full[current] ? current : !full.pt ? 'pt' : !full.fr ? 'fr' : null;
   if (!next || loading[next]) return;
   load(next).then(() => { if (missingCb) missingCb(); }).catch(() => {});
 }
@@ -27,7 +41,7 @@ export const RICH_APPS = ['guide', 'client'];
 let storeKey = 'kombrio-lang';
 
 // Chaque application garde sa propre langue sur l'appareil.
-export function setLangScope(app) { storeKey = `kombrio-lang-${app}`; }
+export function setLangScope(app) { storeKey = `kombrio-lang-${app}`; lite = app === 'client'; }
 
 let current = 'pt';
 
@@ -42,7 +56,7 @@ export function chooseLang(lang) {
 
 export async function useLang(lang) {
   current = LOADERS[lang] ? lang : 'pt';
-  await load(current);
+  await load(current, lite);
   document.documentElement.lang = current;
 }
 
