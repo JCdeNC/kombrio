@@ -1,0 +1,38 @@
+# Kombrio · base de données (v252, audit du 19/12, point orange 6).
+# À chaque envoi sur GitHub : une base Postgres vide, le schéma + tous les scripts numérotés rejoués dans l'ordre,
+# puis les tests SQL de supabase/tests (chacun annulé à la fin). Rien ne touche la vraie base Supabase.
+# Le détail est dans outils/essai-base.py et supabase/tests/LISEZMOI.md.
+name: Base de données
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  base:
+    name: Schéma, scripts et tests SQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer le lien Python ↔ Postgres
+        run: pip install psycopg2-binary==2.9.10
+      - name: Rejouer la base et lancer les tests
+        run: python3 outils/essai-base.py postgresql://postgres:postgres@127.0.0.1:5432/postgres --structure structure-de-la-base.txt
+      - name: Garder la structure finale de la base (tables et colonnes)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: structure-de-la-base
+          path: structure-de-la-base.txt
+          if-no-files-found: ignore
