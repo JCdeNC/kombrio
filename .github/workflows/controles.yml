@@ -1,0 +1,50 @@
+# Kombrio · contrôles automatiques (v251, audit du 19/12, point orange 6).
+# À chaque envoi sur GitHub (toutes les branches) et à la demande (onglet Actions › Contrôles › Run workflow).
+# Si un contrôle échoue, la tâche passe en rouge et GitHub envoie un e-mail. Rien n'est publié ni modifié par cette tâche.
+name: Contrôles
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  textes-et-code:
+    name: Traductions et syntaxe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Traductions (verifier-traductions.py, dictionnaire du touriste compris)
+        run: python3 outils/verifier-traductions.py
+      - name: Aucun texte enregistré en objet {"pt":…} (piège du 09/12)
+        run: |
+          if grep -nE "^\s*'[^']+': \{" js/lang/*.js; then echo "::error::clé de langue qui contient un objet au lieu d'un texte"; exit 1; fi
+      - name: Syntaxe de tous les fichiers JavaScript (y compris les écrans Admin, jamais ouverts sans compte)
+        run: |
+          echo '{"type":"module"}' > js/package.json
+          echec=0
+          for f in $(find js -name '*.js' -not -path 'js/vendor/*'); do
+            node --check "$f" || { echo "::error file=$f::erreur de syntaxe"; echec=1; }
+          done
+          rm js/package.json
+          exit $echec
+
+  ecrans:
+    name: Écrans dans un navigateur
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Installer le navigateur automatique
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Ouvrir les 17 écrans publics et la page du touriste en 5 langues
+        run: |
+          python3 -m http.server 8851 --bind 127.0.0.1 > /dev/null 2>&1 &
+          sleep 1
+          node outils/essai-ecrans.mjs http://127.0.0.1:8851
