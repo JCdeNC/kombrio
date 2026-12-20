@@ -13,13 +13,17 @@ declare
   photo text := 'data:image/jpeg;base64,' || repeat('A', 100);
   out text := ''; pass int := 0; fail int := 0;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
+  -- Ce test ne porte pas sur la photo du guide (obligatoire depuis le 09/12, script 077) : règle coupée le temps du test.
+  update referral_settings set photo_rule_from = null where id = 1;
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
     (g1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'modes1@kombrio.test',
-     '{"role":"guide","name":"Guia Modo Um","city_id":"rio","cpf":"11444777000161","tax_kind":"cnpj","pix_key":"modes1@kombrio.test"}', now(), now()),
+     '{"role":"guide","name":"Guia Modo Um","city_id":"rio","cpf":"529.982.247-25","cnpj":"11444777000161","pix_key":"modes1@kombrio.test"}', now(), now()),
     (g2, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'modes2@kombrio.test',
-     '{"role":"guide","name":"Guia Modo Dois","city_id":"rio","cpf":"11444777000161","tax_kind":"cnpj","pix_key":"modes2@kombrio.test"}', now(), now());
+     '{"role":"guide","name":"Guia Modo Dois","city_id":"rio","cpf":"529.982.247-25","cnpj":"11444777000161","pix_key":"modes2@kombrio.test"}', now(), now());
   update guides set status = 'validated', pix_status = 'verified', badge_token = b1 where id = g1;
   update guides set status = 'validated', pix_status = 'verified', badge_token = b2 where id = g2;
   update guides set code = 'MODOUM' where id = g1;
@@ -33,10 +37,13 @@ begin
   select id into s3 from stays where token = 'C-MD3'; select id into s4 from stays where token = 'C-MD4';
   select code into ccode from stays where id = s1;
 
-  -- 1. Code client de 6 consonnes ; réglages par défaut du partenaire (photo oui, 3 %, 99 R$).
-  if ccode ~ '^[BCDFGHJKLMNPQRSTVWXZ]{6}$' and (select staff_photo_required and mode2_fee_rate = 0.03 and mode2_fee_cap_cents = 9900 from partners where id = p1)
+  -- 1. Code client de 6 consonnes ; réglages par défaut du partenaire : photo oui ; frais = réglage général (vide ici, depuis 091).
+  if ccode ~ '^[BCDFGHJKLMNPQRSTVWXZ]{6}$' and (select staff_photo_required and mode2_fee_rate is null and mode2_fee_cap_cents is null from partners where id = p1)
      and not exists (select 1 from stays where code is null)
     then pass := pass + 1; else fail := fail + 1; out := out || ' [1 code client ' || coalesce(ccode, 'null') || '] '; end if;
+  -- Pour la suite, les valeurs de la v67 : 3 % (réglage général, unique depuis 093) et plafond de 99 R$ pour ce partenaire.
+  update admin_settings set mode2_fee_rate = 0.03 where id = 1;
+  update partners set mode2_fee_cap_cents = 9900 where id = p1;
 
   -- 2. Le guide génère son QR « Guia + grupo » (seulement pour SES séjours).
   perform set_config('request.jwt.claim.sub', g1::text, true);
@@ -94,7 +101,7 @@ begin
   -- 9. Plafond mensuel : déjà 270 de frais (150 + 30 + 90) ; plafond baissé à 300 → le passage suivant ne paie que 30, puis 0.
   update partners set mode2_fee_cap_cents = 300 where id = p1;
   r := record_bill('G-MD1', 'MODOIS', null, 50000);
-  r2 := record_bill('G-MD1', 'MODOIS', null, 50000);
+  r2 := record_bill('G-MD1', 'MODOIS', null, 40000);   -- autre montant : même montant < 15 min = « maybe_duplicate » depuis 105 (v172)
   if (select fee_cents from visits where id = (r->>'visit_id')::uuid) = 30 and (select fee_cents from visits where id = (r2->>'visit_id')::uuid) = 0
     then pass := pass + 1; else fail := fail + 1; out := out || ' [9 plafond] '; end if;
   update partners set mode2_fee_cap_cents = 9900 where id = p1;
@@ -126,7 +133,7 @@ begin
   r2 := record_bill(stok, 'MODOIS', null, 15000, 1, null, photo);
   ok1 := partner_set_staff_photo('G-MD1', false);
   if r->>'reason' = 'photo_required' and (r2->>'ok')::boolean and not (r2 ? 'fee_cents') and not (r2 ? 'declared_cents')
-     and ok1 and (record_bill(stok, 'MODOIS', null, 15000)->>'ok')::boolean
+     and ok1 and (record_bill(stok, 'MODOIS', null, 16000)->>'ok')::boolean   -- autre montant : même montant < 15 min = « maybe_duplicate » depuis 105 (v172)
     then pass := pass + 1; else fail := fail + 1; out := out || ' [12 photo équipe ' || r::text || '] '; end if;
 
   -- 13. L'équipe ne voit jamais les frais ni la commission ; le gérant les voit.

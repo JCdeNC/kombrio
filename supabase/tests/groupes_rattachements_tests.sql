@@ -16,9 +16,9 @@ declare
 begin
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
-    (ag, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lk-ag@kombrio.test', '{"role":"guide","actor_kind":"agency","name":"Agencia Teste","city_id":"rio","cpf":"52998224725","cnpj":"11444777000161","pix_key":"lk-ag@kombrio.test"}', now(), now()),
-    (t1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lk-t1@kombrio.test', '{"role":"guide","actor_kind":"tc","name":"TC Um","city_id":"rio","cpf":"39053344705","cnpj":"11222333000181","pix_key":"lk-t1@kombrio.test"}', now(), now()),
-    (t2, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lk-t2@kombrio.test', '{"role":"guide","actor_kind":"tc","name":"TC Dois","city_id":"rio","cpf":"11144477735","cnpj":"11444777000242","pix_key":"lk-t2@kombrio.test"}', now(), now()),
+    (ag, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lk-ag@kombrio.test', '{"role":"guide","contact_name":"Contato Teste","actor_kind":"agency","name":"Agencia Teste","city_id":"rio","cpf":"52998224725","cnpj":"11444777000161","pix_key":"lk-ag@kombrio.test"}', now(), now()),
+    (t1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lk-t1@kombrio.test', '{"role":"guide","contact_name":"Contato Teste","actor_kind":"tc","name":"TC Um","city_id":"rio","cpf":"39053344705","cnpj":"11222333000181","pix_key":"lk-t1@kombrio.test"}', now(), now()),
+    (t2, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lk-t2@kombrio.test', '{"role":"guide","contact_name":"Contato Teste","actor_kind":"tc","name":"TC Dois","city_id":"rio","cpf":"11144477735","cnpj":"11444777000242","pix_key":"lk-t2@kombrio.test"}', now(), now()),
     (g1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lk-g1@kombrio.test', '{"role":"guide","name":"Guia Um","city_id":"rio","cpf":"12345678909","pix_key":"lk-g1@kombrio.test"}', now(), now()),
     (g2, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lk-g2@kombrio.test', '{"role":"guide","name":"Guia Dois","city_id":"rio","cpf":"98765432100","pix_key":"lk-g2@kombrio.test"}', now(), now());
   update guides set status = 'validated', pix_status = 'verified' where id in (ag, t1, t2, g1, g2);

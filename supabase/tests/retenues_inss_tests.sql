@@ -40,7 +40,7 @@ begin
     (gf, 'Grupo F1', 2, today, today + 2, 'C-INSS-F1');
 
   -- 1. Historique fiscal : une ligne à l'inscription ; un passage CPF → CNPJ ajoute une ligne et va au journal.
-  update guides set tax_kind = 'cnpj', cpf = '11444777000161' where id = gj;
+  update guides set tax_kind = 'cnpj', cnpj = '11444777000161', cpf = coalesce(cpf, '52998224725')   /* depuis 036 : CNPJ dans guides.cnpj, CPF gardé */ where id = gj;
   if (select count(*) from guide_tax_history where guide_id = gc) = 1
      and (select count(*) from guide_tax_history where guide_id = gj) = 2
      and (select tax_kind from guide_tax_history where guide_id = gj order by id desc limit 1) = 'cnpj'
@@ -96,7 +96,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
   vis := (record_visit('C-INSS-C2', 'P-INSS1')->>'visit_id')::uuid;
-  update guides set tax_kind = 'cnpj', cpf = '11444777000242' where id = gc;
+  update guides set tax_kind = 'cnpj', cnpj = '11444777000242', cpf = coalesce(cpf, '52998224725')   /* depuis 036 : CNPJ dans guides.cnpj, CPF gardé */ where id = gc;
   n := declare_commissions('G-INSS1', jsonb_build_array(jsonb_build_object('visit', vis, 'cents', 10000)));
   r := submit_payment('G-INSS1', array[vis], 'pix', 'E2EINSS-C3', '{"name":"d.jpg","type":"image/jpeg","data":"data:image/jpeg;base64,INSSC3"}');
   r := verify_payment((r->>'payment_id')::uuid, 1000, null);
@@ -112,7 +112,13 @@ begin
     then pass := pass + 1; else fail := fail + 1; out := out || ' [8 récapitulatif INSS ' || coalesce(r::text, 'null') || '] '; end if;
 
   -- 9. Nouvelle règle avec plafond (base 10,00 R$ → retenue max 1,10 R$ par mois) : l'ancienne se termine la veille.
-  r := set_tax_rule('rio', 'inss_ci', 0.11, 1000, today, 'teste teto');
+  -- Depuis, deux garde-fous : la source légale est obligatoire, et jamais à une date où un virement a déjà été calculé.
+  if set_tax_rule('rio', 'inss_ci', 0.11, 1000, today, 'teste teto')->>'reason' = 'source'
+     and set_tax_rule('rio', 'inss_ci', 0.11, 1000, today, 'teste teto', 'Lei 8.212/91')->>'reason' = 'used'
+    then pass := pass + 1; else fail := fail + 1; out := out || ' [9a garde-fous source + date déjà utilisée] '; end if;
+  -- Pour la suite, les virements des étapes précédentes sont datés de la veille.
+  update payouts set at = at - interval '1 day' where guide_id in (gc, gj);
+  r := set_tax_rule('rio', 'inss_ci', 0.11, 1000, today, 'teste teto', 'Lei 8.212/91, art. 21 (teste)');
   rule_id := (r->>'id')::bigint;
   if (r->>'ok')::boolean and (tax_rule_at('rio', 'inss_ci', today)).id = rule_id
      and (select valid_to from tax_rules where city_id = 'rio' and kind = 'inss_ci' and valid_from = date '2026-01-01') = today - 1

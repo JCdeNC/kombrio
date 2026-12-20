@@ -3,6 +3,8 @@ drop table if exists pg_temp.res; create temp table res(n int, c text, ok boolea
 do $$
 declare adm uuid; p uuid; g uuid; a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); r jsonb; ok boolean; h text := repeat('a', 64); d date; sr uuid; n0 int;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, funds_ok = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
   select id into adm from profiles where role='admin' limit 1; select id into p from partners limit 1; select id into g from guides limit 1;
   begin perform admin_company(); insert into res values (1,'non admin refusé',false); exception when others then insert into res values (1,'non admin refusé',true); end;
   update guides set verified_at = now(), is_test = false where id = g; update partners set is_test = false where id = p;
@@ -37,8 +39,9 @@ begin
   perform admin_point_save(null,'Alvará','x','attention',null);
   insert into res values (16,'point : clore exige une note', (admin_point_save((select max(id) from company_points),null,null,null,'')->>'reason')='note' and (admin_point_save((select max(id) from company_points),null,null,null,'réponse reçue')->>'ok')::boolean);
   update admin_settings set cnpj_opened_on='2026-12-03'; update admin_obligations set created_at='2026-12-03 10:00';
-  insert into res values (17,'DAS : pas en décembre, oui le 20/01', (select bool_and(e->>'status'='planned') from jsonb_array_elements(agenda_items('2026-12-01','2026-12-04')) e where e->>'code'='das')
-     and exists (select 1 from jsonb_array_elements(agenda_items('2027-01-01','2027-01-04')) e where e->>'code'='das' and e->>'due'='2027-01-20' and e->>'status'='todo'));
+  -- Depuis 115, le 20/01 (São Sebastião, férié à Rio) avance l'échéance au 19/01.
+  insert into res values (17,'DAS : pas en décembre, oui le 19/01', (select bool_and(e->>'status'='planned') from jsonb_array_elements(agenda_items('2026-12-01','2026-12-04')) e where e->>'code'='das')
+     and exists (select 1 from jsonb_array_elements(agenda_items('2027-01-01','2027-01-04')) e where e->>'code'='das' and e->>'due'='2027-01-19' and e->>'status'='todo'));
   insert into res values (18,'DEFIS le 31/03/2027', exists (select 1 from jsonb_array_elements(agenda_items('2027-03-01','2027-03-04')) e where e->>'code'='defis' and e->>'due'='2027-03-31'));
   insert into res values (19,'DTE chaque lundi', exists (select 1 from jsonb_array_elements(agenda_items('2026-12-01','2026-12-04')) e where e->>'code'='dte_sn' and e->>'due'='2026-12-07'));
   delete from mail_outbox where payload ? 'fiscal_key';

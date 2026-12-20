@@ -6,6 +6,8 @@ declare
   today date := (now() at time zone 'America/Sao_Paulo')::date; v visits; r jsonb; ok boolean; n int; n2 int; pass int := 0; fail int := 0; out text := '';
   rc jsonb := jsonb_build_object('name', 'r.jpg', 'type', 'image/jpeg', 'data', 'data:image/jpeg;base64,' || md5(random()::text));
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
     (g, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rt-g@kombrio.test', '{"role":"guide","name":"Guia RT","city_id":"rio","cpf":"11144477735","pix_key":"rt-g@kombrio.test"}', now(), now()),

@@ -3,6 +3,8 @@ drop table if exists pg_temp.res; create temp table res(n int, c text, ok boolea
 do $$
 declare adm uuid; r jsonb; ok boolean; e bigint; b jsonb; i bigint; ct uuid := gen_random_uuid(); td date := current_date; m date := date_trunc('month', current_date)::date;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
   begin perform admin_optim(); ok:=false; exception when others then ok:=true; end; insert into res values (1,'non admin refusé',ok);
   begin perform contador_pendencias(); ok:=false; exception when others then ok:=true; end; insert into res values (2,'comptable : autre refusé',ok);
   select id into adm from profiles where role='admin' limit 1;
@@ -34,7 +36,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub',ct,'role','authenticated')::text, true); perform set_config('request.jwt.claim.sub', ct::text, true);
   r := contador_pendencias(); insert into res values (19,'comptable : listes',jsonb_array_length(r->'rules')>=14 and r ? 'services' and not (r ? 'payouts'));
   r := contador_revisar('rule','cod_servico','correction','Usar 17.12'); insert into res values (20,'correction demandée',(r->>'ok')::boolean and exists (select 1 from company_points where title like 'Avis du comptable%'));
-  insert into res values (21,'rien ne change tout seul',(select state='partial' from fiscal_rules where code='cod_servico'));
+  insert into res values (21,'rien ne change tout seul',(select state='validated' from fiscal_rules where code='cod_servico'));   -- « validated » depuis 121 (avant : « partial »)
   insert into res values (22,'valeurs refusées',contador_revisar('x','y','ok','abc')->>'reason'='values');
   begin perform admin_profit(null,'propose','{"cents":"1"}'); ok:=false; exception when others then ok:=true; end; insert into res values (23,'comptable : pas de bénéfices',ok);
   begin perform admin_review_answer(1,'ok'); ok:=false; exception when others then ok:=true; end; insert into res values (24,'comptable : ne répond pas à la place',ok);

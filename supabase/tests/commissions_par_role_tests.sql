@@ -16,8 +16,8 @@ declare
 begin
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
-    (ag, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'cr-ag@kombrio.test', '{"role":"guide","actor_kind":"agency","name":"Agencia CR","city_id":"rio","cpf":"52998224725","cnpj":"11444777000161","pix_key":"cr-ag@kombrio.test"}', now(), now()),
-    (tc, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'cr-tc@kombrio.test', '{"role":"guide","actor_kind":"tc","name":"TC CR","city_id":"rio","cpf":"39053344705","cnpj":"11222333000181","pix_key":"cr-tc@kombrio.test"}', now(), now()),
+    (ag, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'cr-ag@kombrio.test', '{"role":"guide","contact_name":"Contato Teste","actor_kind":"agency","name":"Agencia CR","city_id":"rio","cpf":"52998224725","cnpj":"11444777000161","pix_key":"cr-ag@kombrio.test"}', now(), now()),
+    (tc, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'cr-tc@kombrio.test', '{"role":"guide","contact_name":"Contato Teste","actor_kind":"tc","name":"TC CR","city_id":"rio","cpf":"39053344705","cnpj":"11222333000181","pix_key":"cr-tc@kombrio.test"}', now(), now()),
     (g1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'cr-g1@kombrio.test', '{"role":"guide","name":"Guia CR Um","city_id":"rio","cpf":"11144477735","pix_key":"cr-g1@kombrio.test"}', now(), now()),
     (g2, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'cr-g2@kombrio.test', '{"role":"guide","name":"Guia CR Dois","city_id":"rio","cpf":"12345678909","pix_key":"cr-g2@kombrio.test"}', now(), now());
   update guides set verified_at = now(), status = 'validated', pix_status = 'verified' where id in (ag, tc, g1, g2);
@@ -96,13 +96,13 @@ begin
   if v2.commission_rate is null and v2.actor_role is null and not exists (select 1 from visits where parent_visit_id = v2.id)
     then pass := pass + 1; else fail := fail + 1; out := out || format(' [9 guide seul taux=%s role=%s] ', v2.commission_rate, v2.actor_role); end if;
 
-  -- 10. Toujours un seul passage principal par jour et par groupe chez un partenaire.
+  -- 10. Depuis 140 (v217), plusieurs passages le même jour sont permis (l'app demande seulement confirmation).
   begin
     insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (sa, hs, ag, 4, 4, today);
-    ok := false;
-  exception when unique_violation then ok := true;
+    ok := true;
+  exception when unique_violation then ok := false;
   end;
-  if ok then pass := pass + 1; else fail := fail + 1; out := out || ' [10 un par jour] '; end if;
+  if ok then pass := pass + 1; else fail := fail + 1; out := out || ' [10 second passage du jour refusé] '; end if;
 
   raise exception 'RÉSULTATS : % réussi(s), % échec(s).%', pass, fail, case when coalesce(out, '') = '' then ' Tout est conforme.' else ' Échecs :' || out end;
 end $$;

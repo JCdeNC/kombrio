@@ -14,6 +14,10 @@ declare
   rc jsonb := jsonb_build_object('name', 'r.jpg', 'type', 'image/jpeg', 'data', 'data:image/jpeg;base64,' || md5(random()::text));
   out text := ''; pass int := 0; fail int := 0;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
+  -- Ce test ne porte pas sur la photo du guide (obligatoire depuis le 09/12, script 077) : règle coupée le temps du test.
+  update referral_settings set photo_rule_from = null where id = 1;
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
     (ag, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'cr-ag@kombrio.test', '{"role":"guide","actor_kind":"agency","contact_name":"Ana CR","name":"Agencia CR","city_id":"rio","cpf":"52998224725","cnpj":"11444777000161","pix_key":"cr-ag@kombrio.test"}', now(), now()),
@@ -96,13 +100,13 @@ begin
   if v2.commission_rate is null and v2.actor_role is null and not exists (select 1 from visits where parent_visit_id = v2.id)
     then pass := pass + 1; else fail := fail + 1; out := out || format(' [9 guide seul taux=%s role=%s] ', v2.commission_rate, v2.actor_role); end if;
 
-  -- 10. Toujours un seul passage principal par jour et par groupe chez un partenaire.
+  -- 10. Depuis 140 (v217), plusieurs passages le même jour sont permis (l'app demande seulement confirmation).
   begin
     insert into visits (stay_id, partner_id, guide_id, people, people_served, visit_day) values (sa, hs, ag, 4, 4, today);
-    ok := false;
-  exception when unique_violation then ok := true;
+    ok := true;
+  exception when unique_violation then ok := false;
   end;
-  if ok then pass := pass + 1; else fail := fail + 1; out := out || ' [10 un par jour] '; end if;
+  if ok then pass := pass + 1; else fail := fail + 1; out := out || ' [10 second passage du jour refusé] '; end if;
 
   -- 11. Guide présent dans un groupe de TC, badge scanné AVANT : guide 100 %, TC 80/20, l'établissement ajoute 5 % de la part du guide.
   delete from guide_presences where guide_id in (g1, g2);

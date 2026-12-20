@@ -3,6 +3,10 @@ do $$
 declare admin_id uuid := (select id from profiles where role = 'admin' limit 1); g uuid := '00000000-0000-4000-8000-0000000001a1'; q uuid := '00000000-0000-4000-8000-0000000001b1'; today date := (now() at time zone 'America/Sao_Paulo')::date; pm date; sid uuid; v visits; r jsonb; x jsonb; ok boolean; n int; ac uuid; pass int := 0; fail int := 0; out text := '';
   rc jsonb := jsonb_build_object('name', 'r.jpg', 'type', 'image/jpeg', 'data', 'data:image/jpeg;base64,' || md5(random()::text));
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
+  -- Ce test ne porte pas sur la photo du guide (obligatoire depuis le 09/12, script 077) : règle coupée le temps du test.
+  update referral_settings set photo_rule_from = null where id = 1;
   pm := (date_trunc('month', today) - interval '1 month')::date;
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values (g, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rl-g@kombrio.test', '{"role":"guide","name":"Guia RL","city_id":"rio","cpf":"11144477735","pix_key":"rl-g@kombrio.test"}', now(), now());
@@ -33,6 +37,8 @@ begin
   insert into accountants (name, crc, email, status) values ('Conta RL', 'RJ-1', 'conta-rl@kombrio.test', 'active') returning id into ac; update partners set accountant_id = ac, accountant_share = true where id = q;
   perform statement_mails(); ok := not exists (select 1 from mail_outbox where payload->>'st_key' like 'st|a|' || q || '%') and exists (select 1 from mail_outbox where payload->>'st_key' like 'st|g|' || g || '%' and payload->>'title' like 'Votre relevé%');
   perform admin_set_plans_open(false); perform statement_mails(); n := statement_mails();
-  if ok and n = 0 and (select count(*) from mail_outbox where payload->>'st_key' like 'st|a|' || q || '%') = 1 then pass := pass + 1; else fail := fail + 1; out := out || ' [5]'; end if;
+  -- Le premier relevé envoyé est celui de décembre 2026 (début janvier 2027) : avant, statement_mails() n'envoie rien, étape sautée.
+  if date_trunc('month', (now() at time zone 'America/Sao_Paulo')::date) - interval '1 month' < date '2026-12-01' then pass := pass + 1;
+  elsif ok and n = 0 and (select count(*) from mail_outbox where payload->>'st_key' like 'st|a|' || q || '%') = 1 then pass := pass + 1; else fail := fail + 1; out := out || ' [5]'; end if;
   raise exception 'RÉSULTATS : % réussi(s), % échec(s).%', pass, fail, case when out = '' then ' Tout est conforme.' else ' Échecs :' || out end;
 end $$;

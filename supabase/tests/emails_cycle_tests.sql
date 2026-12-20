@@ -16,7 +16,7 @@ begin
   select coalesce(max(num), 0) into before_ from mail_outbox;
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
     (g, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'test-mail@kombrio.test',
-     '{"role":"guide","name":"Guia Email","city_id":"rio","cpf":"11444777000161","tax_kind":"cnpj","pix_key":"mail@kombrio.test"}', now(), now());
+     '{"role":"guide","name":"Guia Email","city_id":"rio","cpf":"529.982.247-25","cnpj":"11444777000161","pix_key":"mail@kombrio.test"}', now(), now());
   update guides set verified_at = now(), status = 'validated', pix_status = 'verified' where id = g;
   insert into partners (id, city_id, type, name, token, manager_token, commission_rate, manager_email, manager_name) values
     (p1, 'rio', 'restaurant', 'Parceiro Email', 'P-MAIL1', 'G-MAIL1', 0.10, 'gerente@kombrio.test', 'Ana'),
@@ -47,6 +47,10 @@ begin
   r := start_payout(g); po := (r->>'id')::uuid;
   if exists (select 1 from mail_outbox where num > before_ and kind = 'payout_paid')
     then fail := fail + 1; out := out || ' [3a e-mail avant paiement] '; end if;
+  -- Depuis 036 : CPF obligatoire, CNPJ à part ; depuis la v96 : NFS-e jointe et contrôlée pour un guide en CNPJ.
+  update payout_lines set nf_number = 'T-1', nf_at = now(), nf_check = 'manual',
+         nf_file = '{"name":"nf.pdf","type":"application/pdf","data":"data:application/pdf;base64,JVBERi0x"}'
+  where payout_id = po and tax_kind = 'cnpj';
   ok := confirm_payout(po, 'E2E-MAIL-PO');
   if ok and exists (select 1 from mail_outbox where num > before_ and kind = 'payout_paid' and to_email = 'test-mail@kombrio.test'
              and (payload->>'net_cents')::bigint = 800 and payload->>'payout_id' = po::text and payload->>'reference' = 'E2E-MAIL-PO')

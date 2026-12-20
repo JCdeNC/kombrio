@@ -4,6 +4,10 @@ declare admin_id uuid := (select id from profiles where role = 'admin' limit 1);
   today date := (now() at time zone 'America/Sao_Paulo')::date; m date := date_trunc('month', today)::date; nd int; left_d int; exp bigint; r jsonb; i plan_invoices; i2 plan_invoices; gr uuid; ok boolean; n int; v visits; x jsonb; pass int := 0; fail int := 0; out text := '';
   rc jsonb := jsonb_build_object('name', 'r.jpg', 'type', 'image/jpeg', 'data', 'data:image/jpeg;base64,' || md5(random()::text)); rc2 jsonb := jsonb_build_object('name', 'r2.jpg', 'type', 'image/jpeg', 'data', 'data:image/jpeg;base64,' || md5(random()::text));
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
+  -- Ce test ne porte pas sur la photo du guide (obligatoire depuis le 09/12, script 077) : règle coupée le temps du test.
+  update referral_settings set photo_rule_from = null where id = 1;
   nd := extract(day from (m + interval '1 month - 1 day'))::int; left_d := nd - extract(day from today)::int + 1;
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   update acc_settings set start_date = m - 40 where id = 1;

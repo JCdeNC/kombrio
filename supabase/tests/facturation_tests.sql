@@ -5,6 +5,8 @@ create or replace function pg_temp.xml(ch text, num text, prest text, toma text,
 do $$
 declare adm uuid; p uuid; g uuid; k uuid; k2 uuid; y uuid := gen_random_uuid(); v1 uuid := gen_random_uuid(); v2 uuid := gen_random_uuid(); v3 uuid := gen_random_uuid(); r jsonb; ok boolean; cn text := '70426203000120'; tx text := '11222333000181'; m date := date_trunc('month', current_date - interval '1 month')::date; c text; po uuid := gen_random_uuid(); tot bigint; st uuid;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
   select id into adm from profiles where role='admin' limit 1; select id into p from partners limit 1; select id into g from guides limit 1; select id into st from stays limit 1; c := to_char(m,'YYYY-MM')||'-28';
   begin perform admin_billing(m); ok:=false; exception when others then ok:=true; end; insert into res values (1,'non admin refusé',ok);
   perform set_config('request.jwt.claims', json_build_object('sub',adm,'role','authenticated')::text, true); perform set_config('request.jwt.claim.sub', adm::text, true);
@@ -18,6 +20,7 @@ begin
   insert into res values (2,'brouillon 5 % + 20 %',tot=4500 and (select count(*)=2 from kombrio_invoice_items where invoice_id=k));
   insert into res values (3,'jamais la part du guide',tot < 10000);
   r := admin_billing(m,true); insert into res values (4,'refaire ne double pas',(select count(*)=2 from kombrio_invoice_items where invoice_id=k) and (select count(*)=1 from kombrio_invoices where partner_id=p and month=m));
+  update fiscal_services set validated_at = null;   -- depuis 121, les codes sont déjà validés en base : on revient à « non validés »
   r := admin_invoice_action(k,'freeze'); insert into res values (5,'codes non validés : bloqué',r->>'reason'='services');
   insert into res values (6,'valider exige code et motif',admin_fiscal_service('fee','x','','','','',true)->>'reason'='values');
   perform admin_fiscal_service('fee','Taxa','100202',null,null,'validé essai',true); perform admin_fiscal_service('share','Rem','100202',null,null,'validé essai',true);

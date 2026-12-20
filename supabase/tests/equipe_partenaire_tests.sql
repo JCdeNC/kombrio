@@ -12,16 +12,23 @@ declare
   gcode text := 'VQTEST';
   out text := ''; pass int := 0; fail int := 0;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
+  -- Ce test ne porte pas sur la photo du guide (obligatoire depuis le 09/12, script 077) : règle coupée le temps du test.
+  update referral_settings set photo_rule_from = null where id = 1;
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
     (g, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'equipe@kombrio.test',
-     '{"role":"guide","name":"Guia Equipe","city_id":"rio","cpf":"11444777000161","tax_kind":"cnpj","pix_key":"equipe@kombrio.test"}', now(), now());
+     '{"role":"guide","name":"Guia Equipe","city_id":"rio","cpf":"529.982.247-25","cnpj":"11444777000161","pix_key":"equipe@kombrio.test"}', now(), now());
   update guides set status = 'validated', pix_status = 'verified' where id = g;
   update guides set code = gcode where id = g;
   insert into partners (id, city_id, type, name, token, manager_token, commission_rate) values
     (p1, 'rio', 'restaurant', 'Restaurante Equipe', 'P-EQ1', 'G-EQ1', 0.10),
     (p2, 'rio', 'restaurant', 'Outro Restaurante', 'P-EQ2', 'G-EQ2', 0.10);
+  -- Depuis 040 (v67), la photo de l'addition est un réglage (activé par défaut) valable dès 0,01 R$ : coupé ici,
+  -- rallumé à l'étape 7 qui porte sur elle.
+  update partners set staff_photo_required = false where id in (p1, p2);
   insert into stays (guide_id, client, people, start_day, end_day, token) values
     (g, 'Grupo E1', 4, today - 1, today + 2, 'C-EQ1'), (g, 'Grupo E2', 2, today - 1, today + 2, 'C-EQ2'),
     (g, 'Grupo E3', 2, today - 1, today + 2, 'C-EQ3'), (g, 'Grupo E4', 2, today - 1, today + 2, 'C-EQ4');
@@ -74,11 +81,13 @@ begin
   if declare_visit(tok2, v1, 1000)->>'reason' = 'fix_late' and not (partner_space(tok2)->'visits'->0->>'can_fix')::boolean
     then pass := pass + 1; else fail := fail + 1; out := out || ' [6b correction tardive] '; end if;
 
-  -- 7. Photo obligatoire dès 300 R$ pour le personnel ; avec photo : acceptée. Gérant et ancienne caisse : dispensés.
+  -- 7. Réglage « photo » activé : photo obligatoire pour le personnel (tout montant, depuis 040) ; avec photo : acceptée.
+  --    Gérant et ancienne caisse : dispensés.
+  update partners set staff_photo_required = true where id = p1;
   v2 := (record_visit('C-EQ2', tok1)->>'visit_id')::uuid;
   r := declare_visit(tok1, v2, 30000);
   r2 := declare_visit(tok1, v2, 30000, null, false, null, photo, null);
-  if r->>'reason' = 'photo_required' and (r->>'min_cents')::bigint = 30000
+  if r->>'reason' = 'photo_required'
      and (r2->>'ok')::boolean
      and exists (select 1 from visit_bill_photos where visit_id = v2)
     then pass := pass + 1; else fail := fail + 1; out := out || ' [7a photo ' || r::text || '] '; end if;

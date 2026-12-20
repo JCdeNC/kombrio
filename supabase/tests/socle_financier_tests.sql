@@ -25,7 +25,7 @@ begin
   update guides set verified_at = now(), status = 'validated' where id = g;
   -- Depuis le module Pix (v30) : un virement exige CPF et clé Pix vérifiée.
   -- Depuis v53 (retenue INSS des guides CPF) : guide CNPJ, pour garder des montants sans retenue dans ces tests.
-  update guides set tax_kind = 'cnpj', cpf = '11222333000181', pix_key = 'teste@kombrio.test', pix_status = 'verified' where id = g;
+  update guides set tax_kind = 'cnpj', cnpj = '11222333000181', cpf = coalesce(cpf, '52998224725')   /* depuis 036 : CNPJ dans guides.cnpj, CPF gardé */, pix_key = 'teste@kombrio.test', pix_status = 'verified' where id = g;
   insert into partners (id, city_id, type, name, token, manager_token, offer, commission_rate) values
     (p1, 'rio', 'restaurant', 'Parceiro Teste 1', 'P-TEST1', 'G-TEST1', 'Um suco', 0.10),
     (p2, 'rio', 'shop', 'Parceiro Teste 2', 'P-TEST2', 'G-TEST2', null, 0.10);
@@ -105,6 +105,10 @@ begin
   if (r->>'cents')::bigint = 3466 and start_payout(g) is null then pass := pass + 1; else fail := fail + 1; out := out || ' [14 virement unique] '; end if;
   ok := confirm_payout(po, '');
   if ok then fail := fail + 1; out := out || ' [15a référence obligatoire] '; end if;
+  -- Depuis la v96 (058) et la v182 (112), un guide en CNPJ doit joindre sa NFS-e, contrôlée, avant le virement.
+  update payout_lines set nf_number = 'T-1', nf_at = now(), nf_check = 'manual',
+         nf_file = '{"name":"nf.pdf","type":"application/pdf","data":"data:application/pdf;base64,JVBERi0x"}'
+  where payout_id = po and tax_kind = 'cnpj';
   ok := confirm_payout(po, 'E2E-GUIDE-1');
   select count(*) into n from visits where payout_id = po and status = 'paid';
   if ok and n = 2 and (select status from payouts where id = po) = 'paid'

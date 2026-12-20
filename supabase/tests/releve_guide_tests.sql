@@ -11,6 +11,10 @@ declare
   r jsonb; n int; ok boolean; b7 boolean; vis uuid; po uuid; po2 uuid; s jsonb;
   out text := ''; pass int := 0; fail int := 0;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
+  -- Ce test ne porte pas sur la photo du guide (obligatoire depuis le 09/12, script 077) : règle coupée le temps du test.
+  update referral_settings set photo_rule_from = null where id = 1;
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
@@ -61,26 +65,26 @@ begin
   if payout_statement(po) is null and guide_answer_payout(po, 'confirmed', null)->>'reason' = 'payout'
     then pass := pass + 1; else fail := fail + 1; out := out || ' [4 autre guide] '; end if;
 
-  -- 5. Tant que « montant faux » : le prochain virement est bloqué, mais les gains continuent de s'accumuler.
+  -- 5. « Montant faux » signalé : depuis 087 (v152, point 4), le virement suivant n'est plus bloqué ; les gains s'accumulent.
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
   vis := (record_visit('C-REL2', 'P-REL1')->>'visit_id')::uuid;
   n := declare_commissions('G-REL1', jsonb_build_array(jsonb_build_object('visit', vis, 'cents', 5000)));
   r := submit_payment('G-REL1', array[vis], 'pix', 'E2EREL-2', '{"name":"b.jpg","type":"image/jpeg","data":"data:image/jpeg;base64,REL2"}');
   r := verify_payment((r->>'payment_id')::uuid, 500, null);
-  r := start_payout(g);
-  if r->>'blocked' = 'receipt' and (select status from visits where id = vis) = 'received' and (select guide_cents from visits where id = vis) = 400
-    then pass := pass + 1; else fail := fail + 1; out := out || ' [5 blocage ' || coalesce(r::text, 'null') || '] '; end if;
+  if (select status from visits where id = vis) = 'received' and (select guide_cents from visits where id = vis) = 400
+     and (select received_status from payouts where id = po) <> 'confirmed'
+    then pass := pass + 1; else fail := fail + 1; out := out || ' [5 gains accumulés] '; end if;
+  r := start_payout(g); po2 := (r->>'id')::uuid;
 
-  -- 6. Le guide corrige en « Confirmo » : le virement suivant part ; une nouvelle réponse est alors refusée.
+  -- 6. Le virement suivant part (3,56 net) ; le guide corrige en « Confirmo » ; une nouvelle réponse est alors refusée.
   perform set_config('request.jwt.claims', json_build_object('sub', g, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', g::text, true);
   r := guide_answer_payout(po, 'confirmed', null);
   ok := (r->>'ok')::boolean and guide_answer_payout(po, 'not_received', null)->>'reason' = 'done';
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
-  r := start_payout(g); po2 := (r->>'id')::uuid;
-  if ok and po2 is not null and (r->>'cents')::bigint = 356
+  if ok and po2 is not null and (select amount_cents from payouts where id = po2) = 356
     then pass := pass + 1; else fail := fail + 1; out := out || ' [6 confirmé puis virement ' || coalesce(r::text, 'null') || '] '; end if;
 
   -- 7. Ancienne fonction (v30) toujours valable : « Não recebi » puis l'admin voit l'alerte.

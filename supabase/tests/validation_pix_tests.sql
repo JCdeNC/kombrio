@@ -22,7 +22,7 @@ begin
      '{"role":"guide","name":"Guia Pix Dois","city_id":"rio","cpf":"44444444402","pix_key":"pix2@kombrio.test"}', now(), now());
   update guides set verified_at = now(), status = 'validated' where id in (g1, g2);
   -- Depuis v53 (retenue INSS des guides CPF) : g1 est un guide CNPJ, pour garder des montants sans retenue dans ces tests.
-  update guides set tax_kind = 'cnpj', cpf = '11222333000181' where id = g1;
+  update guides set tax_kind = 'cnpj', cnpj = '11222333000181', cpf = coalesce(cpf, '52998224725')   /* depuis 036 : CNPJ dans guides.cnpj, CPF gardé */ where id = g1;
 
   -- 1. Nouveau guide : clé non vérifiée, aucun virement de commission possible.
   r := start_payout(g1);
@@ -106,23 +106,28 @@ begin
   r := verify_payment((r->>'payment_id')::uuid, 1000, null);
   r := start_payout(g1); po := (r->>'id')::uuid;
   ok := (r->>'cents')::bigint = 800;
+  -- Guide en CNPJ : NFS-e jointe et contrôlée avant le virement (v96, v182).
+  update payout_lines set nf_number = 'T-1', nf_at = now(), nf_check = 'manual',
+         nf_file = '{"name":"nf.pdf","type":"application/pdf","data":"data:application/pdf;base64,JVBERi0x"}'
+  where payout_id = po and tax_kind = 'cnpj';
   b := confirm_payout(po, 'E2E-VIREMENT-1');
   vis := (record_visit('C-PIX1', 'P-PIX2')->>'visit_id')::uuid;
   n := declare_commissions('G-PIX2', jsonb_build_array(jsonb_build_object('visit', vis, 'cents', 10000)));
   r := submit_payment('G-PIX2', array[vis], 'pix', 'E2EPIXCOM2', '{"name":"q.jpg","type":"image/jpeg","data":"data:image/jpeg;base64,PIX2"}');
   r := verify_payment((r->>'payment_id')::uuid, 1000, null);
   r := start_payout(g1);
-  if ok and b and (select received_status from payouts where id = po) = 'waiting' and r->>'blocked' = 'receipt'
-    then pass := pass + 1; else fail := fail + 1; out := out || ' [10 virement suivant bloqué] '; end if;
+  -- Depuis 087 (v152), le virement suivant n'attend plus la confirmation de réception : la clé Pix confirmée suffit.
+  if ok and b and (select received_status from payouts where id = po) = 'waiting' and (r->>'cents')::bigint = 800
+    then pass := pass + 1; else fail := fail + 1; out := out || ' [10 virement suivant possible] '; end if;
 
-  -- 11. Le guide confirme la réception : le virement suivant part.
+  -- 11. Le guide confirme la réception du premier virement.
   perform set_config('request.jwt.claims', json_build_object('sub', g1, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', g1::text, true);
   ok := confirm_payout_received(po, true);
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
-  r := start_payout(g1);
-  if ok and (r->>'cents')::bigint = 800 then pass := pass + 1; else fail := fail + 1; out := out || ' [11 réception confirmée] '; end if;
+  if ok and (select received_status from payouts where id = po) <> 'waiting'
+    then pass := pass + 1; else fail := fail + 1; out := out || ' [11 réception confirmée] '; end if;
 
   -- 12. Nouvelle clé : nouvelle version non vérifiée, virements suspendus ; clé mal formée refusée ; historique conservé.
   perform set_config('request.jwt.claims', json_build_object('sub', g1, 'role', 'authenticated')::text, true);
@@ -164,7 +169,7 @@ begin
   -- 17. Tout est au journal.
   if (select count(*) from ledger where event like 'pix_%' and (data->>'verification')::uuid in (v1, v1b)) >= 6
      and exists (select 1 from ledger where event = 'pix_key_changed' and data->>'guide' = g1::text)
-     and exists (select 1 from ledger where event = 'payout_receipt_confirmed' and payout_id = po)
+     and exists (select 1 from ledger where event in ('payout_receipt_confirmed', 'payout_answer') and payout_id = po)   -- « payout_answer » depuis la v152
     then pass := pass + 1; else fail := fail + 1; out := out || ' [17 journal] '; end if;
 
   raise exception 'RÉSULTATS : % réussi(s), % échec(s).%', pass, fail, case when out = '' then ' Tout est conforme.' else ' Échecs :' || out end;

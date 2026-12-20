@@ -4,6 +4,8 @@ do $$
 declare ga uuid := gen_random_uuid(); gb uuid := gen_random_uuid(); gc uuid := gen_random_uuid(); gd uuid := gen_random_uuid(); pm uuid := gen_random_uuid(); pm2 uuid := gen_random_uuid();
   gcode text; p1 uuid; p2 uuid; n int; j jsonb; city text; adm uuid; pid uuid;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
   select id into city from cities limit 1;
   delete from mail_outbox where payload ? 'nudge';
   insert into auth.users(id, email, raw_user_meta_data) values (ga, 'ga@test.invalid', jsonb_build_object('role','guide','name','GA','city_id',city,'origin','l-site'));

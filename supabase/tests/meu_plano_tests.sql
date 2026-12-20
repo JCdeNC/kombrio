@@ -3,6 +3,8 @@ do $$
 declare admin_id uuid := (select id from profiles where role = 'admin' limit 1); a uuid := '00000000-0000-4000-8000-0000000004a1'; b uuid := '00000000-0000-4000-8000-0000000004a2';
   today date := (now() at time zone 'America/Sao_Paulo')::date; gr uuid; r jsonb; ok boolean; n int; pass int := 0; fail int := 0; out text := '';
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   insert into partners (id, city_id, type, name, token, manager_token, commission_rate, tax_id, manager_email) values
     (a, 'rio', 'shop', 'MP A', 'P-MPA', 'G-MPA', 0.1, '11222333000181', 'mp@kombrio.test'), (b, 'rio', 'shop', 'MP B', 'P-MPB', 'G-MPB', 0.1, null, null);

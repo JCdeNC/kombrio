@@ -69,7 +69,9 @@ begin
   update partners set terms_version = 'v1 · 30/10/2026', terms_accepted_at = now() where id = p1;
   c1 := (select terms_sha256 from partners where id = p1);
   update partners set terms_version = 'v9', terms_accepted_at = now() + interval '1 minute' where id = p1;
-  if c1 = sha and (select terms_sha256 from partners where id = p1) is null
+  -- (Depuis P-2 et P-3, le texte courant n'est plus v1 : on compare avec l'empreinte du texte v1 lui-même.)
+  if c1 = (select encode(sha256(convert_to(body, 'UTF8')), 'hex') from terms_texts where kind = 'partner' and version = 'v1 · 30/10/2026')
+     and (select terms_sha256 from partners where id = p1) is null
     then pass := pass + 1; else fail := fail + 1; out := out || ' [8 acceptation] '; end if;
 
   raise exception 'RÉSULTATS : % réussi(s), % échec(s).%', pass, fail, case when out = '' then ' Tout est conforme.' else ' Échecs :' || out end;

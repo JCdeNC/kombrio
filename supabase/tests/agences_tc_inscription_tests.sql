@@ -13,9 +13,9 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
     (t1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tc1@kombrio.test',
-     '{"role":"guide","actor_kind":"tc","name":"Rio Tours Ltda","city_id":"rio","cpf":"52998224725","cnpj":"11444777000161","pix_key":"tc1@kombrio.test"}', now(), now()),
+     '{"role":"guide","contact_name":"Contato Teste","actor_kind":"tc","name":"Rio Tours Ltda","city_id":"rio","cpf":"52998224725","cnpj":"11444777000161","pix_key":"tc1@kombrio.test"}', now(), now()),
     (a1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'ag1@kombrio.test',
-     '{"role":"guide","actor_kind":"agency","name":"Viagens Ltda","city_id":"rio","cpf":"39053344705","cnpj":"11222333000181","pix_key":"ag1@kombrio.test"}', now(), now()),
+     '{"role":"guide","contact_name":"Contato Teste","actor_kind":"agency","name":"Viagens Ltda","city_id":"rio","cpf":"39053344705","cnpj":"11222333000181","pix_key":"ag1@kombrio.test"}', now(), now()),
     (g1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'gd1@kombrio.test',
      '{"role":"guide","name":"Guia Normal","city_id":"rio","cpf":"11144477735","pix_key":"gd1@kombrio.test"}', now(), now());
 
@@ -29,7 +29,7 @@ begin
   begin
     insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
       (a2, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'ag2@kombrio.test',
-       '{"role":"guide","actor_kind":"agency","name":"Sem CNPJ","city_id":"rio","cpf":"12345678909","pix_key":"ag2@kombrio.test"}', now(), now());
+       '{"role":"guide","contact_name":"Contato Teste","actor_kind":"agency","name":"Sem CNPJ","city_id":"rio","cpf":"12345678909","pix_key":"ag2@kombrio.test"}', now(), now());
     ok := false;
   exception when others then ok := sqlerrm like '%cnpj_required%';
   end;

@@ -9,11 +9,15 @@ declare
   r jsonb; vv visits; c1 text; c2 text; c3 text; ok1 boolean; ok2 boolean; sp jsonb;
   out text := ''; pass int := 0; fail int := 0;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
+  -- Ce test ne porte pas sur la photo du guide (obligatoire depuis le 09/12, script 077) : règle coupée le temps du test.
+  update referral_settings set photo_rule_from = null where id = 1;
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
     (g1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'bonus1@kombrio.test',
-     '{"role":"guide","name":"Guia Bonus","city_id":"rio","cpf":"11444777000161","tax_kind":"cnpj","pix_key":"bonus1@kombrio.test"}', now(), now());
+     '{"role":"guide","name":"Guia Bonus","city_id":"rio","cpf":"529.982.247-25","cnpj":"11444777000161","pix_key":"bonus1@kombrio.test"}', now(), now());
   update guides set status = 'validated', pix_status = 'verified', code = 'BONUSG' where id = g1;
   insert into partners (id, city_id, type, name, token, manager_token, commission_rate) values
     (pf, 'rio', 'restaurant', 'Grill Bonus', 'P-BN1', 'G-BN1', 0.10);

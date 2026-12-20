@@ -3,9 +3,11 @@ drop table if exists pg_temp.res; create temp table res(n int, c text, ok boolea
 do $$
 declare o date := '2026-12-03'; j jsonb; adm uuid; r jsonb; best jsonb; ok boolean;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
   j := simples_core('2026-12-01',o,'{"2026-12":100000}','{}'); insert into res values (1,'déc. 2026 sans salaire : V',j->>'anexo'='V' and j->>'motivo'='rev_only' and (j->>'das_cents')::int=15500);
   j := simples_core('2026-12-01',o,'{"2026-12":100000}','{"2026-12":30000}'); insert into res values (2,'déc. 2026 30 % : III',j->>'anexo'='III' and (j->>'das_cents')::int=6000);
-  j := simples_core('2026-12-01',o,'{}','{}'); insert into res values (3,'déc. 2026 sans recette : DAS 0',(j->>'das_cents')::int=0 and j->>'vencimento'='2027-01-20');
+  j := simples_core('2026-12-01',o,'{}','{}'); insert into res values (3,'déc. 2026 sans recette : DAS 0, échéance 19/01 (20/01 férié à Rio depuis 115)',(j->>'das_cents')::int=0 and j->>'vencimento'='2027-01-19');
   j := simples_core('2027-01-01',o,'{"2027-01":100000}','{}'); insert into res values (4,'mois 2 : 0,28 → III',j->>'anexo'='III' and (j->>'fator_r')::numeric=0.28 and (j->>'meses_atividade')::int=2);
   j := simples_core('2027-02-01',o,'{"2027-02":100000}','{"2027-01":162100}'); insert into res values (5,'février : seul décembre compte',j->>'janela_ate'='2026-12' and j->>'anexo'='V');
   j := simples_core('2027-02-01',o,'{"2027-02":100000}','{"2026-12":162100}'); insert into res values (6,'février : salaire payé en décembre',j->>'anexo'='III' and j->>'motivo'='fs_only');

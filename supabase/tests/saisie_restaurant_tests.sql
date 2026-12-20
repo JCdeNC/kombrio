@@ -6,16 +6,20 @@ declare
   g uuid := '00000000-0000-4000-8000-0000000000c1';
   p1 uuid := '00000000-0000-4000-8000-0000000000c2';
   today date := (now() at time zone 'America/Sao_Paulo')::date;
-  r jsonb; n int; ok boolean; v1 uuid; v2 uuid; v3 uuid; v4 uuid; vv visits; before_ bigint;
+  r jsonb; r2 jsonb; n int; ok boolean; v1 uuid; v2 uuid; v3 uuid; v4 uuid; vv visits; before_ bigint;
   photo text := 'data:image/jpeg;base64,' || repeat('A', 100);
   out text := ''; pass int := 0; fail int := 0;
 begin
+  -- Test écrit avant le lancement du 11/12 : interrupteurs remis comme avant (scripts 147 et 149), le temps du test.
+  update admin_settings set plans_open = false, trial_open = false, late_open = false, asaas_charges = false, nudges_on = false, mode2_fee_rate = 0.05 where id = 1;   -- frais de 5 % avant 146
+  -- Ce test ne porte pas sur la photo du guide (obligatoire depuis le 09/12, script 077) : règle coupée le temps du test.
+  update referral_settings set photo_rule_from = null where id = 1;
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
   select coalesce(max(num), 0) into before_ from mail_outbox;
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
     (g, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'test-resto@kombrio.test',
-     '{"role":"guide","name":"Guia Resto","city_id":"rio","cpf":"11444777000161","tax_kind":"cnpj","pix_key":"resto@kombrio.test"}', now(), now());
+     '{"role":"guide","name":"Guia Resto","city_id":"rio","cpf":"529.982.247-25","cnpj":"11444777000161","pix_key":"resto@kombrio.test"}', now(), now());
   update guides set status = 'validated', pix_status = 'verified' where id = g;
   insert into partners (id, city_id, type, name, token, manager_token, commission_rate, manager_email, manager_name) values
     (p1, 'rio', 'restaurant', 'Restaurante Teste', 'P-RES1', 'G-RES1', 0.10, 'gerente-resto@kombrio.test', 'Bia');
@@ -39,14 +43,16 @@ begin
   r := record_visit('C-RES1', 'P-RES1');
   if (r->>'duplicate')::boolean and (r->>'visit_id')::uuid = v1 then pass := pass + 1; else fail := fail + 1; out := out || ' [3 doublon 3 h] '; end if;
 
-  -- 4. Plus de 3 h après (dîner) : nouveau passage.
+  -- 4. Plus de 3 h après (dîner) : depuis 140 (v217), la caisse demande d'abord confirmation (« same_day »), puis nouveau passage.
   update visits set at = now() - interval '4 hours' where id = v1;
-  r := record_visit('C-RES1', 'P-RES1'); v2 := (r->>'visit_id')::uuid;
-  if not (r->>'duplicate')::boolean and v2 <> v1 then pass := pass + 1; else fail := fail + 1; out := out || ' [4 dîner ' || r::text || '] '; end if;
+  r2 := record_visit('C-RES1', 'P-RES1');
+  r := record_visit('C-RES1', 'P-RES1', true); v2 := (r->>'visit_id')::uuid;
+  if r2->>'reason' = 'same_day' and (r2->>'visit_id')::uuid = v1 and not (r->>'duplicate')::boolean and v2 <> v1
+    then pass := pass + 1; else fail := fail + 1; out := out || ' [4 dîner ' || r::text || '] '; end if;
 
-  -- 5. Commission baissée par le gérant (accepté) ; au-dessus du taux (refusé).
+  -- 5. Commission baissée par le gérant (accepté) ; au-dessus du taux sans motif : refusé (depuis 146, le gérant peut monter avec un motif).
   r := declare_visit('G-RES1', v2, 10000, 1500);
-  if r->>'reason' = 'commission' then pass := pass + 1; else fail := fail + 1; out := out || ' [5a au-dessus ' || r::text || '] '; end if;
+  if r->>'reason' = 'note' then pass := pass + 1; else fail := fail + 1; out := out || ' [5a au-dessus ' || r::text || '] '; end if;
   r := declare_visit('G-RES1', v2, 10000, 500, false, null, photo, 'cliente fiel');
   select * into vv from visits where id = v2;
   if (r->>'ok')::boolean and vv.declared_cents = 500 and vv.computed_cents = 1000 and vv.declared_by = 'manager'

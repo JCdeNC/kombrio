@@ -8,6 +8,8 @@ declare
   r jsonb; it jsonb; oid bigint; ok boolean; n int;
   out text := ''; pass int := 0; fail int := 0;
 begin
+  -- Le test utilise des dates fixes (novembre-décembre 2026) : les obligations doivent exister avant (sinon « avant l'agenda »).
+  update admin_obligations set created_at = timestamptz '2026-01-01 00:00-03';
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
 
