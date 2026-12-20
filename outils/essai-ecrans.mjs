@@ -14,7 +14,7 @@ const LANGS = ['pt', 'fr', 'en', 'es', 'de'];   // la page du touriste dans chaq
 const ALLOWED = [/\.supabase\.co$/, /\.tile\.openstreetmap\.org$/];
 
 // Clés du dictionnaire : si l'une s'affiche telle quelle (« client.filter.all »), c'est un texte non traduit.
-const KEYS = new Set([...readFileSync(new URL('../js/lang/pt.js', import.meta.url), 'utf8').matchAll(/^\s*'([^']+)'\s*:/gm)].map((m) => m[1]));
+const KEYS = new Set([...readFileSync(new URL('../js/lang/pt.js', import.meta.url), 'utf8').matchAll(/^\s*(['"])([^'"]+)\1\s*:/gm)].map((m) => m[2]));
 const browser = await chromium.launch();
 const problems = [];
 async function visit(path, lang) {
