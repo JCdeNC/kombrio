@@ -1090,13 +1090,14 @@ async function badgeView(me, city) {
   const initials = String(shown || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   const photo = me.photo && me.photo.startsWith('data:image/') ? `<img class="bd-photo" src="${esc(me.photo)}" alt="">` : `<div class="bd-photo">${esc(initials)}</div>`;
   // Jamais le numéro saisi à l'inscription (il peut s'agir du CPF) : seulement la validité vérifiée par Kombrio.
-  const cad = me.cadasturValidUntil ? `Cadastur ${tRaw('bdg.until', { date: fmtDay(me.cadasturValidUntil, 'pt') })}` : '';
+  // v252 : le crachá est toujours en portugais (avant, cette ligne suivait la langue de l'app : « valide jusqu'au 27 de dez. »).
+  const cad = me.cadasturValidUntil ? `Cadastur válido até ${esc(fmtDay(me.cadasturValidUntil, 'pt'))}` : '';
   const issued = tok.issued_at ? fmtDay(String(tok.issued_at).slice(0, 10), 'pt') : '';
   const front = `<div class="bdg" role="img" aria-label="${esc(tRaw('bdg.front'))}">
       <div class="bd-band"></div><div class="bd-slot"></div>
-      <div class="bd-top"><span class="bd-logo">${LOGO_K}kombrio</span><span class="bd-pill">Guia parceiro</span></div>
+      <div class="bd-top"><span class="bd-logo">${LOGO_K}kombrio</span><span class="bd-pill">Guia<br>parceiro</span></div>
       ${photo}
-      <div class="bd-name">${esc(shown)}</div>
+      <div class="bd-name${String(shown).length > 16 ? ' long' : ''}">${esc(shown)}</div>
       <div class="bd-sub">Guia de turismo · ${esc(city.name || 'Rio de Janeiro')}</div>
       <div class="bd-code">${esc(me.code || '')}</div>
       ${cad ? `<div class="bd-cad">${cad}</div>` : ''}
@@ -1106,17 +1107,17 @@ async function badgeView(me, city) {
     </div>`;
   const verso = `<div class="bdg back" role="img" aria-label="${esc(tRaw('bdg.back'))}">
       <div class="bd-topline"></div><div class="bd-slot"></div>
-      <div><div class="bd-over">Para a loja parceira</div><h2>Este guia faz parte da rede Kombrio</h2></div>
+      <div><div class="bd-over">Para o estabelecimento</div><h2>Este guia faz parte da rede Kombrio</h2></div>
       <ol><li><span><b>Escaneie o QR da frente.</b> O perfil verificado do guia abre no celular.</span></li>
         <li><span><b>Confira o nome e a foto</b> com a pessoa à sua frente.</span></li>
-        <li><span><b>Registre a visita</b> no aplicativo Kombrio, como sempre.</span></li></ol>
+        <li><span><b>Registre a visita</b> no aplicativo Kombrio.</span></li></ol>
       <div class="bd-box"><span><b>Perfil suspenso ou QR inválido?</b> Não registre a visita e avise a Kombrio.</span>
-        <span style="color:#5B6F78">O guia é independente e recomenda livremente. O turista é livre para comprar ou não.</span></div>
+        <span>O guia é independente e recomenda livremente. O turista é livre para comprar ou não.</span></div>
       <div class="bd-small"><span>Crachá pessoal e intransferível.</span><span>Encontrou este crachá? contato@kombrio.com.br</span>${issued ? `<span>Emitido em ${esc(issued)}</span>` : ''}</div>
       <div class="bd-foot">kombrio</div>
     </div>`;
   return {
-    html: `<style media="print">@page { size: A4 landscape; margin: 0; } html, body { height: 209mm; margin: 0; overflow: hidden; background: #fff; } body * { visibility: hidden; } .badge-sheet, .badge-sheet * { visibility: visible; } .badge-sheet { position: fixed; inset: 0; width: 297mm; height: 209mm; margin: 0; display: flex; flex-wrap: nowrap; gap: 12mm; align-items: center; justify-content: center; } .bdg { flex: none; zoom: 1; border: .2mm solid #B8C4C9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }</style>${back}
+    html: `<style media="print">@page { size: A4 landscape; margin: 0; } html, body { height: 209mm; margin: 0; overflow: hidden; background: #fff; } body * { visibility: hidden; } .badge-sheet, .badge-sheet * { visibility: visible; } .badge-sheet { position: fixed; inset: 0; width: 297mm; height: 209mm; margin: 0; display: flex; flex-wrap: nowrap; gap: 12mm; align-items: center; justify-content: center; } .bdg { flex: none; --u: 1mm; border: .2mm solid #B8C4C9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }</style>${back}
       <div class="ios-head no-print"><h1 class="ios-title">${t('bdg.title')}</h1><p class="hint">${t('bdg.intro')}</p></div>
       <form class="card no-print" id="bdg-name">
         <h2>1. ${t('bdg.name.title')}</h2>

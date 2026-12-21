@@ -81,13 +81,32 @@ async function drawNode(x, el, o) {
   }
   for (const c of el.childNodes) await drawNode(x, c, o);
 }
+// v252 : une face du crachá avec 2 mm de fond perdu (les couleurs débordent, plus de liseré blanc à la coupe) et ses traits de coupe.
+const FACE = 54; const FACE_H = 85.6; const BLEED = 2; const EDGE = 6;   // mm ; EDGE = marge autour de la carte, traits compris
 async function cardJpeg(card) {
-  const o = card.getBoundingClientRect();
-  const c = document.createElement('canvas'); c.width = 1276; c.height = Math.round((1276 * o.height) / o.width);
+  const o = card.getBoundingClientRect(); const k = 24;   // 24 points par mm : environ 600 dpi
+  const face = document.createElement('canvas'); face.width = FACE * k; face.height = Math.round(FACE_H * k);
+  const f = face.getContext('2d'); f.fillStyle = '#fff'; f.fillRect(0, 0, face.width, face.height);
+  f.scale(face.width / o.width, face.height / o.height); await drawNode(f, card, o);
+  const c = document.createElement('canvas'); c.width = (FACE + 2 * EDGE) * k; c.height = Math.round((FACE_H + 2 * EDGE) * k);
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-  x.scale(c.width / o.width, c.height / o.height);
-  x.save(); rounded(x, 0, 0, o.width, o.height, num(getComputedStyle(card).borderTopLeftRadius)); x.clip();
-  await drawNode(x, card, o); x.restore();
+  const e = EDGE * k; const b = BLEED * k; const w = face.width; const h = face.height;
+  // fond perdu : le bord de la carte est prolongé vers l'extérieur
+  x.drawImage(face, 0, 0, w, 1, e - b, e - b, w + 2 * b, b + 1); x.drawImage(face, 0, h - 1, w, 1, e - b, e + h - 1, w + 2 * b, b + 1);
+  x.drawImage(face, 0, 0, 1, h, e - b, e, b + 1, h); x.drawImage(face, w - 1, 0, 1, h, e + w - 1, e, b + 1, h);
+  x.drawImage(face, e, e);
+  x.strokeStyle = '#000'; x.lineWidth = k * 0.1; x.beginPath();
+  for (const px of [e, e + w]) { x.moveTo(px, 0); x.lineTo(px, k * 3); x.moveTo(px, c.height); x.lineTo(px, c.height - k * 3); }
+  for (const py of [e, e + h]) { x.moveTo(0, py); x.lineTo(k * 3, py); x.moveTo(c.width, py); x.lineTo(c.width - k * 3, py); }
+  x.stroke();
+  return jpeg(c);
+}
+// Consigne pour l'imprimeur, sous les deux faces (hors de la carte).
+function noteJpeg(lines, w, h) {
+  const k = 12; const c = document.createElement('canvas'); c.width = w * k; c.height = h * k;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = '#46585F'; x.textAlign = 'center'; x.font = `${3.2 * k}px Inter, Arial, sans-serif`;
+  lines.forEach((l, i) => x.fillText(l, c.width / 2, (4 + i * 5) * k));
   return jpeg(c);
 }
 // pages : [{ W, H, imgs: [{ data, w, h, x, y, dw, dh }] }], dimensions en points PDF.
@@ -123,15 +142,19 @@ const jpeg = (c) => {
 // sheet : l'élément .badge-sheet affiché. On travaille sur une copie hors écran, sans l'agrandissement de l'affichage.
 export async function badgePdf(sheet) {
   const copy = sheet.cloneNode(true);
-  copy.style.cssText = 'position:absolute;left:-9999px;top:0;width:150mm;margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%';
-  copy.querySelectorAll('.bdg').forEach((c) => { c.style.zoom = '1'; });
+  copy.style.cssText = 'position:absolute;left:-9999px;top:0;width:480mm;margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%';
+  // Copie dessinée 4 fois plus grand (les lettres tombent juste), sans le repère du trou : rien ne reste imprimé autour du vrai trou.
+  copy.querySelectorAll('.bdg').forEach((c) => { c.style.setProperty('--u', '4mm'); c.style.borderRadius = '0'; });
+  copy.querySelectorAll('.bd-slot').forEach((n) => n.remove());
   document.body.appendChild(copy);
   try {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const cards = []; for (const c of copy.querySelectorAll('.bdg')) cards.push(await cardJpeg(c));
-    const W = 297 * MM; const H = 210 * MM; const w = 54 * MM; const h = 85.6 * MM; const gap = 12 * MM;
-    const x0 = (W - cards.length * w - (cards.length - 1) * gap) / 2;
-    return pdf([{ W, H, imgs: cards.map((c, i) => ({ ...c, x: x0 + i * (w + gap), y: (H - h) / 2, dw: w, dh: h })) }]);
+    const W = 297 * MM; const H = 210 * MM; const w = (FACE + 2 * EDGE) * MM; const h = (FACE_H + 2 * EDGE) * MM;
+    const x0 = (W - cards.length * w) / 2; const y0 = (H - h) / 2 - 6 * MM;
+    const note = { ...noteJpeg(['Cortar em 54 × 85,6 mm (CR80), cantos arredondados de 3 mm. Imprimir em tamanho real (100%), frente e verso.',
+      'Furo oblongo de 13 × 3 mm, centralizado, a 5 mm da borda superior.'], 200, 13), x: (W - 200 * MM) / 2, y: y0 + h + 3 * MM, dw: 200 * MM, dh: 13 * MM };
+    return pdf([{ W, H, imgs: [...cards.map((c, i) => ({ ...c, x: x0 + i * w, y: y0, dw: w, dh: h })), note] }]);
   } finally { copy.remove(); }
 }
 
