@@ -285,13 +285,14 @@ th { color: var(--muted); font-weight: 600; border-top: 0; }
 .badge-sheet { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin: 12px 0; }
 /* v252 : toutes les tailles en --u (1 mm réel à l'impression ; plus grand à l'écran et pour dessiner le PDF avec précision).
    Couleurs de la charte fixées ici : le crachá ne suit pas le thème choisi par le guide.
-   Trou de l'attache (mesuré sur le premier crachá imprimé) : 13 × 3 mm, à 5 mm du haut. Rien d'important entre 4 et 9 mm, au centre. */
+   Trou de l'attache (mesuré sur le premier crachá imprimé) : 13 × 3 mm, à 5 mm du haut. Rien d'important entre 4 et 9 mm, au centre.
+   Le trou dessiné (8 × 1,4 mm, blanc ; un filet gris au verso, déjà blanc) est plus petit que le vrai et au même centre : le perçage l'enlève en entier. */
 .bdg { --u: 1mm; --ink: #102C39; --brand: #107E67; --brand-light: #107E67; --accent: #FFBC36; --muted: #46585F; --line: #D9E6E9;
   width: calc(54 * var(--u)); height: calc(85.6 * var(--u)); box-sizing: border-box; position: relative; overflow: hidden; border-radius: calc(3 * var(--u)); background: #fff; color: var(--ink); font-family: var(--font-body); box-shadow: 0 0 0 1px var(--line);
   display: flex; flex-direction: column; align-items: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .bdg .bd-band { position: absolute; top: 0; right: 0; left: 0; height: calc(21.6 * var(--u)); background: var(--ink); }
-.bdg .bd-slot { position: absolute; top: calc(5 * var(--u)); left: 50%; width: calc(13 * var(--u)); height: calc(3 * var(--u)); margin-left: calc(-6.5 * var(--u)); border-radius: calc(1.5 * var(--u)); background: #EEF3F4; }
-.bdg.back .bd-slot { background: #C9D5D9; }
+.bdg .bd-slot { position: absolute; top: calc(5.8 * var(--u)); left: 50%; width: calc(8 * var(--u)); height: calc(1.4 * var(--u)); margin-left: calc(-4 * var(--u)); border-radius: calc(.7 * var(--u)); box-sizing: border-box; background: #fff; }
+.bdg.back .bd-slot { border: calc(.15 * var(--u)) solid #9FB0B7; }
 .bdg .bd-top { position: absolute; top: calc(2.8 * var(--u)); left: calc(4 * var(--u)); right: calc(4 * var(--u)); display: flex; justify-content: space-between; align-items: center; }
 .bdg .bd-logo { display: flex; flex-direction: column; align-items: center; gap: calc(.7 * var(--u)); width: calc(12.4 * var(--u)); color: #fff; font-family: var(--font-title); font-weight: 800; font-size: calc(2.9 * var(--u)); line-height: 1.1; }
 .bdg .k-logo { width: calc(5.6 * var(--u)); height: calc(5.6 * var(--u)); display: block; flex: none; }

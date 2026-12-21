@@ -143,9 +143,8 @@ const jpeg = (c) => {
 export async function badgePdf(sheet) {
   const copy = sheet.cloneNode(true);
   copy.style.cssText = 'position:absolute;left:-9999px;top:0;width:480mm;margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%';
-  // Copie dessinée 4 fois plus grand (les lettres tombent juste), sans le repère du trou : rien ne reste imprimé autour du vrai trou.
+  // Copie dessinée 4 fois plus grand (les lettres tombent juste).
   copy.querySelectorAll('.bdg').forEach((c) => { c.style.setProperty('--u', '4mm'); c.style.borderRadius = '0'; });
-  copy.querySelectorAll('.bd-slot').forEach((n) => n.remove());
   document.body.appendChild(copy);
   try {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
