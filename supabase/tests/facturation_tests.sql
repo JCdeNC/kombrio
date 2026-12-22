@@ -59,6 +59,10 @@ begin
   r := guide_attach_nf(po,p,'9',jsonb_build_object('name','n.pdf','type','application/pdf','data','data:application/pdf;base64,AA==')); insert into res values (28,'PDF : à vérifier',(r->>'ok')::boolean and (r->>'missing')::int=1);
   r := guide_attach_nf(po,p,'',jsonb_build_object('name','n.xml','type','text/xml','data','data:text/xml;base64,'||encode(convert_to(pg_temp.xml(repeat('3',50),'9','33444555000181',tx,'160.00',c),'UTF8'),'base64'))); insert into res values (29,'XML bon : contrôlé',(r->>'ok')::boolean and (r->>'missing')::int=0 and (r->>'checked')::boolean);
   begin perform admin_nf_manual(po,p); ok:=false; exception when others then ok:=true; end; insert into res values (30,'contrôle manuel : admin seulement',ok);
+  perform set_config('request.jwt.claims', json_build_object('sub',adm,'role','authenticated')::text, true); perform set_config('request.jwt.claim.sub', adm::text, true);
+  select id into k from kombrio_invoices where partner_id=p and month=m and status='draft';
+  r := admin_invoice_xml(k,replace(pg_temp.xml(repeat('5',50),'9',cn,tx,'47.00',c),'<tpAmb>1</tpAmb>','')); insert into res values (32,'XML sans environnement refusé',r->'problems' ? 'env');
+  insert into res values (33,'code municipal envoyé à l''écran',(select bool_and(s->>'cmun'='100202001') from jsonb_array_elements(admin_billing(m)->'services') s));
   insert into res values (31,'tag répété : le bon bloc',(nfx_read(pg_temp.xml(repeat('4',50),'1',cn,tx,'1.00',c))->>'toma')=tx);
 end $$;
 select count(*) as total, count(*) filter (where ok) as verts, string_agg(n||' '||c, ', ') filter (where ok is not true) as rouges from res;

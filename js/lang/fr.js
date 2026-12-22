@@ -4309,6 +4309,8 @@ export default {
   "fa.c.compet": "Competência",
   "fa.c.desc": "Description",
   "fa.c.value": "Valeur",
+  "fa.c.code": "Code national (cTribNac)",
+  "fa.c.mun": "Code municipal (Rio)",
   "fa.c.multi": "Plusieurs codes sur cette facture : à vérifier avant d’émettre.",
   "fa.consult": "consulter",
   "fa.key": "copier la clé",

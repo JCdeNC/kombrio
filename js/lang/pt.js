@@ -4309,6 +4309,8 @@ export default {
   "fa.c.compet": "Competência",
   "fa.c.desc": "Descrição",
   "fa.c.value": "Valor",
+  "fa.c.code": "Código nacional (cTribNac)",
+  "fa.c.mun": "Código municipal (Rio)",
   "fa.c.multi": "Vários códigos nesta nota: conferir antes de emitir.",
   "fa.consult": "consultar",
   "fa.key": "copiar a chave",

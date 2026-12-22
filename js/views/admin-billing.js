@@ -16,6 +16,8 @@ const why = (r) => {
 };
 const BADGE = { draft: '', ready: 'warn', sending: 'warn', uncertain: 'bad', rejected: 'bad', authorized: 'ok', cancel_pending: 'warn', cancelled: '', substituted: '' };
 const prevMonth = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
+// v253 : codes tels qu'ils sont affichés dans l'Emissor Nacional : 100202 → 10.02.02 ; 100202001 → 10.02.02.001.
+const fmtCode = (c) => String(c).replace(/^(\d{2})(\d{2})(\d{2})(\d*)$/, (m, a, b, d, e) => [a, b, d, e].filter(Boolean).join('.'));
 const SVC = { fee: 'fee', share: 'share', plan: 'plan', adjust: 'share' };
 export function fileToData(file) {
   return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok({ name: file.name, type: file.type, data: r.result }); r.onerror = ko; r.readAsDataURL(file); });
@@ -40,10 +42,12 @@ function list(d, m) {
   const sum = (st) => live.filter((i) => st.includes(i.status)).reduce((s, i) => s + Number(i.total), 0);
   const copy = (label, v) => (v ? `<li><span class="hint">${label}</span> <b>${esc(v)}</b> <button type="button" class="link-btn" data-copy="${esc(v)}">${t('docb.copy')}</button></li>` : `<li><span class="hint">${label}</span> <b class="bad-t">${t('admin.missing')}</b></li>`);
   const descr = (i) => `${i.lines.map((l) => `${(svc[SVC[l.kind]] || {}).desc_pt}${l.kind === 'adjust' ? ' (ajustes)' : ''}: R$ ${(l.cents / 100).toFixed(2).replace('.', ',')}`).join('; ')}. Competência ${m.slice(5)}/${m.slice(0, 4)}.`;
-  const panel = (i) => { const codes = [...new Set(i.lines.map((l) => (svc[SVC[l.kind]] || {}).ctribnac).filter(Boolean))];
+  const panel = (i) => { const all = (f) => [...new Set(i.lines.map((l) => f(svc[SVC[l.kind]] || {})).filter(Boolean))];
+    const codes = all((s) => s.ctribnac); const nbs = all((s) => s.nbs);
+    const mun = all((s) => (s.cmun && s.cmun.startsWith(s.ctribnac) ? s.cmun : ''));   // v253 : jamais un code municipal resté d'un ancien code national
     return `<div class="notice" style="margin:10px 0"><b>${t('fa.copy')}</b><a href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener">${t('ag.open')}</a><ul class="fa-copy">
       ${copy(t('fa.c.tax'), i.client.tax_id ? fmtTaxId(i.client.tax_id) : '')}${copy(t('fa.c.name'), i.client.name)}${copy(t('fa.c.email'), i.client.email)}${copy(t('fa.c.compet'), `${new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 0)).getUTCDate()}/${m.slice(5)}/${m.slice(0, 4)}`)}
-      ${codes.map((c) => copy('Código', c)).join('')}${codes.length > 1 ? `<li class="bad-t">${t('fa.c.multi')}</li>` : ''}${copy(t('fa.c.desc'), descr(i))}${copy(t('fa.c.value'), (i.total / 100).toFixed(2).replace('.', ','))}</ul></div>`; };
+      ${codes.map((c) => copy(t('fa.c.code'), fmtCode(c))).join('')}${mun.map((c) => copy(t('fa.c.mun'), fmtCode(c))).join('')}${nbs.map((c) => copy('NBS', c)).join('')}${codes.length > 1 || nbs.length > 1 || mun.length > 1 ? `<li class="bad-t">${t('fa.c.multi')}</li>` : ''}${copy(t('fa.c.desc'), descr(i))}${copy(t('fa.c.value'), (i.total / 100).toFixed(2).replace('.', ','))}</ul></div>`; };
   const act = (i, a, cls, ask) => `<button type="button" class="btn small ${cls}" data-act="${a}" data-id="${i.id}"${ask ? ` data-ask="${esc(tRaw(ask))}"` : ''}>${t(`fa.a.${a}`)}</button>`;
   const card = (i) => `<li id="inv-${i.num}"><div class="spread"><span><b>${esc(i.name)}</b> <span class="hint">nº ${i.num}</span></span><span><b>${brl(i.total)}</b> <span class="badge ${BADGE[i.status]}">${t(`fa.s.${i.status}`)}</span></span></div>
       <div class="hint">${i.lines.map((l) => `${t(`fa.k.${l.kind}`)} (${l.n}) ${brl(l.cents)}`).join(' · ')}</div>
