@@ -10,6 +10,7 @@ import { receiptZone, mountReceipts } from '../receipt.js';
 import { forgotLink, mountForgot, resetView, statusBadge, lastMonths, shortMonth, monthKeyOf, barChart, tip } from './shared.js';
 import { maskTaxId, photoToJpeg, fmtCadastur, maskCadastur, cadasturLink, waLink, waText, maskPixTyped } from '../util.js';
 import { topicLabel, alertStatus } from './help.js';
+import { alertHtml, alertRule } from '../alert-text.js';
 import { GUIDE_TERMS_VERSION } from './guide.js';
 import { TERMS_VERSION } from './partner.js';
 import { inssAdmin } from './admin-inss.js';
@@ -259,8 +260,8 @@ async function alertas({ alerts }) {
         <span class="badge ${a.status === 'resolved' ? 'ok' : a.status === 'new' ? 'bad' : 'warn'}">${esc(alertStatus(a.status))}</span></div>
       <div class="hint">${a.internal ? '' : `<span class="badge ${a.urgent ? 'bad' : 'ok'}">${t(a.urgent ? 'admin.al.urgent' : 'admin.al.wait')}</span> `}<span class="badge">${t(kind === 'guide' ? 'admin.al.guide' : 'admin.al.partner')}</span>
         ${esc(kind === 'guide' ? a.guideName : a.partnerName)} · ${fmtMoment(a.createdAt, lang, 'America/Sao_Paulo')}${a.visitNum ? ` · ${esc(store.fmtCode(a.visitCode) || store.txNum(a.visitNum))}` : ''}</div>
-      <p style="margin:6px 0">${a.message ? esc(a.message) : `<span class="hint">${t('admin.al.empty')}</span>`}</p>
-      ${a.internal ? `<form class="al-form" data-id="${esc(a.id)}"><p class="hint" style="margin:0 0 6px"><span class="badge">${t('admin.al.internal')}</span> ${t(kind === 'guide' ? 'admin.al.internal.hint.g' : 'admin.al.internal.hint')}</p>
+      <p style="margin:6px 0">${a.message ? alertHtml(a.message, lang) : `<span class="hint">${t('admin.al.empty')}</span>`}</p>
+      ${a.internal ? `<form class="al-form" data-id="${esc(a.id)}"><p class="hint" style="margin:0 0 6px"><span class="badge">${t('admin.al.internal')}</span> ${t(kind === 'guide' ? 'admin.al.internal.hint.g' : ['signup', 'co.shop'].includes((alertRule(a.message) || {}).key) ? 'admin.al.internal.hint' : 'admin.al.internal.hint.o')}</p>
         <div class="row" style="gap:6px"><a class="btn small" href="${kind === 'guide' ? '#/payouts' : '#/partners'}">${t(kind === 'guide' ? 'admin.al.internal.go.g' : 'admin.al.internal.go')}</a>
           ${a.status !== 'resolved' ? `<button class="btn small ghost" data-st="resolved">${t('admin.al.close')}</button>` : ''}</div></form></li>` : `
       <form class="al-form" data-id="${esc(a.id)}">
