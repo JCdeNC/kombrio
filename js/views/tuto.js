@@ -85,14 +85,14 @@ const SCENES = {
       <div class="tu-more"><b>${esc(tRaw('rs.split'))}</b>${hl('<div class="tu-chk"><i></i>Grupo Silva · 6</div>', 'row')}<small>${esc(tRaw('tu.s.split'))}</small></div>${btn(tRaw('rs.save'))}</div>`,
   'p-staff-bill': () => `${head('Lucas · ' + tRaw('staff.post.waiter'))}<div class="tu-body">${field(tRaw('bill.amount'), 'R$ 240,00', true)}${hl(`<div class="tu-drop-zone tu-small">${ico('photo')}<small>${esc(tRaw('bill.photo').replace(/^📷\s*/u, ''))}</small></div>`, 'row')}${btn(tRaw('bill.save'))}<small class="tu-cap dark">${esc(tRaw('tu.s.nocom'))}</small></div>`,
   'p-staff-fix': () => `${head('Lucas')}<div class="tu-body"><b>${esc(tRaw('staff.today'))}</b><div class="tu-pend-r"><div><b>Família Martin</b><small>${esc(tRaw('staff.bill.done', { bill: 'R$ 240,00' }))}</small></div>${hl(`<span class="tu-btn sec tu-xs">${esc(tRaw('staff.fix'))}</span>`)}</div>${lines(2)}</div>`,
-  // ---- v124 : règles de commission (assistant) ----
-  'p-rw1': () => `${head(tRaw('rw.title'))}<div class="tu-body"><small class="tu-cap dark">${esc(tRaw('rw.q1'))}</small>
-      ${hl(`<div class="tu-case on"><b>${esc(tRaw('partner.model.percent'))}</b><small>10 %</small></div>`, 'row')}<div class="tu-case"><b>${esc(tRaw('partner.model.per_person'))}</b><small>R$ 10,00</small></div></div>`,
-  'p-rw2': () => `${head(tRaw('rw.title'))}<div class="tu-body"><small class="tu-cap dark">${esc(tRaw('rw.q2'))}</small>${field(tRaw('rules.excluded'), 'Bebidas', true)}${hl(btn(tRaw('rw.next')), 'row')}</div>`,
-  'p-rw3': () => `${head(tRaw('rw.title'))}<div class="tu-body"><small class="tu-cap dark">${esc(tRaw('rw.q5'))}</small>
-      <div class="tu-row2">${field(tRaw('bst.p.wdays'), tRaw('tu.s.rw.days'))}${field(tRaw('bst.p.rate'), '15 %', true)}</div>${field(tRaw('tu.s.rw.hours'), '12:00 – 15:00')}${hl(btn(tRaw('rw.next')), 'row')}</div>`,
-  'p-rw4': () => `${head(tRaw('rw.sum'))}<div class="tu-body"><div class="tu-notice"><small>${esc(tRaw('tu.s.rw.sentence'))}</small></div>
-      <div class="tu-com tu-late">${esc(tRaw('tu.s.com'))} <b>R$ 36,00</b> · turbo</div>${hl(btn(tRaw('rw.save')), 'row')}</div>`,
+  // ---- règles de commission : le questionnaire, puis le turbo ----
+  'p-rw1': () => `${head(tRaw('q.title'))}<div class="tu-body"><small class="tu-cap dark">${esc(tRaw('q.2'))}</small>
+      ${hl(`<div class="tu-case on"><b>${esc(tRaw('q.how.pct'))}</b><small>10 %</small></div>`, 'row')}<div class="tu-case"><b>${esc(tRaw('q.how.pp'))}</b><small>R$ 10,00</small></div></div>`,
+  'p-rw2': () => `${head(tRaw('q.title'))}<div class="tu-body"><small class="tu-cap dark">${esc(tRaw('q.4'))}</small>${field(tRaw('q.x.ex'), 'Bebidas', true)}${hl(btn(tRaw('q.next')), 'row')}</div>`,
+  'p-rw3': () => `${head(tRaw('q.5'))}<div class="tu-body"><div class="tu-notice"><small>${esc(tRaw('q.s.pct', { rate: 10 }))} · ${esc(tRaw('q.s.ex', { label: 'Bebidas' }))}</small></div>
+      <div class="tu-com tu-late">${esc(tRaw('tu.s.com'))} <b>R$ 50,00</b></div>${hl(btn(tRaw('q.save')), 'row')}</div>`,
+  'p-rw4': () => `${head(tRaw('bst.p.title'))}<div class="tu-body">
+      <div class="tu-row2">${field(tRaw('bst.p.wdays'), tRaw('tu.s.rw.days'))}${field(tRaw('bst.p.rate'), '15 %', true)}</div>${field(tRaw('tu.s.rw.hours'), '12:00 – 15:00')}${hl(btn(tRaw('bst.p.save')), 'row')}</div>`,
   'p-rw5': () => `${head(`${tRaw('rs.table.short', { n: 12 })} · Família Martin`)}<div class="tu-body">${field(tRaw('rs.bill'), 'R$ 300,00')}${field(tRaw('rs.excluded', { label: 'Bebidas' }), 'R$ 60,00', true)}
       <div class="tu-com tu-late">${esc(tRaw('tu.s.com'))} <b>R$ 24,00</b></div>${hl(btn(tRaw('rs.save')), 'row')}</div>`,
   'p-mgr': () => `${head('Restaurante')}<div class="tu-body"><div class="tu-pend-r"><div><b>Família Martin</b><small>R$ 240,00 · ${esc(tRaw('staff.tag.bill', { name: 'Lucas' }))} 📷</small></div><b class="tu-green">R$ 24,00</b></div>${lines(3)}</div>${tabbar('partner', 1)}`,

@@ -127,8 +127,10 @@ export function questionnaireView(space, ctx) {
             else { await store.setCommissionRate(key, s.rate / 100); if (partner.commissionModel === 'per_person') await store.setCommissionModel(key, 'percent'); }
           }
           const tierOn = s.tier && usesTier();
+          // Montant par personne : le palier se règle dans « Regras » ; on garde celui qui existe au lieu de l'effacer.
+          const keepTier = s.varies === 'no' && s.how === 'pp' && partner.commissionModel === 'per_person' && partner.tierClients > 0 && partner.tierPpCents > s.pp;
           await store.setCommissionRules(key, { excludedLabel: s.ex ? s.exLabel.trim() : null, capCents: partner.capCents, minCents: partner.minCents,
-            tierClients: tierOn ? s.tierN : null, tierRate: tierOn ? s.tierRate / 100 : null, tierPpCents: null });
+            tierClients: tierOn ? s.tierN : keepTier ? partner.tierClients : null, tierRate: tierOn ? s.tierRate / 100 : null, tierPpCents: keepTier ? partner.tierPpCents : null });
           if (tierOn) await store.setTierScope(key, s.tierUnit, s.tierFrom || null);
           if (s.act === 'restaurant' && (s.meal ? s.mealN : 0) !== (partner.mealEvery || 0)) await store.setPartnerExtras(key, partner.bonusEvery || 0, partner.bonusCents || 0, s.meal ? s.mealN : 0);
           if (s.tc) await store.setPartnerRoleRates(key, s.tcRate / 100, s.agRate / 100);

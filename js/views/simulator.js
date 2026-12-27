@@ -5,7 +5,7 @@
 // puis part non commissionnée, minimum, maximum. Rien n'est enregistré avant le bouton du gérant.
 import { t, tRaw, getLang } from '../i18n.js';
 import { esc, cents, notify, parseCents, weekdayShort } from '../util.js';
-import { rulesSentence, simulate, saveRules } from './rules-wizard.js';
+import { rulesSentence, simulate, saveRules } from './rules-calc.js';
 import { boostWhen, boostValue } from './boosts.js';
 
 import { tip } from './shared.js';

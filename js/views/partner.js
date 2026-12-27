@@ -21,7 +21,6 @@ import { pagePdf, pdfButton } from '../pdf.js';   // v241 : vrais PDF (l'impress
 import { companyEntryCard, companyView, groupInviteView } from './company.js';
 import { signupRefBanner, partnerAccountantView } from './accountants.js';
 import { rulesCard, mountRulesCard, boostCard, mountBoostCard, loyalCard, mountLoyalCard } from './boosts.js';
-import { rulesWizardView } from './rules-wizard.js';
 import { simulatorView, currentRulesHtml } from './simulator.js';
 import { importView } from './import.js';
 import { partnerCampaignsView } from './campaigns.js';
@@ -356,13 +355,12 @@ async function partnerViewCore([token, action, visitId], ctx) {
   if (action === 'importar') return canUse(space, 'import') ? importView(space, ctx) : lockPage(space, t('aj.import'), 'config', 'pd.tab.config');   // v168
   if (action === 'contador') return partnerAccountantView(space, ctx);   // v144 (lot J)
   if (action === 'recomendar') return partnerRecoView(space);   // v207 : recommandation
-  if (action === 'questionario') return questionnaireView(space, ctx);   // v214 : questionnaire de la commission
+  if (action === 'questionario' || action === 'regras') return questionnaireView(space, ctx);   // v214 : questionnaire de la commission ; « regras » = anciens liens de l'assistant (v124, retiré)
   if (action === 'grade') return gradeView(space);   // v214 : la grille en PDF
   if (action === 'campanhas') return partnerCampaignsView(space, ctx);   // v142 (lot H)   // v134 : relatório do mês (dossier Pierim)
   if (action === 'grupo' && space.group) return canUse(space, 'consolidation') || space.group.group.payMode === 'single' ? groupView(space) : lockPage(space, t('aj.grupo'), 'config', 'pd.tab.config', 'business');
   if (action === 'plano') return visitId ? planPayView(space, visitId, ctx) : plansView(space, ctx);   // v167, v169
   if (action === 'empresa') return companyView(space, visitId || '', ctx);   // v120 : Minha empresa
-  if (action === 'regras') return rulesWizardView(space, ctx);   // v124 : assistente da comissão
   if (action === 'simulador' || action === 'comissao') { space.sub = action === 'comissao' ? visitId || '' : 'sim'; return spaceView(space, 'comissao'); }   // v126 : espaço Comissão
   if (action === 'extrato') return partnerStatementView(space, visitId);   // v171
   if (action === 'dossie') return dossierView(token, visitId, `p/${token}/dossie`, `#/p/${encodeURIComponent(token)}/config/relatorios`);
@@ -1328,7 +1326,6 @@ export function spaceView(space, tab = 'painel') {
         ${ajRow(`href="${base}/campanhas"`, t('camp.row'))}</ul>
       <h2 class="ios-sec">${t('aj.sec.decide')}</h2><ul class="ios-list">
         ${ajRow(`href="${base}/comissao/sim"`, t('cm.sub.sim'))}
-        ${ajRow(`href="${base}/regras"`, t('aj.c.wizard'))}
         ${ajRow('href="#/tuto/rules"', t('cm.sub.tuto'))}</ul></div>`;
   // v146 (refonte Bento) : la grande tuile montre la journée (le bouton central de la barre reste le seul « scanner »),
   // puis commission, rapports, équipe et « Convidar guias » (partage WhatsApp du lien d'inscription des guides).
@@ -1359,7 +1356,7 @@ export function spaceView(space, tab = 'painel') {
       if (tab !== 'comissao') return '';
       if (csub === 'sim') return (space.simView = simulatorView(space, null, { embedded: true })).html;
       // v149 : une page par sujet (règles, turbo, cliente fiel) au lieu d'une page de 3,4 écrans.
-      if (csub === 'regras') return rulesCard(partner, c, '', !canUse(space, 'tiers'), todayIn(city.timezone)) + pendingChangesCard(space.ruleChanges, c, ['rules']);   // v211
+      if (csub === 'regras') return rulesCard(partner, c, !canUse(space, 'tiers'), todayIn(city.timezone)) + pendingChangesCard(space.ruleChanges, c, ['rules']);   // v211
       if (csub === 'turbo') return boostCard(space, c);
       if (csub === 'fiel') return canUse(space, 'loyal') ? loyalCard(partner, c) : lockHtml(space, t('loyal.title'));
       if (csub === 'passeios') return itemsCard(space, c);   // v213
