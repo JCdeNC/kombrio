@@ -127,7 +127,7 @@ export async function importView(space, ctx) {
   const c = (n) => cents(n, city.currency, lang);
   const base = `#/p/${encodeURIComponent(key)}`;
   const info = await store.importSpace(key);
-  if (!info) return { html: `<a class="ios-back" href="${base}"><span aria-hidden="true">‹</span> ${t('ios.back.home')}</a><div class="notice warn">${t('imp.unavailable')}</div>` };
+  if (!info) return { html: `<a class="ios-back" href="${base}/config"><span aria-hidden="true">‹</span> ${t('ios.back.settings')}</a><div class="notice warn">${t('imp.unavailable')}</div>` };
 
   const today = todayIn(city.timezone);
   const months = [0, 1, 2].map((k) => { const d = new Date(`${today.slice(0, 7)}-15T12:00:00`); d.setMonth(d.getMonth() - k); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; });
@@ -220,7 +220,7 @@ export async function importView(space, ctx) {
       <a class="btn ghost block" href="${base}/importar" style="margin-top:8px">${t('imp.done.again')}</a></div>`;
 
   return {
-    html: `<a class="ios-back no-print" href="${base}"><span aria-hidden="true">‹</span> ${t('ios.back.home')}</a><div id="imp-root">${fileStep()}</div>`,
+    html: `<a class="ios-back no-print" href="${base}/config"><span aria-hidden="true">‹</span> ${t('ios.back.settings')}</a><div id="imp-root">${fileStep()}</div>`,
     mount(root) {
       const box = root.querySelector('#imp-root');
       const show = (html) => { box.innerHTML = html; bind(); window.scrollTo(0, 0); };
@@ -248,7 +248,7 @@ export async function importView(space, ctx) {
         all('[data-undo]').forEach((b) => { b.onclick = async () => {
           if (!window.confirm(tRaw('imp.undo.confirm'))) return;
           busy(b, true);
-          try { const r = await store.importUndo(key, b.dataset.undo); notify(tRaw(r.ok ? 'imp.undo.done' : 'imp.undo.paid', { n: r.cancelled || 0 })); ctx.refresh(); } catch { busy(b, false); notify(tRaw('err.generic')); }
+          try { const r = await store.importUndo(key, b.dataset.undo); ctx.refresh(tRaw(r.ok ? 'imp.undo.done' : 'imp.undo.paid', { n: r.cancelled || 0 }), r.ok ? 'ok' : 'bad'); } catch { busy(b, false); notify(tRaw('err.generic')); }
         }; });
         all('[data-f]').forEach((s) => { s.onchange = () => { st.map[s.dataset.f] = s.value === '' ? null : +s.value; }; });
         all('[data-back]').forEach((b) => { b.onclick = () => show(st.step === 'guides' ? (st.step = 'map', mapStep()) : st.step === 'check' ? (st.step = 'guides', guidesStep()) : (st.step = 'file', fileStep())); });

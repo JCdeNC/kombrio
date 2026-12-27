@@ -34,7 +34,7 @@ export function itemsCard(space, c) {
   return `<div class="card"><h2 style="margin:0 0 4px">${t('xp.title')}${tip('xp.hint')}</h2>
       ${items.length ? `<ul class="list">${list}</ul>` : `<p class="hint">${t('xp.none')}</p>`}</div>
     <form class="card" id="xp-add"><h2 style="margin:0 0 8px">${t('xp.add')}</h2>
-      <div class="grid2 rs-keep2">
+      <div class="grid2">
         <div class="field"><label for="xp-g">${t('xp.f.grp')}</label><input id="xp-g" name="grp" required maxlength="60" placeholder="${esc(tRaw('xp.f.grp.ph'))}" list="xp-gl">
           <datalist id="xp-gl">${groups(items).map((g) => `<option value="${esc(g.grp)}">`).join('')}</datalist></div>
         <div class="field"><label for="xp-l">${t('xp.f.label')}</label><input id="xp-l" name="label" maxlength="60" placeholder="${esc(tRaw('xp.f.label.ph'))}"></div>

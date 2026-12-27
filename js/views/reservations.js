@@ -60,7 +60,7 @@ function openForm({ partner, kind, stay, city, onSend }) {
     btn.disabled = true;
     const r = await onSend({ day: f.day.value, time: (f.time.value || '').slice(0, 5), people: Number(f.people.value), note: f.note.value }).catch(() => null);
     btn.disabled = false;
-    if (r && r.ok) { close(); notify(tRaw('res.sent'), 'ok'); return; }
+    if (r && r.ok) { close(); return; }   // le message s'affiche sur l'écran redessiné
     const why = r && ERRS.includes(r.reason) ? `res.err.${r.reason}` : 'err.generic';
     let msg = box.querySelector('.notice');
     if (!msg) { msg = document.createElement('div'); msg.className = 'notice bad'; f.insertBefore(msg, btn); }
@@ -78,7 +78,7 @@ export function mountReservations(root, { token, by, stay, city, partners, list,
       openForm({ partner, kind: b.dataset.kind || (['restaurant', 'bar'].includes(partner.type) ? 'table' : 'experience'), stay, city,
         onSend: async (x) => {
           const r = await store.reservationRequest(token, { partner: partner.id, ...x, lang: getLang(), by });
-          if (r && r.ok) refresh();
+          if (r && r.ok) refresh(tRaw('res.sent'));
           return r;
         } });
     };
@@ -87,15 +87,17 @@ export function mountReservations(root, { token, by, stay, city, partners, list,
     b.onclick = async () => {
       b.disabled = true;
       const r = await store.reservationDecide(token, b.dataset.rdec, b.dataset.ok === '1').catch(() => null);
-      if (r && r.ok) { notify(tRaw('res.decided'), 'ok'); refresh(); } else { b.disabled = false; notify(tRaw('err.generic')); }
+      if (r && r.ok) refresh(tRaw('res.decided')); else { b.disabled = false; notify(tRaw('err.generic')); }
     };
   });
   // Tant qu'une demande attend une réponse, on regarde toutes les 20 s si quelque chose a changé.
   if ((list || []).some((r) => OPEN.includes(r.status))) {
     const sig = (l) => l.map((r) => `${r.id}:${r.status}`).join(',');
     const before = sig(list);
+    const here = root.firstElementChild;
     const timer = setInterval(async () => {
-      if (!document.body.contains(root)) { clearInterval(timer); return; }
+      if (!document.body.contains(here)) { clearInterval(timer); return; }   // page quittée ou redessinée
+      if (document.querySelector('[role=dialog]')) return;   // un formulaire est ouvert : on attend
       const now = await store.stayReservations(token).catch(() => null);
       if (now && sig(now) !== before) { clearInterval(timer); refresh(); }
     }, 20000);
@@ -147,7 +149,7 @@ function openAsk({ partner, onSend }) {
     btn.disabled = true;
     const r = await onSend(f.text.value.trim()).catch(() => null);
     btn.disabled = false;
-    if (r && r.ok) { close(); notify(tRaw('pq.sent'), 'ok'); return; }
+    if (r && r.ok) { close(); return; }
     const why = r && Q_ERRS.includes(r.reason) ? `pq.err.${r.reason}` : 'err.generic';
     let msg = box.querySelector('.notice');
     if (!msg) { msg = document.createElement('div'); msg.className = 'notice bad'; f.insertBefore(msg, btn); }
@@ -163,7 +165,7 @@ export function mountQuestions(root, { token, by, partners, list, refresh }) {
       if (!partner) return;
       openAsk({ partner, onSend: async (text) => {
         const r = await store.questionAsk(token, { partner: partner.id, text, lang: getLang(), by });
-        if (r && r.ok) refresh();
+        if (r && r.ok) refresh(tRaw('pq.sent'));
         return r;
       } });
     };
@@ -171,8 +173,10 @@ export function mountQuestions(root, { token, by, partners, list, refresh }) {
   if ((list || []).some((q) => Q_OPEN.includes(q.status))) {
     const sig = (l) => l.map((q) => `${q.id}:${q.status}`).join(',');
     const before = sig(list);
+    const here = root.firstElementChild;
     const timer = setInterval(async () => {
-      if (!document.body.contains(root)) { clearInterval(timer); return; }
+      if (!document.body.contains(here)) { clearInterval(timer); return; }   // page quittée ou redessinée
+      if (document.querySelector('[role=dialog]')) return;   // un formulaire est ouvert : on attend
       const now = await store.stayQuestions(token).catch(() => null);
       if (now && sig(now) !== before) { clearInterval(timer); refresh(); }
     }, 20000);

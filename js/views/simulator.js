@@ -37,7 +37,7 @@ export function simulatorView(space, ctx, opts = {}) {
   ];
 
   const html = `<div class="${opts.embedded ? '' : 'dash-wide '}sim">${back}
-    ${opts.embedded ? `<h2 class="sim-title">${t('sim.title')}</h2>` : `<h1>${t('sim.title')}</h1>`}<p class="hint">${t(space ? 'sim.intro' : 'sim.intro.public')}</p>
+    ${opts.embedded ? '' : `<h1>${t('sim.title')}</h1>`}<p class="hint">${t(space ? 'sim.intro' : 'sim.intro.public')}</p>
     <div class="pd-cols">
       <form class="card sim-rules" id="sim-f" novalidate>
         <h2>${t('sim.rules')}</h2>

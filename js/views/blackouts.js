@@ -38,7 +38,7 @@ export function blackoutCard(space) {
       <div class="field"><label for="bo-to">${t('bo.p.to')}</label><input id="bo-to" type="time" step="900"></div></div>
     <p class="hint" style="margin:-4px 0 10px">${t('bo.p.hours.hint')}</p>
     ${inGroup ? `<label class="bo-all"><input type="checkbox" id="bo-all"><span>${t('bo.p.all', { name: space.group.group.name })}</span></label>` : ''}
-    <button type="button" class="btn secondary" id="bo-save" disabled>${t('bo.p.save0')}</button>
+    <button type="button" class="btn block" id="bo-save" disabled>${t('bo.p.save0')}</button>
     <div id="bo-list"></div>
   </div>`;
 }

@@ -78,7 +78,7 @@ export default {
   'client.code': "Code: <b>{code}</b>",
   // v79 : app Guide en anglais (mêmes clés que de.js),
   'auth.forgot': 'I forgot my password',
-  'auth.forgot.need': 'Type your email above and click « I forgot my password » again.',
+  'auth.forgot.need': 'Type your email above and click “I forgot my password” again.',
   'auth.forgot.sent': 'If an account exists with this email, you will receive a link to create a new password.',
   'auth.password.new': 'Password (at least 8 characters)',
   'auth.reset.done': 'Password changed.',
@@ -240,4 +240,6 @@ export default {
   "res.err.pending": "A request is already pending for this place on that day.",
   "res.err.limit": "Too many requests today. Try again tomorrow.",
   "res.err.auth": "Please sign in again.",
+  'err.qr.client': "Please ask your guide to send you the link again.",
+  'list.more': "See more ({n})",
 };

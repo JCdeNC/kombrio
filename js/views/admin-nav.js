@@ -49,7 +49,7 @@ export function adminShell({ tab, todo, email, html, bare }) {
     <div class="adm-main">
       <div class="adm-head${bare ? ' adm-bare' : ''}"><div>${up ? `<a class="sc-back" href="#/${up}">← ${t(`admin.tab.${up}`)}</a>` : `<p class="adm-crumb">${t(`admin.sec.${cur.k}`)}</p>`}<h1>${t(`admin.tab.${tab}`)}</h1><p class="hint adm-desc">${t(`admin.desc.${tab}`)}</p></div>
         <button type="button" class="adm-find-m no-print" data-adm-find aria-label="${esc(tRaw('admin.find'))}">${svg('find')}</button></div>
-      <nav class="adm-sub no-print" aria-label="${esc(tRaw(`admin.sec.${cur.k}`))}">${cur.tabs.map((k) => page(k, 'adm-pill')).join('')}</nav>
+      <nav class="adm-sub no-print" aria-label="${esc(tRaw(`admin.sec.${cur.k}`))}">${cur.tabs.length > 1 ? cur.tabs.map((k) => page(k, 'adm-pill')).join('') : ''}</nav>
       ${html}
       <div class="adm-me adm-me-m no-print"><span class="hint">${esc(email)}</span><button type="button" class="btn ghost small" data-logout>${t('common.logout')}</button></div>
     </div>
@@ -128,6 +128,8 @@ export function mountAdminShell(root, ctx, { data, visitRef, logout }) {
     if (!el) return;
     for (let p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
     const box = el.closest('li, tr, details') || el;
+    // Ligne repliée par « Voir plus » : on déplie la liste pour la montrer.
+    const cut = el.closest('.kb-cut'); if (cut) { const l = cut.closest('table, ul'); l.dataset.cap = '9999'; Array.prototype.forEach.call(l.querySelectorAll('.kb-cut'), (x) => x.classList.remove('kb-cut')); }
     box.scrollIntoView({ block: 'center' }); box.classList.add('adm-hit'); setTimeout(() => box.classList.remove('adm-hit'), 2600);
   }, 60);
 }
@@ -142,7 +144,7 @@ export function foldCards(root, tab, waiting) {
   cards.forEach((c, i) => {
     const h = c.querySelector('h2'); const d = document.createElement('details'); d.className = 'sc-fold kb-fold'; const s = document.createElement('summary');
     const name = document.createElement('b'); name.innerHTML = h.innerHTML; s.appendChild(name);
-    const head = h.parentNode; const badge = head !== c && !name.querySelector('.badge') ? head.querySelector('.badge') : null; if (badge) s.appendChild(badge.cloneNode(true));
+    const head = h.parentNode; const badge = head !== c && !name.querySelector('.badge') ? head.querySelector('.badge') : null; if (badge) { s.appendChild(badge.cloneNode(true)); badge.classList.add('kb-h'); }   // une seule fois : dans le titre du volet
     d.appendChild(s); c.parentNode.insertBefore(d, c); d.appendChild(c); h.classList.add('kb-h');
     if (c.id) d.setAttribute('data-for', c.id);
     const id = `${i}:${name.textContent.replace(/\d+/g, '').trim().slice(0, 40)}`;

@@ -42,7 +42,7 @@ export function rulesCard(partner, c, base = '', tierLocked = false, today = '')
     <h3 style="margin:6px 0 4px">${t('rules.tier')}</h3>
     <p class="hint" style="margin:0 0 6px">${t('rules.tier.hint')}</p>
     ${tierLocked ? `<p class="notice">🔒 ${t('lock.kept', { plan: t('plan.profissional') })}</p>` : ''}
-    <div class="grid2 rs-keep2">
+    <div class="grid2">
       <div class="field"><label for="ru-tu">${t('rules.tier.count')}</label><select id="ru-tu" name="tu"${tierLocked ? ' disabled' : ''}>
         <option value="clients"${partner.tierUnit === 'sales' ? '' : ' selected'}>${t('rules.tier.count.clients')}</option>
         <option value="sales"${partner.tierUnit === 'sales' ? ' selected' : ''}>${t('rules.tier.count.sales')}</option></select></div>
@@ -58,7 +58,7 @@ export function rulesCard(partner, c, base = '', tierLocked = false, today = '')
         placeholder="${pp ? '15,00' : '12'}" value="${pp ? money(partner.tierPpCents) : pct(partner.tierRate)}"></div>
     </div>
     ${today ? changeDateField('rc-rules', today) : ''}
-    <button class="btn secondary">${t('common.save')}</button>
+    <button class="btn block">${t('common.save')}</button>
   </form>`;
 }
 
@@ -111,7 +111,7 @@ export function loyalCard(partner, c) {
     </div>
     <div class="notice" style="margin:0 0 10px"><b>${t('loyal.how')}</b><ul style="margin:6px 0 0;padding-left:18px">
       <li>${t('loyal.how.1')}</li><li>${t('loyal.how.2')}</li><li>${t('loyal.how.3')}</li><li>${t('loyal.how.4')}</li></ul></div>
-    <button class="btn secondary">${t('common.save')}</button>
+    <button class="btn block">${t('common.save')}</button>
   </form>`;
 }
 
@@ -152,12 +152,12 @@ export function boostCard(space, c) {
     <div class="field" id="bst-dayf" hidden><label for="bst-date">${t('bst.p.date')}</label><input id="bst-date" type="date" min="${todayStr()}"></div>
     <div class="row bo-hours"><div class="field"><label for="bst-from">${t('bo.p.from')}</label><input id="bst-from" type="time" step="900"></div>
       <div class="field"><label for="bst-to">${t('bo.p.to')}</label><input id="bst-to" type="time" step="900"></div></div>
-    <div class="grid2 rs-keep2">
+    <div class="grid2">
       <div class="field"><label for="bst-val">${t(pp ? 'bst.p.pp' : 'bst.p.rate')}</label><input id="bst-val" inputmode="decimal" placeholder="${pp ? money(space.partner.perPersonCents + 500) || '15,00' : String(Math.round(space.partner.commissionRate * 100) + 5)}"></div>
       <div class="field"><label for="bst-note">${t('bst.p.note')}</label><input id="bst-note" maxlength="120" placeholder="${esc(tRaw('bst.p.note.ph'))}"></div>
     </div>
     <p class="hint" style="margin:0 0 10px">${t('bst.p.base', { base: pp ? tRaw('rate.per_person', { amount: c(space.partner.perPersonCents) }) : `${Math.round(space.partner.commissionRate * 100)} %` })}</p>
-    <button type="button" class="btn secondary" id="bst-save">${t('bst.p.save')}</button>
+    <button type="button" class="btn block" id="bst-save">${t('bst.p.save')}</button>
     <div id="bst-list"></div>
   </div>`;
 }

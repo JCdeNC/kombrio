@@ -98,7 +98,7 @@ export async function comptaAdmin(data) {
     mount(root, ctx) {
       root.querySelector('#ac-sync').onclick = async (e) => {
         e.target.disabled = true;
-        try { const r = await store.accSync(); ctx.refresh(r && r.ok ? tRaw('ac.sync.done', { n: r.created, r: r.replaced, c: r.cancelled }) : errKey(r)); }
+        try { const r = await store.accSync(); ctx.refresh(r && r.ok ? tRaw('ac.sync.done', { n: r.created, r: r.replaced, c: r.cancelled }) : errKey(r), r && r.ok ? 'ok' : 'bad'); }
         catch { notify(tRaw('err.generic')); e.target.disabled = false; }
       };
       if (view.mount) view.mount(root, ctx);
@@ -264,7 +264,7 @@ async function banque(ov, accounts, lang) {
     html,
     mount(root, ctx) {
       root.querySelector('#ac-bf').onchange = (e) => { bankFilter = e.target.value; ctx.refresh(); };
-      const done = (r) => ctx.refresh(r && r.ok ? tRaw('ac.bank.imported', { n: r.new, k: r.known, a: r.auto, p: r.pending }) : errKey(r));
+      const done = (r) => ctx.refresh(r && r.ok ? tRaw('ac.bank.imported', { n: r.new, k: r.known, a: r.auto, p: r.pending }) : errKey(r), r && r.ok ? 'ok' : 'bad');
       // v197 : tester la connexion à Asaas (solde et clés Pix du compte), sans rien changer.
       root.querySelector('#ac-ping').onclick = async (e) => {
         e.target.disabled = true;

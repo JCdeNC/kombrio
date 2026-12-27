@@ -1,12 +1,13 @@
 // Point d'entrée commun aux 4 applications : Client, Partenaire, Guide, Administrateur.
 // Chaque application a son dossier (client/, partner/, guide/, admin/) et sa page index.html
 // qui indique laquelle elle est (window.KOMBRIO_APP). Elle n'ouvre que ses propres écrans.
-import { t, tRaw, LANGS, GUIDE_ONLY_LANGS, RICH_APPS, chosenLang, chooseLang, useLang, getLang, browserLang, setLangScope, onLangMissing } from './i18n.js';
+import { t, tRaw, LANGS, GUIDE_ONLY_LANGS, RICH_APPS, chosenLang, chooseLang, useLang, getLang, browserLang, setLangScope, onLangMissing, percent } from './i18n.js';
 import { esc, maskMoney } from './util.js';
 import * as store from './store.js';
 import { VERSION, RELEASE, VERSION_DATE } from './version.js';
 import { captureOrigin } from './origin.js';
 import { openFile, inApp } from './fileview.js';   // v208
+import { polish, watchPolish } from './polish.js';   // v254
 // v250 : chaque écran n'est téléchargé que lorsqu'on l'ouvre (la page touriste ne charge plus l'Admin, le restaurant ni le guide).
 const lazy = (path, name) => (...args) => import(path).then((m) => m[name](...args));
 const homeView = lazy('./views/home.js', 'homeView');
@@ -97,20 +98,21 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('input', (e) => { const el = e.target; if (el && el.hasAttribute && el.hasAttribute('data-money')) maskMoney(el); }, true);
 
-let flash = null;
+let flash = null;   // { text, bad } : message montré en haut de l'écran suivant
+const toFlash = (message, kind) => (message ? { text: message, bad: kind === 'bad' } : null);
 
 const ctx = {
   app: APP,
-  go(path, message) {
-    flash = message || null;
+  go(path, message, kind) {
+    flash = toFlash(message, kind);
     if (location.hash === `#/${path}`) render(); else location.hash = `/${path}`;
   },
-  replace(path, message) {
-    flash = message || null;
+  replace(path, message, kind) {
+    flash = toFlash(message, kind);
     history.replaceState(null, '', `#/${path}`);
     render();
   },
-  refresh(message) { flash = message || null; render(); },
+  refresh(message, kind) { flash = toFlash(message, kind); render(); },
 };
 
 async function render() {
@@ -141,7 +143,7 @@ async function render() {
   }
   const linkError = store.takeLinkError();
   const message = (linkError ? `<div class="notice bad" role="alert">${t(linkError === 'otp_expired' ? 'err.link.expired' : 'err.link')}</div>` : '')
-    + (flash ? `<div class="notice ok" role="status">${esc(flash)}</div>` : '');
+    + (flash ? `<div class="notice ${flash.bad ? 'bad' : 'ok'}" role="${flash.bad ? 'alert' : 'status'}">${esc(flash.text)}</div>` : '');
   flash = null;
   // v60 : sur téléphone, la langue en 2 lettres (« PT ») pour ne pas déborder de l'en-tête.
   const narrow = window.matchMedia('(max-width: 480px)').matches;
@@ -157,7 +159,7 @@ async function render() {
         ${langs.map(([code, label]) => `<option value="${code}" ${code === getLang() ? 'selected' : ''}>${narrow ? code.toUpperCase() : label}</option>`).join('')}
       </select>` : ''}</span>
     </header>
-    <main>${message}${out.html}</main>
+    <main>${message}${percent(out.html)}</main>
     <footer class="demo">
       <span title="${VERSION}">Kombrio ${RELEASE} · ${VERSION_DATE}${store.DEMO ? ` · ${t('demo.banner')}` : ''}</span>
       ${APP === 'client' ? '' : `<select class="foot-lang no-print" data-lang-set aria-label="${t('common.language')}"></select>`}
@@ -206,6 +208,7 @@ async function render() {
     edge(); nav.addEventListener('scroll', edge, { passive: true });
   });
   if (out.mount) out.mount(root.querySelector('main'), ctx);
+  polish();
   // v64 : sur téléphone, « Ajuda » passe dans l'en-tête (rond « ? ») pour laisser le menu principal en évidence.
   const pageHelp = root.querySelector('main .help-main');
   const hdrHelp = document.getElementById('hdr-help');
@@ -229,7 +232,7 @@ function otpView() {
           const type = await store.confirmOtp();
           ctx.replace('', type === 'recovery' ? null : t('auth.link.confirmed'));
         } catch (err) {
-          ctx.replace('', t(err.message === 'otp_expired' ? 'err.link.expired' : 'err.link'));
+          ctx.replace('', t(err.message === 'otp_expired' ? 'err.link.expired' : 'err.link'), 'bad');
         }
       };
     },
@@ -259,6 +262,7 @@ function addEye(input) {
 }
 
 window.addEventListener('hashchange', render);
+watchPolish();   // v254
 onLangMissing(() => render());   // v250 : un texte absent de la langue choisie → portugais chargé, écran redessiné
 render();
 

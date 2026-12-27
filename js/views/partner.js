@@ -1008,6 +1008,7 @@ const doneKey = (pid, month) => `kb-todo-${pid}-${month}`;
 const readDone = (k) => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch { return new Set(); } };
 const saveDone = (k, s) => { try { localStorage.setItem(k, JSON.stringify([...s])); } catch { /* rien */ } };
 
+const longMonth = (ym, lang) => { const x = new Intl.DateTimeFormat(locale(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${String(ym).slice(0, 7)}-15T12:00:00Z`)); return x.charAt(0).toUpperCase() + x.slice(1); };
 export function spaceView(space, tab = 'painel') {
   const { partner, city, visits, payments, adjustments = [], alerts = [], closings = [], key, role, loggedIn } = space;
   if (role === 'staff') return staffView(space);
@@ -1041,11 +1042,15 @@ export function spaceView(space, tab = 'painel') {
   else if (lt && lt.open && late >= lt.show) banner = `<div class="notice bad"><b>${t('pd.late15.title')}</b><br>${t('pd.late15.text', { amount: c(payCents), date: fmtDay(lt.suspendOn, lang) })}</div>`;
   else if (late >= 1) banner = `<div class="notice warn"><b>${t('pd.late7.title', { n: late })}</b><br>${t('pd.late7.text', { amount: c(payCents) })}${lt && lt.open ? ` ${t('pd.late7.show', { date: fmtDay(lt.showOn, lang) })}` : ''}</div>`;
   if (rejected) banner += `<div class="notice bad"><b>${t('pd.rejected.title', { num: rejected.num })}</b><br>${esc(rejected.note || '')} ${t('pd.rejected.text')}</div>`;
-  if (fresh) banner += `<div class="notice">${t('pd.welcome')}</div>`;
+  // v254 : en validation, un seul message ; les messages d'accueil et le suivi des alertes restent sur la page d'accueil.
+  const waiting = partner.status === 'pending';
+  const homeTab = !tab || tab === 'painel';
+  if (waiting) banner += `<div class="notice">${t('ps.pending')}</div>`;
+  else if (fresh && homeTab) banner += `<div class="notice">${t('pd.welcome')}</div>`;
   // v91 : bienvenue pendant 14 jours après la validation par Kombrio (dans la langue de l'app).
-  if (partner.validatedAt && ageDays(partner.validatedAt) < 14) banner += `<div class="notice ok"><b>${t('ps.welcome.title', { name: partner.name })}</b><br>${t('ps.welcome.text')}</div>`;
+  if (homeTab && !fresh && partner.validatedAt && ageDays(partner.validatedAt) < 14) banner += `<div class="notice ok"><b>${t('ps.welcome.title', { name: partner.name })}</b><br>${t('ps.welcome.text')}</div>`;
   // Alertes envoyées à Kombrio : en cours, ou résolues depuis moins de 7 jours avec une réponse.
-  alerts.filter((a) => a.status !== 'resolved' || (a.answer && ageDays(a.resolvedAt) < 7)).forEach((a) => {
+  if (homeTab) alerts.filter((a) => a.status !== 'resolved' || (a.answer && ageDays(a.resolvedAt) < 7)).forEach((a) => {
     banner += `<div class="notice ${a.status === 'resolved' ? 'ok' : ''}"><b>${t('alert.line', { num: a.num, topic: topicLabel('partner', a.topic), status: alertStatus(a.status) })}</b><br>${a.answer ? t('alert.answer', { text: a.answer }) : t('alert.wait')}</div>`;
   });
   const alertOf = (vId) => alerts.find((a) => a.visitId === vId && a.status !== 'resolved');
@@ -1263,11 +1268,11 @@ export function spaceView(space, tab = 'painel') {
         <b class="pay-hero-n">${c(heroCents)}</b>
         <span class="pay-hero-l">${late >= 1 ? t('hero.late', { n: late }) : `${t('hero.line', { n: heroList.length })} · ${dueTxt}`}${verifLine ? ` · ${verifLine}` : ''}</span>
         ${heroList.length ? `<a class="btn pay-hero-btn" href="${base}/pagar">${t('hero.pay')}</a>` : ''}</div>`
-    : qrLine ? '' : `<div class="card ios-ok"><span class="ios-ok-ico" aria-hidden="true">✓</span><span><b>${t('hero.ok')}</b><small>${verifLine || t('hero.ok.hint')}</small></span></div>`;
+    : qrLine || waiting ? '' : `<div class="card ios-ok"><span class="ios-ok-ico" aria-hidden="true">✓</span><span><b>${t('hero.ok')}</b><small>${verifLine || t('hero.ok.hint')}</small></span></div>`;
   const oldToDeclare = toDeclare.filter((v) => !inPending(v));
   const declareRow = oldToDeclare.length ? `<a class="card ios-row" href="${base}/visitas"><span class="badge warn">${oldToDeclare.length}</span><b>${t('hoje.todeclare', { n: oldToDeclare.length })}</b><span class="ios-chev" aria-hidden="true">›</span></a>` : '';
   // v212 : le mois en une ligne (les tableaux restent dans Visitas et Relatórios).
-  const kpis2 = `<div class="calm-line"><b>${t('hoje.month')}</b><span>${t('hoje.line', { n: now.n, sales: c(now.bills), com: c(now.com), rate: esc(rateLbl) })}</span>${tip('hoje.line.tip')}</div>`;
+  const kpis2 = `<div class="calm-line"><b>${t('hoje.month')}</b><span>${t('hoje.line', { n: now.n, sales: c(now.bills), com: c(now.com), rate: esc(rateLbl) })} ${tip('hoje.line.tip')}</span></div>`;
   // v216 : « Vos recommandations » — une ligne à déplier, ses propres chiffres du mois.
   const rs = space.recoStats;
   const recoLine = rs ? `<details class="card rec-p"><summary class="spread"><b>${t('rec.p.title')}</b><span class="hint">${t('rec.p.short', { n: rs.recs || 0 })}</span></summary>
@@ -1374,7 +1379,7 @@ export function spaceView(space, tab = 'painel') {
     })(),
   }[tab];
   // Titre et retour des sous-pages : « ‹ Ajustes » (ou « ‹ Comissão ») et leur propre grand titre.
-  const SUBT = { oferta: 'aj.offer', reservas: 'bk.title', d1: 'aj.d1', qr: 'aj.qr', relatorios: 'aj.report', sim: 'cm.sub.sim', regras: 'cm.sub.rules', turbo: 'cm.sub.turbo', fiel: 'cm.sub.loyal', taxa: 'aj.c.taxa', tc: 'aj.c.tc', bonus: 'aj.c.bonus', dias: 'aj.days' };
+  const SUBT = { oferta: 'aj.offer', reservas: 'bk.title', d1: 'aj.d1', qr: 'aj.qr', relatorios: 'aj.report', sim: 'cm.sub.sim', regras: 'cm.sub.rules', turbo: 'cm.sub.turbo', fiel: 'cm.sub.loyal', taxa: 'aj.c.taxa', tc: 'aj.c.tc', bonus: 'aj.c.bonus', dias: 'aj.days', passeios: 'xp.title' };
   const subHead = tab === 'equipe' ? [`${base}/config`, 'ios.back.settings', 'aj.equipe']
     : tab === 'comissao' ? (SUBT[csub] ? [`${base}/comissao`, 'aj.comissao', SUBT[csub]] : [`${base}/config`, 'ios.back.settings', 'aj.comissao'])
     : tab === 'config' && SUBT[gsub] ? [`${base}/config`, 'ios.back.settings', SUBT[gsub]] : null;
@@ -1391,7 +1396,7 @@ export function spaceView(space, tab = 'painel') {
   return {
     html: `<div class="dash-wide">
       ${subHead ? `${iosBack(subHead[0], subHead[1])}<div class="ios-head"><h1 class="ios-title">${t(subHead[2])}</h1></div>` : `<div class="spread ios-top"><div class="ios-head">${tab === 'painel' ? `${titleSwitch(space)}
-        <p class="hint" style="margin:0">${t(`ptype.${partner.type}`)}${partner.area ? ` · ${esc(partner.area)}` : ''} · ${t('pd.k.rate', { rate: rateLbl })}${partner.managerName ? ` · ${t('pm.hello', { name: partner.managerName })}` : ''}</p>`
+        <p class="hint" style="margin:0">${t(`ptype.${partner.type}`)}${partner.area ? ` · ${esc(partner.area)}` : ''} · ${t('pd.k.rate', { rate: rateLbl })}</p>`
         : `<h1 class="ios-title">${t(`pd.tab.${onTab}`)}</h1><p class="hint" style="margin:0">${esc(partner.name)}</p>`}</div>
         <div class="row">${helpButton()}</div></div>`}
       ${tabsNav}<!--bc-->${banner}${tab === 'painel' && !startHtml ? installCard('partner') : ''}${SUBT[csub] || SUBT[gsub] ? `<div class="ios-sub">${body}</div>` : body}</div>`,
@@ -1637,7 +1642,7 @@ function roleTag(v) {
 // v95 : bandeau du groupe (ex. « Grupo Pierim ») : passer d'une loja à l'autre, ouvrir le tableau du groupe.
 function groupBar({ group, key }) {
   if (!group) return '';
-  return `<div class="grp-bar no-print"><b>${t('grp.bar', { name: group.group.name })}</b>
+  return `<div class="grp-bar no-print"><b>${grpTitle('grp.bar', group.group.name)}</b>
     <select id="grp-switch" aria-label="${esc(tRaw('grp.switch'))}">${group.members.map((m) => `<option value="${esc(m.managerToken)}"${m.managerToken === key ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
     <a class="btn ghost small" href="#/p/${encodeURIComponent(key)}/grupo">${t('grp.open')}</a>
     <a class="btn ghost small" href="#/p/${encodeURIComponent(key)}/empresa">${t('co.title')}</a></div>`;
@@ -1652,6 +1657,8 @@ function mountGroupBar(root) {
   const sel = root.querySelector('#grp-switch');
   if (sel) sel.onchange = () => { location.hash = `#/p/${encodeURIComponent(sel.value)}`; };
 }
+// v254 : « Grupo do Mar » reste « Grupo do Mar », pas « Grupo Grupo do Mar ».
+const grpTitle = (key, name) => (/^(grupo|groupe|group|rede)\b/i.test(name) ? esc(name) : t(key, { name }));
 function groupView(space) {
   const { group, city, key } = space;
   const lang = getLang();
@@ -1660,9 +1667,9 @@ function groupView(space) {
   const sumOf = (k) => group.members.reduce((s2, m) => s2 + m[k], 0);
   const total = sumOf('toPayCents');
   return {
-    html: `<div class="dash-wide"><a class="ios-back no-print" href="#/p/${encodeURIComponent(key)}"><span aria-hidden="true">‹</span> ${t('ios.back.home')}</a>
+    html: `<div class="dash-wide"><a class="ios-back no-print" href="#/p/${encodeURIComponent(key)}/config"><span aria-hidden="true">‹</span> ${t('ios.back.settings')}</a>
       ${groupBar(space)}
-      <div class="card"><h1 style="margin-bottom:4px">${t('grp.title', { name: group.group.name })}</h1>
+      <div class="card"><h1 style="margin-bottom:4px">${grpTitle('grp.title', group.group.name)}</h1>
         <p class="hint">${t(single ? 'grp.mode.single' : 'grp.mode.each')}</p>
         <div class="table-wrap"><table>
           <tr><th>${t('grp.col.shop')}</th><th>${t('grp.col.month')}</th><th>${t('grp.col.declare')}</th><th>${t('grp.col.pay')}</th></tr>
@@ -1700,7 +1707,7 @@ function pendingQrView(key, list, back, c) {
       root.querySelectorAll('[data-cancel]').forEach((b) => { b.onclick = async () => {
         if (!window.confirm(tRaw('pay.asaas.cancel.q'))) return;
         const r = await store.asaasChargeCancel(key, b.dataset.cancel).catch(() => null);
-        ctx.refresh(r && r.ok ? tRaw('pay.asaas.cancelled') : tRaw('err.generic'));
+        ctx.refresh(r && r.ok ? tRaw('pay.asaas.cancelled') : tRaw('err.generic'), r && r.ok ? 'ok' : 'bad');
       }; });
       const check = async () => {
         if (!root.isConnected) return;
@@ -1900,7 +1907,7 @@ async function payView({ partner, city, visits, key, group }) {
           if (!payId || !window.confirm(tRaw('pay.asaas.cancel.q'))) return;
           clearInterval(timer);
           const r = await store.asaasChargeCancel(key, payId).catch(() => null);
-          ctx.refresh(r && r.ok ? tRaw('pay.asaas.cancelled') : tRaw('err.generic'));
+          ctx.refresh(r && r.ok ? tRaw('pay.asaas.cancelled') : tRaw('err.generic'), r && r.ok ? 'ok' : 'bad');
         };
       }
     },
@@ -2247,7 +2254,7 @@ function staffView({ partner, city, visits, key, staff, places = [] }) {
   return {
     html: `
       <div class="spread"><div><h1 style="margin-bottom:2px">${esc(partner.name)}</h1>
-        <p class="hint" style="margin:0">${t('staff.hello', { name: me.name, post: tRaw(`staff.post.${me.post}`) })}</p></div>${helpButton()}</div>
+        <p class="hint" style="margin:0 0 12px">${t('staff.hello', { name: me.name, post: tRaw(`staff.post.${me.post}`) })}</p></div>${helpButton()}</div>
       ${placesHtml(places, key)}<!--bc--><a class="staff-scan" href="#/p/${encodeURIComponent(key)}/conta"><span class="staff-scan-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M4 12h16"/></svg></span>
         <span><b>${t('staff.scan.big')}</b><small>${t('staff.scan.big.hint')}</small></span></a>
       ${installCard('partner')}
@@ -2487,12 +2494,12 @@ async function inssPage(partner, city, token, isManager, back) {
         <td>${fmtDay(r.valid_from, lang)} → ${r.valid_to ? fmtDay(r.valid_to, lang) : '…'}</td><td>${esc(r.source || '—')}</td></tr>`).join('')}</table></div>
       <p class="hint">${t('pinss.rates.hint')}</p></div>`;
   const pending = (d.pending || []).length ? `<div class="card"><h2>${t('pinss.pending')}</h2><ul class="list">${d.pending.map((x) => `<li>
-      <div class="spread"><b>${esc(x.month)}</b><span>${inssBadge('none')} <b>${brl(x.inss_cents)}</b></span></div>
+      <div class="spread"><b>${esc(longMonth(x.month, lang))}</b><span>${inssBadge('none')} <b>${brl(x.inss_cents)}</b></span></div>
       <div class="hint">${t('pinss.pending.line', { n: x.guides, gross: brl(x.gross_cents), dctf: fmtDay(x.dctf_due, lang), darf: fmtDay(x.darf_due, lang) })}</div></li>`).join('')}</ul></div>` : '';
   const list = `<div class="card"><div class="spread"><h2 style="margin:0">${t('pinss.decls')}</h2>
       ${decls.length ? `<button class="btn small ghost" id="pinss-csv">${t('inss.csv')}</button>` : ''}</div>
       ${decls.length ? `<ul class="list">${decls.map((x) => `<li>
-        <div class="spread"><b>${esc(String(x.month).slice(0, 7))} · ${esc(x.doc_code)}</b><span>${inssBadge(x.status, x.gap)} <b>${brl(x.inss_cents)}</b></span></div>
+        <div class="spread"><b>${esc(longMonth(x.month, lang))} · ${esc(x.doc_code)}</b><span>${inssBadge(x.status, x.gap)} <b>${brl(x.inss_cents)}</b></span></div>
         <div class="hint">${t('inss.dues', { dctf: fmtDay(x.dctf_due, lang), darf: fmtDay(x.darf_due, lang) })} · ${t(`inss.filing.${x.filing}`)}</div>
         ${inssTimeline(x, lang, city.timezone)}
         <div class="row" style="gap:6px">${x.has_pdf ? `<button class="btn ghost small" data-file="${esc(x.id)}" data-kind="darf">${t('inss.file.darf')}</button>` : ''}
@@ -2584,7 +2591,7 @@ function hereGate(space, [token, action, visitId]) {
     html: `<div class="card" style="text-align:center"><p class="hint" style="margin:0">${t('here.ask')}</p>
         <h1 style="margin:6px 0 4px">${esc(space.partner.name)}</h1>${space.partner.area ? `<p class="hint">${esc(space.partner.area)}</p>` : ''}
         <button type="button" class="btn block" id="here-yes">${t('here.yes')}</button>
-        <p class="hint" style="margin:12px 0 0">${t('here.other')}</p></div>
+        <p class="hint" style="margin:12px 0 0">${t((space.places || []).length > 1 ? 'here.other' : 'here.other.one')}</p></div>
       ${placesHtml(space.places || [], token).replace('<details class="card">', '<details class="card" open>')}`,
     mount(r, ctx) {
       r.querySelector('#here-yes').onclick = () => {

@@ -2,7 +2,7 @@
 // Jamais de CPF ni de clé Pix ; pas de client dans le relevé du guide ni dans le dossier du comptable.
 import { t, tRaw, getLang } from '../i18n.js';
 import { pagePdf, pdfButton } from '../pdf.js';   // v241 : vrais PDF (l'impression ne marche pas dans l'app iPhone)
-import { esc, cents, fmtDay, fmtTaxId, notify, locale } from '../util.js';
+import { esc, cents, fmtDay, fmtDayShort, fmtTaxId, notify, locale } from '../util.js';
 import * as store from '../store.js';
 import { LOGO_K } from '../icons.js';
 import { saveFile } from '../fileview.js';   // v208
@@ -17,7 +17,7 @@ const monthName = (ym, lang) => { const s = new Intl.DateTimeFormat(locale(lang)
 const nowMonth = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
 const lastMonthsList = (n = 13) => { const [y, m] = nowMonth().split('-').map(Number); return Array.from({ length: n }, (_, k) => { const d = new Date(Date.UTC(y, m - 1 - k, 15)); return d.toISOString().slice(0, 7); }); };
 const okMonth = (m) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(m || '') ? m : null);
-const short = (d, lang) => (d ? fmtDay(String(d).slice(0, 10), lang) : '');
+const short = (d, lang) => (d ? fmtDayShort(String(d).slice(0, 10), lang) : '');   // v254 : « 27/12 », sinon la dernière colonne sortait de la page
 
 // Tableau : cols = [[titre, alignéDroite]], rows = [[html]], total = [html]
 const table = (cols, rows, total) => `<div class="table-wrap"><table class="st-t"><thead><tr>${cols.map(([h, r]) => `<th${r ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => `<tr>${x.map((v, i) => `<td${cols[i][1] ? ' class="r"' : ''}>${v}</td>`).join('')}</tr>`).join('')}${total ? `<tr class="st-tot">${total.map((v, i) => `<td${cols[i][1] ? ' class="r"' : ''}>${v}</td>`).join('')}</tr>` : ''}</tbody></table></div>`;
@@ -92,7 +92,7 @@ export async function dossierView(token, month, base, backHref) {
   const pl = plans.reduce((s, i) => s + (i.status === 'paid' ? Number(i.amount) : 0), 0);
   const recon = [...d.payments.map((y) => [y.num, short(y.date, lang), esc(y.ref || ''), t('st.d.pix', { n: y.n }), y.month_part, y.status === 'verified' ? '✓' : t('st.s.verifying')]), ...plans.map((i) => [`P-${i.num}`, short(i.paid_at, lang), esc(i.ref || ''), t('st.d.sub'), i.amount, i.status === 'paid' ? '✓' : t('st.s.declared')])];
   const body = `<h2>1. ${t('st.d.1')}</h2>${table([[t('st.d.nature')], [t('st.d.who')], [t('st.d.doc')], [t('st.amount'), 1]], rows1.map((r) => [r[0], r[1], r[2], c(r[3])]), [t('st.total'), '', '', c(tot)])}
-    <h2>2. ${t('st.d.2')}</h2>${d.guides.length ? table([[t('st.guide')], [t('st.d.code')], [t('st.k.n'), 1], [t('st.com'), 1], [t('st.d.gpart'), 1], [t('st.d.kpart'), 1]], d.guides.map((g) => [`${esc(g.name)}${g.role !== 'guide' ? ` <span class="hint">${t(`role.${g.role}`)}</span>` : ''}`, esc(g.code || ''), g.n, c(g.commission), c(g.guide), c(g.kombrio)]), [t('st.total'), '', d.guides.reduce((s, g) => s + Number(g.n), 0), c(T.commission), c(T.guide), c(T.kombrio)]) : `<p class="hint">${t('st.none')}</p>`}
+    <h2>2. ${t('st.d.2')}</h2>${d.guides.length ? table([[t('st.guide')], [t('st.d.code')], [t('st.k.n'), 1], [t('st.com'), 1], [t('st.d.gpart'), 1], [t('st.d.kpart'), 1]], d.guides.map((g) => [`${esc(g.name)}${g.role !== 'guide' ? ` <span class="hint">${t(`role.${g.role}`)}</span>` : ''}`, `<span class="st-code">${esc(g.code || '')}</span>`, g.n, c(g.commission), c(g.guide), c(g.kombrio)]), [t('st.total'), '', d.guides.reduce((s, g) => s + Number(g.n), 0), c(T.commission), c(T.guide), c(T.kombrio)]) : `<p class="hint">${t('st.none')}</p>`}
     <h2>3. ${t('st.d.3')}</h2>${recon.length ? table([['Nº'], [t('st.date')], ['Pix'], [t('st.d.content')], [t('st.amount'), 1], [t('st.d.check')]], recon.map((r) => [r[0], r[1], r[2], r[3], c(r[4]), r[5]])) : `<p class="hint">${t('st.none')}</p>`}
     <div class="st-check${diff || left ? ' warn' : ''}">${t('st.d.sum', { due: c(T.due), g: c(T.guide), k: c(T.kombrio), got: c(got + pl) })} ${left ? t('st.d.left', { amount: c(left) }) : ''} <b>${t('st.d.diff', { amount: c(diff) })}</b></div><p class="st-note">${t('st.note.c')}</p>`;
   const files = [...(d.nfse && d.nfse.file ? [`<button type="button" class="btn ghost small" id="st-nf">NFS-e ${esc(d.nfse.number)}</button>`] : []), ...(d.nfse && d.nfse.number ? [`<button type="button" class="btn ghost small" id="st-nfx">NFS-e ${esc(d.nfse.number)} · XML</button>`] : []), ...d.payments.filter((y) => y.receipt && !y.group).map((y) => `<button type="button" class="btn ghost small" data-rc="${esc(y.id)}" data-n="${y.num}">${t('st.receipt', { num: y.num })}</button>`)];

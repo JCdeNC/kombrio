@@ -75,9 +75,11 @@ async function drawNode(x, el, o) {
   }
   if (el.tagName === 'LI') {   // la pastille 1, 2, 3 est un ::before : pas de nœud à lire
     const q = getComputedStyle(el, '::before'); const d = num(q.width);
-    x.fillStyle = q.backgroundColor; x.beginPath(); x.arc(px + d / 2, py + d / 2, d / 2, 0, 7); x.fill();
-    x.font = fontOf(q); x.fillStyle = q.color; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(String([...el.parentElement.children].indexOf(el) + 1), px + d / 2, py + d / 2);
+    if (/counter/.test(q.content)) {   // les listes simples n'ont pas de pastille, donc pas de numéro
+      x.fillStyle = q.backgroundColor; x.beginPath(); x.arc(px + d / 2, py + d / 2, d / 2, 0, 7); x.fill();
+      x.font = fontOf(q); x.fillStyle = q.color; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(String([...el.parentElement.children].indexOf(el) + 1), px + d / 2, py + d / 2);
+    }
   }
   for (const c of el.childNodes) await drawNode(x, c, o);
 }
@@ -164,6 +166,8 @@ export async function pagePdf(el) {
   const copy = el.cloneNode(true);
   copy.querySelectorAll(HIDE).forEach((n) => n.remove());
   copy.querySelectorAll('details').forEach((d) => { d.open = true; });
+  copy.querySelectorAll('.kb-cut').forEach((x) => x.classList.remove('kb-cut'));
+  copy.querySelectorAll('table.stack').forEach((x) => x.classList.remove('stack'));   // v254 : fiches du téléphone → vrai tableau
   copy.style.cssText = 'position:absolute;left:-9999px;top:0;width:720px;max-width:none;margin:0;padding:0;background:#fff;-webkit-text-size-adjust:100%;text-size-adjust:100%';
   // les champs clonés perdent leur valeur saisie : on la recopie
   const src = el.querySelectorAll('input, select, textarea'); const dst = copy.querySelectorAll('input, select, textarea');
@@ -171,6 +175,13 @@ export async function pagePdf(el) {
   document.body.appendChild(copy);
   try {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    // v254 : un tableau plus large que la page était coupé à droite : on élargit la copie, la feuille est alors réduite d'autant.
+    copy.querySelectorAll('.table-wrap').forEach((x) => { x.style.overflow = 'visible'; });
+    for (let i = 0, w = 720; i < 4; i += 1) {
+      const over = Math.max(0, ...[...copy.querySelectorAll('table')].map((x) => Math.ceil(x.getBoundingClientRect().right - x.parentElement.getBoundingClientRect().right)));
+      if (over < 2 || w > 1080) break;
+      w += over + 4; copy.style.width = `${w}px`;
+    }
     const o = copy.getBoundingClientRect(); const total = copy.scrollHeight;
     const M = 12 * MM; const W = 210 * MM; const H = 297 * MM; const k = (W - 2 * M) / o.width; const pageH = (H - 2 * M) / k;
     const cuts = [...copy.querySelectorAll('tr, li, p, h1, h2, h3, .card, .notice, section, .row, table, div')]

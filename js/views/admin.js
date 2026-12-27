@@ -78,7 +78,7 @@ export async function adminView([tab = 'dashboard', ...rest]) {
   data.rest = rest;   // v152 : sous-pages (#/compta/banque…)
   const view = await ({ releve: releveAdmin, dinheiro: calmMoneyIn, rede: calmNetwork, ajustes: calmSettings, dashboard, agenda: agendaAdmin, avisos: avisosAdmin, trends: trendsAdmin, origins: originsAdmin, recos: recosAdmin, evolucao: evolutionAdmin, societe: calmHome, documentos: calmDocs, prazos: calmDates, financas: calmMoney, empresa: calmCompany, pilotage: companyAdmin, simples: simplesAdmin, factures: billingAdmin, declaracoes: filingsAdmin, veille: watchAdmin, provas: proofsAdmin, optim: optimAdmin, cofre: vaultAdmin, regles: rulesAdmin, comunicacoes: dteAdmin, accountants: accountantsAdmin, alertas, validations, payments, payouts, inss: inssAdmin, pix: pixAdmin, referral, transactions, partners, plans: plansAdmin, cities, journal, ltda: ltdaAdmin, compta: comptaAdmin })[tab](data);
   return {
-    html: adminShell({ tab, todo, email: me.email, html: (mfa.on ? '' : `<div class="notice warn no-print">${t('mfa.banner')} <a href="#/mfa">${t('mfa.banner.go')}</a></div>`) + view.html, bare: view.bare }),
+    html: adminShell({ tab, todo, email: me.email, html: (mfa.on || !['dashboard', 'dinheiro', 'payments', 'payouts', 'pix'].includes(tab) ? '' : `<div class="notice warn no-print">${t('mfa.banner')} <a href="#/mfa">${t('mfa.banner.go')}</a></div>`) + view.html, bare: view.bare }),
     mount(root, ctx) {
       mountAdminShell(root, ctx, { data, visitRef: store.visitRef, logout: async () => { await store.signOut(); ctx.go(''); } });
       autoCtx = AUTO_TABS.includes(tab) && !rest.length ? ctx : null;
@@ -331,7 +331,9 @@ export async function dashboard({ guides, partnerList, visits, adjustments, cur,
         <select data-lead="${esc(l.id)}" style="width:auto">${['new', 'contacted', 'won', 'lost'].map((k) => `<option value="${k}"${l.status === k ? ' selected' : ''}>${t(`lead.${k}`)}</option>`).join('')}</select></div></li>`).join('')}</ul></div>` : '';
   // v191 : les 14 prochains jours qui le concernent vraiment (ni les contrôles automatiques, ni ce qui n'a pas commencé).
   const ags = agenda ? [...(agenda.overdue || []), ...(agenda.items || [])].filter((x) => ['late', 'soon', 'todo'].includes(x.status) && isMine(x, agenda) && daysTo(x.due) <= 14).sort((x, y) => x.due.localeCompare(y.due)) : [];
-  const dates = []; ags.forEach((x) => { if (!(x.code === 'dte_sn' && dates.some((y) => y.code === 'dte_sn'))) dates.push(x); });
+  // v254 : ce qui est déjà dans la liste des tâches (Pix à vérifier, virements, clés, alertes) n'est pas compté une deuxième fois.
+  const TWIN = { pix_verify: 'payments', pix_payouts: 'payouts', pix_j1: 'payouts', pix_checks: 'pix', alerts: 'alertas' };
+  const dates = []; ags.forEach((x) => { if (TWIN[x.kind] && todo[TWIN[x.kind]]) return; if (!(x.code === 'dte_sn' && dates.some((y) => y.code === 'dte_sn'))) dates.push(x); });
   const hot = dates.filter((x) => daysTo(x.due) <= 3);
   // v132 (refonte iOS, lot 7) : boîte « Aujourd'hui » — une ligne par tâche, les premiers éléments en clair et le bouton
   // d'action sur la même ligne (il ouvre l'onglet qui fait le geste : vérifier un Pix, lancer un virement, valider…).
@@ -350,7 +352,7 @@ export async function dashboard({ guides, partnerList, visits, adjustments, cur,
   // L'INSS d'un mois passé a sa date dans la liste des échéances : il ne compte ici que lorsqu'elle approche.
   const keys = PRIORITY.filter((k) => todo[k] && k !== 'agenda' && (k !== 'inss' || !agenda || hot.some((x) => /^inss/.test(x.kind)) || !dates.some((x) => /^inss/.test(x.kind))));
   const task = (k, n, label, det, href, act, goto) => `<details class="sc-row"><summary><span class="sc-n">${n}</span><b>${label}</b><i aria-hidden="true"></i></summary><div class="sc-bub"><p>${t(`sc.hw.${k}`)}</p>${det ? `<p class="sc-mut">${det}</p>` : ''}<p class="sc-acts"><a class="btn small" href="${href}"${goto ? ` data-goto="${goto}"` : ''}>${t(act)}</a></p></div></details>`;
-  const rows = keys.map((k) => task(k, todo[k], t(`sc.h.${k}`), detail[k], `#/${k === 'validations' ? 'validations/validar' : k}`, ACT[k] || 'admin.do.see'));
+  const rows = keys.map((k) => task(k, todo[k], t(todo[k] > 1 && tRaw(`sc.hn.${k}`) !== `sc.hn.${k}` ? `sc.hn.${k}` : `sc.h.${k}`), detail[k], `#/${k === 'validations' ? 'validations/validar' : k}`, ACT[k] || 'admin.do.see'));
   if (openLeads.length) rows.push(task('leads', openLeads.length, t('lead.title'), few(openLeads.map((l) => esc(l.name))), '#', 'admin.do.see', 'lead-card'));
   const count = rows.length + hot.length;
   const go4 = [['payments', 'green', 'admin.q.bank'], ['payouts', 'yellow', 'admin.q.payout'], ['origins', 'blue', 'admin.q.invite'], ['avisos', 'violet', 'admin.q.aviso']];
@@ -781,7 +783,7 @@ async function referral({ cur, guide }) {
           e.preventDefault();
           const ok = await store.setReferralReward(f.dataset.id, 'pay', e.target.ref.value);
           if (ok) await store.attachReceipt('reward', f.dataset.id, f._receipt, e.target.ref.value.trim());
-          ctx.refresh(tRaw(ok ? 'admin.ref.paid.done' : 'err.generic'));
+          ctx.refresh(tRaw(ok ? 'admin.ref.paid.done' : 'err.generic'), ok ? 'ok' : 'bad');
         };
       });
       mountReceipts(root, { input: (f) => f.ref, expect: (f) => (f.dataset.cents ? Number(f.dataset.cents) : null) });
@@ -1179,7 +1181,7 @@ async function pixAdmin({ guides, pixChecks, expenses, cur, guide }) {
         <span class="badge ${g.pixStatus === 'verified' ? 'ok' : ['failed', 'review'].includes(g.pixStatus) ? 'bad' : 'warn'}">${t(`pix.st.${g.pixStatus}`)}</span></div>
       <div class="hint">Pix ${esc(masked(g.pixKey))}${g.pixKeyType ? ` · ${t(`pix.type.${g.pixKeyType}`)}` : ''} · v${g.pixKeyVersion ?? 1}${g.pixStatus === 'review' ? ` · <b>${t('admin.pix.incident')}</b>` : ''}</div>
       <div style="margin-top:6px">${actions}</div>
-      <label class="hint" style="display:block;margin-top:6px"><input type="checkbox" data-test="${esc(g.id)}"${g.isTest ? ' checked' : ''}> ${t('admin.pix.test.toggle')}</label></li>`;
+      <label class="hint" style="display:flex;gap:10px;align-items:center;font-weight:400;margin-top:6px"><input type="checkbox" style="width:auto" data-test="${esc(g.id)}"${g.isTest ? ' checked' : ''}> ${t('admin.pix.test.toggle')}</label></li>`;
   };
   return {
     html: `<div class="stats">
@@ -1260,13 +1262,13 @@ async function transactions({ visits, adjustments, guide, partner, cur, city }) 
           const acts = actions(v);
           const role = v.actorRole || guide(v.guideId)?.actorKind || 'guide';
           const parent = v.parentVisitId ? visits.find((x) => x.id === v.parentVisitId) : null;
-          return `<tr data-find="${esc(`${v.code} ${store.txNum(v.num).replace('-', '')}`)}" data-role="${role}"><td style="white-space:nowrap">${esc(store.txNum(v.num))}${v.code ? `<div class="hint">${esc(store.fmtCode(v.code))}</div>` : ''}</td><td style="white-space:nowrap">${fmtMoment(v.at, lang, city(p?.cityId)?.timezone)}</td>
+          return `<tr data-find="${esc(`${v.code} ${store.txNum(v.num).replace('-', '')}`)}" data-role="${role}"><td style="white-space:nowrap">${esc(store.txNum(v.num))}${v.code ? `<div class="hint">${esc(store.fmtCode(v.code))}</div>` : ''}</td><td>${fmtMoment(v.at, lang, city(p?.cityId)?.timezone)}</td>
             <td>${esc(p?.name || '?')}</td><td>${role !== 'guide' || v.parentVisitId ? `<span class="badge">${t(`role.${role}`)}</span> ` : ''}${esc(guide(v.guideId)?.name || '?')}${parent ? `<div class="hint">↳ ${esc(store.txNum(parent.num))}</div>` : ''}</td><td>${v.parentVisitId ? '' : v.peopleServed}</td>
             <td>${c(v.declaredCents)}</td><td>${c(v.receivedCents)}</td><td>${c(v.kombrioCents)}</td><td>${c(v.guideCents)}</td>
-            <td>${statusBadge(v)}${v.statusNote ? `<div class="hint">${esc(v.statusNote)}</div>` : ''}
+            <td class="td-st">${statusBadge(v)}${v.statusNote ? `<div class="hint">${esc(v.statusNote)}</div>` : ''}
               ${acts.length ? `<details><summary class="hint">${t('admin.tx.act')}</summary>
                 <form class="txact" data-id="${esc(v.id)}" style="margin-top:6px;min-width:220px">
-                  <select name="act">${acts.map((k) => `<option value="${k}">${t(`admin.tx.${k}`)}</option>`).join('')}</select>
+                  <select name="act" aria-label="${esc(tRaw('admin.tx.act'))}">${acts.map((k) => `<option value="${k}">${t(`admin.tx.${k}`)}</option>`).join('')}</select>
                   <input name="cents" inputmode="numeric" data-money placeholder="${t('admin.tx.newamount')}" style="margin-top:4px">
                   <input name="reason" placeholder="${t('admin.tx.reason')}" style="margin-top:4px" required>
                   <button class="btn small" style="margin-top:4px">${t('common.save')}</button>
@@ -1342,6 +1344,32 @@ async function transactions({ visits, adjustments, guide, partner, cur, city }) 
 // Journal non modifiable des opérations.
 // Libellé d'un événement du journal ; sans traduction, le nom technique devient des mots lisibles.
 const evLabel = (ev) => { const s = tRaw(`log.${ev}`); return s === `log.${ev}` ? ev.replace(/_/g, ' ') : s; };
+// v254 : le détail en clair (montants en R$, taux en %, dates) ; les identifiants et les valeurs vides restent dans la base
+// (et au survol de la case sur ordinateur).
+const LOG_CENTS = new Set(['cents', 'invoice', 'computed', 'received', 'kombrio', 'fee', 'gross', 'inss', 'irrf', 'delta', 'bonus', 'price', 'promo', 'cap', 'ceiling', 'per_person', 'gain', 'prolabore', 'dividends', 'guide_delta', 'kombrio_delta']);
+const LOG_SKIP = new Set(['visits', 'id', 'table', 'script', 'version', 'sha256', 'staff', 'guide', 'client', 'platform_share', 'data', 'before', 'via', 'rule', 'rows', 'partner', 'stay', 'actor', 'contador', 'account', 'broadcast', 'accountant', 'item', 'campaign', 'reservation', 'adjustment', 'group']);
+const logWord = (group, k) => { const s = tRaw(`log.${group}.${k}`); return esc(s === `log.${group}.${k}` ? String(k).replace(/_/g, ' ') : s); };
+function logDetail(d, lang) {
+  const val = (k, v) => {
+    if (k === 'mode') return '';
+    if (k === 'by' || k === 'paid_by') return logWord('who', v);
+    if (typeof v === 'number' && (LOG_CENTS.has(k) || k.endsWith('_cents'))) return v ? cents(v, 'BRL', lang) : '';
+    if (typeof v === 'number' && (k === 'rate' || k.endsWith('_rate'))) return `${Math.round(v * 10000) / 100} %`;
+    if (Array.isArray(v)) return esc(v.slice(0, 6).map((x) => (/^\d{4}-\d\d-\d\d$/.test(x) ? fmtDay(x, lang) : typeof x === 'object' ? '' : x)).filter(Boolean).join(', '));
+    if (v && typeof v === 'object') return esc(Object.keys(v).join(', ').replace(/_/g, ' '));
+    if (/^\d{4}-\d\d-\d\d$/.test(v)) return fmtDay(v, lang);
+    if (/^[a-z_]{3,24}$/.test(v)) return logWord('v', v);
+    return esc(String(v).slice(0, 120));
+  };
+  const out = [];
+  if (d && (d.mode === 1 || d.mode === 2)) out.push(t(`log.m${d.mode}`));
+  Object.entries(d || {}).forEach(([k, v]) => {
+    if (LOG_SKIP.has(k) || v == null || v === false || v === '' || /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(v)) return;
+    const x = v === true ? '' : val(k, v);
+    if (v === true) out.push(logWord('k', k)); else if (x) out.push(`${logWord('k', k)}${getLang() === 'fr' ? '\u00a0' : ''}: ${x}`);
+  });
+  return out.join(' · ');
+}
 async function journal({ visits, paymentList, payoutList }) {
   const lang = getLang();
   const [rows, mails] = await Promise.all([store.listLedger(300), store.listMails(40)]);
@@ -1358,15 +1386,21 @@ async function journal({ visits, paymentList, payoutList }) {
     if (r.payout_id) return t('admin.out.num', { num: payoutList.find((p) => p.id === r.payout_id)?.num ?? '?' });
     return '';
   };
-  const detail = (d) => Object.entries(d || {}).filter(([k]) => k !== 'visits').map(([k, v]) => `${esc(k)}: ${esc(typeof v === 'object' ? JSON.stringify(v) : v)}`).join(' · ');
+  const isTech = (r) => /(^|_)(installed|backfill|migrated)$|^script_?\d/.test(r.event);
+  const tech = rows.filter(isTech).length;
   return {
     html: `${mailCard}<div class="card">
       <h2>${t('admin.log.title')}${tip('admin.log.hint')}</h2>
+      ${tech ? `<label style="font-weight:400;display:flex;gap:10px;align-items:center"><input type="checkbox" id="log-tech" style="width:auto"> ${t('log.tech', { n: tech })}</label>` : ''}
       ${rows.length ? `<div class="table-wrap"><table>
         <tr><th>${t('common.date')}</th><th>${t('admin.log.who')}</th><th>${t('admin.log.event')}</th><th>${t('admin.log.ref')}</th><th>${t('admin.log.detail')}</th></tr>
-        ${rows.map((r) => `<tr><td style="white-space:nowrap">${fmtMoment(r.at, lang)}</td><td>${esc(r.actor_kind)}</td><td>${esc(evLabel(r.event))}</td><td>${esc(ref(r))}</td><td class="hint">${detail(r.data)}</td></tr>`).join('')}
+        ${rows.map((r) => `<tr${isTech(r) ? ' data-tech hidden' : ''}><td style="white-space:nowrap">${fmtMoment(r.at, lang)}</td><td>${logWord('who', r.actor_kind)}</td><td>${isTech(r) ? `${t('log.tech.one')} <span class="hint">${esc(r.event.replace(/_/g, ' '))}</span>` : esc(evLabel(r.event))}</td><td>${esc(ref(r))}</td><td class="hint" title="${esc(JSON.stringify(r.data || {}))}">${isTech(r) ? '' : logDetail(r.data, lang)}</td></tr>`).join('')}
       </table></div>` : `<p class="hint">${t('admin.log.none')}</p>`}
     </div>`,
+    mount(root) {
+      const box = root.querySelector('#log-tech');
+      if (box) box.onchange = () => root.querySelectorAll('tr[data-tech]').forEach((r) => { r.hidden = !box.checked; });
+    },
   };
 }
 
@@ -1721,7 +1755,7 @@ async function partners({ partnerList, cityList, city, visits = [], rest = [] })
             if (address && g && address !== g.dataset.addr) {
               const pos = await store.geocodeAddress(address, g.dataset.city);
               if (pos) await store.setPartnerGeo(form.dataset.id, pos).catch(() => {});
-              ctx.refresh(tRaw(pos ? 'admin.geo.found' : 'admin.geo.notfound', { label: pos ? pos.label : '' })); return;
+              ctx.refresh(tRaw(pos ? 'admin.geo.found' : 'admin.geo.notfound', { label: pos ? pos.label : '' }), pos ? 'ok' : 'bad'); return;
             }
             ctx.refresh(tRaw('admin.part.saved'));
           } catch { notify(tRaw('err.generic')); }

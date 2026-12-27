@@ -35,7 +35,7 @@ export async function clientView([token]) {
   const data = token && await store.stayPublic(token);
   if (!data) {
     try { localStorage.removeItem(LAST_KEY); } catch { /* rien */ }
-    return notFound('err.qr');
+    return notFound('err.qr', 'err.qr.client');
   }
   try { localStorage.setItem(LAST_KEY, token); } catch { /* rien */ }
   const { stay, guide, city } = data;
@@ -75,21 +75,21 @@ export async function clientView([token]) {
         ${guideCard(guide, city)}
       </div>
       ${resList.length || qList.length ? `<div class="card" id="res-card"><h2>${t('res.title.q')}</h2>${reservationsCard(resList)}${questionsCard(qList)}</div>` : ''}
-      <div class="card pick-card"><h2>${t('rec.c.title', { guide: first })}</h2>
+      ${recHtml || showQr ? `<div class="card pick-card"><h2>${t('rec.c.title', { guide: first })}</h2>
         ${recHtml ? `<p class="hint">${t('rec.c.update', { guide: first })}</p>${placesMapHtml(recPlaces)}${recHtml}` : `<p class="hint">${t('rec.c.none', { guide: first })}</p>`}
-        ${partners.some((p) => (p.offer || p.offerPromoCents) && picked.has(p.id)) ? `<p class="hint">${t('client.partners.hint')}</p>` : ''}</div>
+        ${partners.some((p) => (p.offer || p.offerPromoCents) && picked.has(p.id)) ? `<p class="hint">${t('client.partners.hint')}</p>` : ''}</div>` : ''}
       <div class="card">
-        <p class="hint" style="margin-top:0">${t('client.onlylist')}</p>
-        ${othersFolded(others)}
+        ${showQr ? `<p class="hint" style="margin-top:0">${t('client.onlylist')}</p>
+        ${othersFolded(others)}` : ''}
         <p class="hint" style="margin:12px 0 0;padding:10px 12px;background:var(--bg);border-radius:10px">${t('client.disclosure')}
           ${t('client.data')} <a href="#/privacidade">${t('privacy.link')}</a></p>
       </div>
       <div class="card"><h2>${t('help.faq.title')}</h2>${faqList('client', lang)}</div>`,
-    mount(root) {
+    mount(root, ctx) {
       mountShowcase(root);
       mountPlacesMap(root, recPlaces, city, { onRoute: (id) => store.stayTrack(token, 'map', id) });   // v247
-      mountReservations(root, { token, by: 'client', stay, city, partners, list: resList, refresh: () => location.reload() });
-      mountQuestions(root, { token, by: 'client', partners, list: qList, refresh: () => location.reload() });   // v248
+      mountReservations(root, { token, by: 'client', stay, city, partners, list: resList, refresh: (m) => ctx.refresh(m) });
+      mountQuestions(root, { token, by: 'client', partners, list: qList, refresh: (m) => ctx.refresh(m) });   // v248
       // v216 (script 138) : mesure sans donnée personnelle — page ouverte, « Itinéraire » touché.
       store.stayTrack(token, 'open');
       root.querySelectorAll('[data-map]').forEach((a) => { a.addEventListener('click', () => store.stayTrack(token, 'map', a.dataset.map)); });
@@ -181,7 +181,7 @@ async function openGoogleWallet(button, token, lang) {
 // N'enregistre rien : pour que l'établissement compte la visite, le client montre le QR de séjour créé par son guide.
 export async function catalogView([token]) {
   const data = token && await store.guideCatalog(token);
-  if (!data) return notFound('err.qr');
+  if (!data) return notFound('err.qr', 'err.qr.client');
   const city = { id: data.city.id, name: data.city.name, currency: data.city.currency, timezone: data.city.timezone };
   const [partners, cats] = await Promise.all([store.publicPartners(city.id), store.recCategories()]);
   // v216 (D5) : mêmes limites par catégorie que sur la page du client (appliquées par la base, script 137).

@@ -78,7 +78,7 @@ export default {
   'client.code': "Código: <b>{code}</b>",
   // v79 : app Guide en espagnol (mêmes clés que de.js),
   'auth.forgot': 'Olvidé mi contraseña',
-  'auth.forgot.need': 'Escriba su correo arriba y vuelva a hacer clic en « Olvidé mi contraseña ».',
+  'auth.forgot.need': 'Escriba su correo arriba y vuelva a hacer clic en «Olvidé mi contraseña».',
   'auth.forgot.sent': 'Si existe una cuenta con este correo, recibirá un enlace para crear una nueva contraseña.',
   'auth.password.new': 'Contraseña (mínimo 8 caracteres)',
   'auth.reset.done': 'Contraseña cambiada.',
@@ -240,4 +240,6 @@ export default {
   "res.err.pending": "Ya hay una solicitud en curso para este lugar ese día.",
   "res.err.limit": "Demasiadas solicitudes hoy. Inténtelo mañana.",
   "res.err.auth": "Vuelva a iniciar sesión.",
+  'err.qr.client': "Pida a su guía que le envíe de nuevo el enlace.",
+  'list.more': "Ver más ({n})",
 };

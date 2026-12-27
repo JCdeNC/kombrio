@@ -72,7 +72,7 @@ export function questionnaireView(space, ctx) {
         : `<div class="field"><label for="q-rate">${t('xp.f.rate')}</label><select id="q-rate" data-k="rate">${RATES.map((n) => `<option value="${n}"${n === s.rate ? ' selected' : ''}>${n} %</option>`).join('')}</select></div>`}`;
   const step3 = () => `<h2 class="q-t">${t('q.4')}</h2><p class="hint">${t('q.4.d')}</p>
     ${usesTier() ? `<label class="q-x"><input type="checkbox" data-x="tier"${s.tier ? ' checked' : ''}><span><b>🏆 ${t('q.x.tier')}</b><small>${t('q.x.tier.d')}</small></span></label>
-      <div class="grid2 rs-keep2 q-sub"${s.tier ? '' : ' hidden'} data-sub="tier">
+      <div class="grid2 q-sub"${s.tier ? '' : ' hidden'} data-sub="tier">
         <div class="field"><label>${t('rules.tier.count')}</label><select data-k="tierUnit"><option value="sales"${s.tierUnit === 'sales' ? ' selected' : ''}>${t('rules.tier.count.sales')}</option><option value="clients"${s.tierUnit === 'clients' ? ' selected' : ''}>${t('rules.tier.count.clients')}</option></select></div>
         <div class="field"><label>${t('rules.tier.from')}</label><input type="date" data-k="tierFrom" value="${esc(s.tierFrom)}"></div>
         <div class="field"><label>${t('q.x.tier.after')}</label><input type="number" min="1" max="999" data-k="tierN" value="${s.tierN}"></div>
@@ -89,7 +89,7 @@ export function questionnaireView(space, ctx) {
     <div class="card q-sim">${example()}</div>
     <p class="hint">${t('q.5.d')}</p>`;
   const STEPS = [step0, step1, step2, step3, step4];
-  const body = () => `<div class="q-prog">${STEPS.map((_, n) => `<i class="${n <= s.step ? 'on' : ''}"></i>`).join('')}</div>${STEPS[s.step]()}
+  const body = () => `<div class="q-prog">${STEPS.slice(0, 4).map((_, n) => `<i class="${n <= s.step ? 'on' : ''}"></i>`).join('')}</div>${STEPS[s.step]()}
     <div class="row q-nav">${s.step ? `<button type="button" class="btn ghost" data-nav="-1">‹</button>` : ''}
       <button type="button" class="btn" data-nav="${s.step < 4 ? '1' : 'save'}" style="flex:1">${t(s.step < 4 ? 'q.next' : 'q.save')}</button></div>
     <p style="margin:12px 0 0;text-align:center"><button type="button" class="btn link" id="q-other">${t('q.other')}</button></p>`;

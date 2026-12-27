@@ -15,11 +15,11 @@
   // ---------- Les activités d'exemple ----------
   var ACTS = {
     veleiro: { e: '⛵', name: 'Veleiro', sub: 'Pôr do sol compartilhado', place: 'Veleiro Baía Azul', kind: 'pp',
-      adult: 32000, child: 22000, ppA: 4800, ppC: 3300, people: 4, kids: 1, rule: 'R$ 48 por adulto e R$ 33 por criança (15 %)' },
+      adult: 32000, child: 22000, ppA: 4800, ppC: 3300, people: 4, kids: 1, rule: 'R$ 48 por adulto e R$ 33 por criança (15%)' },
     lancha: { e: '🚤', name: 'Lancha', sub: 'Passeio privativo, até 12 pessoas', place: 'Lancha Ilhas do Rio', kind: 'pct',
-      price: 250000, rate: 10, people: 8, kids: 0, extra: 40000, rule: '10 %, e 15 % a partir da 3ª venda da temporada' },
+      price: 250000, rate: 10, people: 8, kids: 0, extra: 40000, rule: '10%, e 15% a partir da 3ª venda da temporada' },
     heli: { e: '🚁', name: 'Helicóptero', sub: 'Voo panorâmico de 15 minutos', place: 'Rio Heli Tour', kind: 'pctpp',
-      price: 99000, rate: 12, people: 3, kids: 0, rule: '12 % do valor de cada passageiro' },
+      price: 99000, rate: 12, people: 3, kids: 0, rule: '12% do valor de cada passageiro' },
     van: { e: '🚐', name: 'Van', sub: 'City tour, dia inteiro', place: 'Rio Van Tour', kind: 'pp',
       adult: 28000, child: 14000, ppA: 3000, ppC: 1500, people: 6, kids: 2, rule: 'R$ 30 por adulto e R$ 15 por criança' }
   };
@@ -87,7 +87,7 @@
     return '<p class="dm-kicker">O problema hoje</p>'
       + '<h1>Como funciona hoje com os guias?</h1>'
       + '<ul class="dm-points">'
-      + '<li><span class="dm-ico bad">✕</span><span>Reservas pelo site e pelo WhatsApp, e o guia diz: <b>« esse cliente é meu »</b>.</span></li>'
+      + '<li><span class="dm-ico bad">✕</span><span>Reservas pelo site e pelo WhatsApp, e o guia diz: <b>“esse cliente é meu”</b>.</span></li>'
       + '<li><span class="dm-ico bad">✕</span><span>Planilha no fim do mês para saber <b>quem trouxe quem</b>, e quanto pagar.</span></li>'
       + '<li><span class="dm-ico bad">✕</span><span>Chuva, mar agitado, remarcação: <b>comissões para corrigir</b> à mão.</span></li>'
       + '<li><span class="dm-ico bad">✕</span><span>Um Pix para cada guia, sem comprovante organizado.</span></li>'
@@ -143,7 +143,7 @@
       + '<button type="button" class="btn small ' + (state.present ? '' : 'ghost') + '" data-present="1">Guia a bordo</button>'
       + '<button type="button" class="btn small ' + (state.present ? 'ghost' : '') + '" data-present="0">Cliente sozinho com QR</button></div>'
       + '<div class="card" id="dm-calc">' + calcBox() + '</div>'
-      + '<p class="dm-muted">O cliente paga o preço normal. <b>Guia a bordo: o guia recebe a comissão inteira e você paga à parte 10 % dela de taxa Kombrio. Cliente sozinho com o QR do guia: você paga só a comissão, sem taxa.</b></p>';
+      + '<p class="dm-muted">O cliente paga o preço normal. <b>Guia a bordo: o guia recebe a comissão inteira e você paga à parte 10% dela de taxa Kombrio. Cliente sozinho com o QR do guia: você paga só a comissão, sem taxa.</b></p>';
   };
   function calcBox() {
     var a = A(), pr = state.present, s = sale(a, state.people, state.kids), c = curCommission(), g = guidePart(c, pr), k = kombrioPart(c, pr), f = feeOf(c, pr);
@@ -155,7 +155,7 @@
       + '<div class="dm-row total"><span>Comissão (' + detail + ')</span><b>' + brl(c) + '</b></div>'
       + '<div class="dm-split" aria-hidden="true"><span style="width:' + pct + '%"></span><span style="width:' + (100 - pct) + '%"></span></div>'
       + '<div class="dm-row sub"><span>Para o guia (' + (pr ? '100' : '80') + ' %)</span><b>' + brl(g) + ' bruto</b></div>'
-      + '<div class="dm-row sub"><span>' + (pr ? 'Taxa Kombrio (10 % da comissão, a mais)' : 'Para a Kombrio (20 %, dentro da comissão)') + '</span><b>' + brl(k) + '</b></div>'
+      + '<div class="dm-row sub"><span>' + (pr ? 'Taxa Kombrio (10% da comissão, a mais)' : 'Para a Kombrio (20%, dentro da comissão)') + '</span><b>' + brl(k) + '</b></div>'
       + '<div class="dm-row total"><span>Você paga</span><b>' + brl(c + f) + '</b></div>';
   }
 
@@ -164,14 +164,14 @@
     var a = ACTS.lancha, list = [];
     for (var n = 1; n <= state.sales; n++) {
       var up = n >= 3, base = a.price, c = Math.round(base * (up ? 15 : 10) / 100);
-      list.push('<li><span>' + n + 'ª venda · ' + day(-40 + n * 9) + '<br><span class="dm-muted">Ana Souza · lancha privativa ' + brl(base) + '</span></span><span style="text-align:right"><b>' + brl(c) + '</b><br><span class="t' + (up ? ' up' : '') + '">' + (up ? '15 %' : '10 %') + '</span></span></li>');
+      list.push('<li><span>' + n + 'ª venda · ' + day(-40 + n * 9) + '<br><span class="dm-muted">Ana Souza · lancha privativa ' + brl(base) + '</span></span><span style="text-align:right"><b>' + brl(c) + '</b><br><span class="t' + (up ? ' up' : '') + '">' + (up ? '15%' : '10%') + '</span></span></li>');
     }
     var extra = state.photo ? '<div class="dm-row"><span>Foto e vídeo vendidos a bordo</span><b>' + brl(a.extra) + '</b></div><div class="dm-row sub"><span>Fora da comissão (você escolhe)</span><b>' + brl(0) + '</b></div>' : '';
     return '<p class="dm-kicker">Regras que acompanham a temporada ' + EX + '</p>'
-      + '<h1>Patamar: 15 % a partir da 3ª venda</h1>'
+      + '<h1>Patamar: 15% a partir da 3ª venda</h1>'
       + '<p>Os guias que mais trazem clientes ganham mais, <b>automaticamente</b>. A contagem é por guia, desde o início da temporada que você escolhe.</p>'
       + '<div class="card"><ul class="ex-sales">' + list.join('') + '</ul>'
-      + (state.sales < 5 ? '<button type="button" class="btn small" id="ex-add" style="margin-top:10px">+ Mais uma venda da Ana</button>' : '<p class="dm-muted" style="margin:10px 0 0">A partir da 3ª, todas as vendas dela ficam a 15 % até o fim da temporada.</p>')
+      + (state.sales < 5 ? '<button type="button" class="btn small" id="ex-add" style="margin-top:10px">+ Mais uma venda da Ana</button>' : '<p class="dm-muted" style="margin:10px 0 0">A partir da 3ª, todas as vendas dela ficam a 15% até o fim da temporada.</p>')
       + '</div>'
       + '<div class="card">' + extra
       + '<label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-weight:400"><input type="checkbox" id="ex-photo" style="width:auto"' + (state.photo ? ' checked' : '') + '> Mostrar uma parte fora da comissão (ex.: foto e vídeo, bebidas)</label></div>'
@@ -188,7 +188,7 @@
       }).join('')
       + '</table>'
       + '<div class="dm-row" style="margin-top:6px"><span>Comissões</span><b>' + brl(com) + '</b></div>'
-      + '<div class="dm-row"><span>Taxa Kombrio (10 % das comissões com guia a bordo)</span><b>' + brl(fee) + '</b></div>'
+      + '<div class="dm-row"><span>Taxa Kombrio (10% das comissões com guia a bordo)</span><b>' + brl(fee) + '</b></div>'
       + '<div class="dm-row total"><span>Total em um Pix</span><b>' + brl(com + fee) + '</b></div></div>'
       + (state.paid
         ? '<div class="notice ok"><b>Simulação:</b> nenhum Pix foi feito. Na vida real, você paga pelo QR Pix da Kombrio: a confirmação é automática e cada guia recebe a sua parte no repasse de segunda-feira.</div>'
@@ -209,11 +209,11 @@
       + '<h1>Ana vê tudo o que ganhou</h1>'
       + '<div class="card" style="padding:10px 12px"><table class="dm-table"><tr><th>Data</th><th>Onde</th><th class="r">Para a guia</th></tr>'
       + rows.map(function (x) {
-        return '<tr' + (x.now ? ' class="now"' : '') + '><td>' + x.d + '</td><td>' + esc(x.place) + '<div class="dm-muted">' + x.p + ' pessoas · ' + (x.pr ? '100 %' : '80 %') + ' de ' + brl(x.c) + '</div></td><td class="r">' + brl(x.g) + '</td></tr>';
+        return '<tr' + (x.now ? ' class="now"' : '') + '><td>' + x.d + '</td><td>' + esc(x.place) + '<div class="dm-muted">' + x.p + ' pessoas · ' + (x.pr ? '100%' : '80%') + ' de ' + brl(x.c) + '</div></td><td class="r">' + brl(x.g) + '</td></tr>';
       }).join('')
       + '</table>'
       + '<div class="dm-row" style="margin-top:6px"><span>Total bruto</span><b>' + brl(g) + '</b></div>'
-      + '<div class="dm-row"><span>INSS retido (' + (state.cpf ? '11 %' : 'não se aplica') + ')</span><b>' + (i ? '− ' + brl(i) : brl(0)) + '</b></div>'
+      + '<div class="dm-row"><span>INSS retido (' + (state.cpf ? '11%' : 'não se aplica') + ')</span><b>' + (i ? '− ' + brl(i) : brl(0)) + '</b></div>'
       + '<div class="dm-row total"><span>Pix para a guia, na segunda-feira</span><b>' + brl(g - i) + '</b></div></div>'
       + '<div class="row" style="gap:8px;justify-content:center;margin:4px 0 10px">'
       + '<button type="button" class="btn small ' + (state.cpf ? '' : 'ghost') + '" data-cpf="1">Guia com CPF</button>'
@@ -228,7 +228,7 @@
       + '<li><span class="dm-ico">🌧️</span><span><b>Passeio cancelado</b> pelo tempo ou pelo mar: sem embarque, sem leitura do QR, <b>nada a pagar e nada a corrigir</b>.</span></li>'
       + '<li><span class="dm-ico">🔁</span><span><b>Remarcado?</b> No dia do novo embarque, escaneie o QR: a comissão vai para o mesmo guia.</span></li>'
       + '<li><span class="dm-ico">👥</span><span><b>Grupo com Tour Company ou agência:</b> você define uma taxa para cada um, a Kombrio reparte e você paga um só Pix.</span></li>'
-      + '<li><span class="dm-ico">🧾</span><span>Cada embarque tem data, guia e número de pessoas: <b>fim das discussões</b> do tipo « esse cliente era meu ».</span></li>'
+      + '<li><span class="dm-ico">🧾</span><span>Cada embarque tem data, guia e número de pessoas: <b>fim das discussões</b> do tipo “esse cliente era meu”.</span></li>'
       + '</ul>';
   };
 
@@ -238,7 +238,7 @@
       + '<ul class="dm-points">'
       + '<li><span class="dm-ico">✓</span><span><b>Cadastro gratuito</b>, em poucos minutos, pelo celular ou pelo computador.</span></li>'
       + '<li><span class="dm-ico">✓</span><span><b>Sua regra, do seu jeito:</b> %, por pessoa, por criança, patamar da temporada.</span></li>'
-      + '<li><span class="dm-ico">✓</span><span><b>Preço claro:</b> guia a bordo, 10 % da comissão de taxa Kombrio, à parte; cliente sozinho com o QR, só a comissão.</span></li>'
+      + '<li><span class="dm-ico">✓</span><span><b>Preço claro:</b> guia a bordo, 10% da comissão de taxa Kombrio, à parte; cliente sozinho com o QR, só a comissão.</span></li>'
       + '<li><span class="dm-ico">✓</span><span><b>Um único Pix</b> para todas as comissões, com comprovante e relatório para o contador.</span></li>'
       + '<li><span class="dm-ico">✓</span><span>Sua atividade aparece na página dos turistas trazidos pelos guias.</span></li>'
       + '</ul>'

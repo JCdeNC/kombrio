@@ -17,8 +17,8 @@
   ];
   var MOCKS = CUSTOM && CUSTOM.mocks ? CUSTOM.mocks : {
     scan: '<div class="pub-phone"><div class="pub-ok">✓ Visita registrada</div><div class="pub-line"><span>Guia</span><b>Ana Souza</b></div><div class="pub-line"><span>Pessoas</span><b>4</b></div></div>',
-    bill: '<div class="pub-phone"><div class="pub-line"><span>Conta</span><b>R$ 500,00</b></div><div class="pub-line big"><span>Comissão 10 %</span><b>R$ 50,00</b></div></div>'
-      + '<p class="pub-note">10 % é só um exemplo. Você define tudo: a taxa, um valor fixo por pessoa, bônus, taxas diferentes para guias, Tour Companies e agências. E muda quando quiser.</p>',
+    bill: '<div class="pub-phone"><div class="pub-line"><span>Conta</span><b>R$ 500,00</b></div><div class="pub-line big"><span>Comissão 10%</span><b>R$ 50,00</b></div></div>'
+      + '<p class="pub-note">10% é só um exemplo. Você define tudo: a taxa, um valor fixo por pessoa, bônus, taxas diferentes para guias, Tour Companies e agências. E muda quando quiser.</p>',
     pix: '<div class="pub-phone"><div class="pub-line"><span>Ana · Bruno · Carla</span><b>12 visitas</b></div><div class="pub-line big"><span>Um Pix</span><b>R$ 640,00</b></div></div>'
   };
   var i = 0, timer = null, started = 0, left = DURATION, paused = false;

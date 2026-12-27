@@ -62,7 +62,7 @@ export async function partnerCampaignsView(space, ctx) {
       root.querySelectorAll('[data-cancel]').forEach((b) => { b.onclick = async () => {
         if (!window.confirm(tRaw('camp.cancel.confirm'))) return;
         b.disabled = true;
-        try { const r = await store.campaignCancel(key, b.dataset.cancel); ctx.refresh(tRaw(r && r.ok ? 'camp.cancelled' : 'camp.err.awarded')); } catch { b.disabled = false; notify(tRaw('err.generic')); }
+        try { const r = await store.campaignCancel(key, b.dataset.cancel); ctx.refresh(tRaw(r && r.ok ? 'camp.cancelled' : 'camp.err.awarded'), r && r.ok ? 'ok' : 'bad'); } catch { b.disabled = false; notify(tRaw('err.generic')); }
       }; });
     },
   };

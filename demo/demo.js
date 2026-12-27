@@ -128,7 +128,7 @@
       + '<button type="button" class="btn small ' + (state.present ? '' : 'ghost') + '" data-present="1">Guia presente</button>'
       + '<button type="button" class="btn small ' + (state.present ? 'ghost' : '') + '" data-present="0">Cliente sozinho com QR</button></div>'
       + '<div class="card" id="dm-calc">' + calcBox(c) + '</div>'
-      + '<p class="dm-muted">Você escolhe a comissão; o cliente não paga nada a mais. <b>Guia junto com o grupo: o guia recebe a comissão inteira e você paga à parte 10 % dela de taxa Kombrio. Cliente sozinho com o QR do guia: você paga só a comissão, sem taxa.</b></p>';
+      + '<p class="dm-muted">Você escolhe a comissão; o cliente não paga nada a mais. <b>Guia junto com o grupo: o guia recebe a comissão inteira e você paga à parte 10% dela de taxa Kombrio. Cliente sozinho com o QR do guia: você paga só a comissão, sem taxa.</b></p>';
   };
   function calcBox(c) {
     var pr = state.present, g = guidePart(c, pr), k = kombrioPart(c, pr), f = feeOf(c, pr);
@@ -137,7 +137,7 @@
       + '<div class="dm-row total"><span>Comissão (' + state.rate + ' %)</span><b>' + brl(c) + '</b></div>'
       + '<div class="dm-split" aria-hidden="true"><span style="width:' + pct + '%"></span><span style="width:' + (100 - pct) + '%"></span></div>'
       + '<div class="dm-row sub"><span>Para o guia (' + (pr ? '100' : '80') + ' %)</span><b>' + brl(g) + ' bruto</b></div>'
-      + '<div class="dm-row sub"><span>' + (pr ? 'Taxa Kombrio (10 % da comissão, a mais)' : 'Para a Kombrio (20 %, dentro da comissão)') + '</span><b>' + brl(k) + '</b></div>'
+      + '<div class="dm-row sub"><span>' + (pr ? 'Taxa Kombrio (10% da comissão, a mais)' : 'Para a Kombrio (20%, dentro da comissão)') + '</span><b>' + brl(k) + '</b></div>'
       + '<div class="dm-row total"><span>O restaurante paga</span><b>' + brl(c + f) + '</b></div>'
       + '<p class="dm-muted" style="margin:8px 0 0">Do valor do guia são retidos os impostos previstos em lei (INSS): veja no painel do guia.</p>';
   }
@@ -152,7 +152,7 @@
       }).join('')
       + '</table>'
       + '<div class="dm-row" style="margin-top:6px"><span>Comissões</span><b>' + brl(com) + '</b></div>'
-      + '<div class="dm-row"><span>Taxa Kombrio (10 % das comissões com guia presente)</span><b>' + brl(fee) + '</b></div>'
+      + '<div class="dm-row"><span>Taxa Kombrio (10% das comissões com guia presente)</span><b>' + brl(fee) + '</b></div>'
       + '<div class="dm-row total"><span>Total em um Pix</span><b>' + brl(com + fee) + '</b></div></div>'
       + (state.paid
         ? '<div class="notice ok"><b>Simulação:</b> nenhum Pix foi feito. Na vida real, você paga pelo QR Pix da Kombrio: a confirmação é automática e cada guia recebe a sua parte no repasse de segunda-feira.</div>'
@@ -167,16 +167,16 @@
       + '<h1>Ana vê tudo o que ganhou</h1>'
       + '<div class="card" style="padding:10px 12px"><table class="dm-table"><tr><th>Data</th><th>Onde</th><th class="r">Para a guia</th></tr>'
       + rows.map(function (x) {
-        return '<tr' + (x.now ? ' class="now"' : '') + '><td>' + x.d + '</td><td>' + esc(x.place) + '<div class="dm-muted">' + x.p + ' pessoas · ' + (x.pr ? '100 %' : '80 %') + ' de ' + brl(x.c) + '</div></td><td class="r">' + brl(x.g) + '</td></tr>';
+        return '<tr' + (x.now ? ' class="now"' : '') + '><td>' + x.d + '</td><td>' + esc(x.place) + '<div class="dm-muted">' + x.p + ' pessoas · ' + (x.pr ? '100%' : '80%') + ' de ' + brl(x.c) + '</div></td><td class="r">' + brl(x.g) + '</td></tr>';
       }).join('')
       + '</table>'
       + '<div class="dm-row" style="margin-top:6px"><span>Total bruto</span><b>' + brl(g) + '</b></div>'
-      + '<div class="dm-row"><span>INSS retido (' + (state.cpf ? '11 %' : 'não se aplica') + ')</span><b>' + (i ? '− ' + brl(i) : brl(0)) + '</b></div>'
+      + '<div class="dm-row"><span>INSS retido (' + (state.cpf ? '11%' : 'não se aplica') + ')</span><b>' + (i ? '− ' + brl(i) : brl(0)) + '</b></div>'
       + '<div class="dm-row total"><span>Pix para a guia</span><b>' + brl(g - i) + '</b></div></div>'
       + '<div class="row" style="gap:8px;justify-content:center;margin:4px 0 10px">'
       + '<button type="button" class="btn small ' + (state.cpf ? '' : 'ghost') + '" data-cpf="1">Guia com CPF</button>'
       + '<button type="button" class="btn small ' + (state.cpf ? 'ghost' : '') + '" data-cpf="0">Guia com CNPJ</button></div>'
-      + '<p class="dm-muted">Guia com CPF: a Kombrio retém e declara o INSS (11 %) como a lei exige, com recibo para cada estabelecimento. Guia com CNPJ: sem retenção.</p>'
+      + '<p class="dm-muted">Guia com CPF: a Kombrio retém e declara o INSS (11%) como a lei exige, com recibo para cada estabelecimento. Guia com CNPJ: sem retenção.</p>'
       + '<p class="dm-muted">Vários estabelecimentos, <b>um único repasse por Pix</b>, com histórico confiável.</p>';
   };
 
@@ -211,9 +211,9 @@
       + '<h1>Um grupo, vários parceiros, um só Pix</h1>'
       + '<p>Uma agência traz um grupo com uma Tour Company e um guia. <b>Você define uma taxa para cada função</b>; a Kombrio reparte.</p>'
       + '<div class="card"><div class="dm-row"><span>Conta (loja de joias)</span><b>' + brl(bill) + '</b></div>' + rows
-      + '<div class="dm-row"><span>Taxa Kombrio (10 % da comissão do guia presente)</span><b>' + brl(fee) + '</b></div>'
+      + '<div class="dm-row"><span>Taxa Kombrio (10% da comissão do guia presente)</span><b>' + brl(fee) + '</b></div>'
       + '<div class="dm-row total"><span>Você paga em um só Pix</span><b>' + brl(tot + fee) + '</b></div></div>'
-      + '<p class="dm-muted">Quer pagar só a Tour Company ou a agência, sem comissão para o guia? É só colocar 0 % na linha do guia.</p>';
+      + '<p class="dm-muted">Quer pagar só a Tour Company ou a agência, sem comissão para o guia? É só colocar 0% na linha do guia.</p>';
   };
 
   screens[10] = function () {
@@ -222,7 +222,7 @@
       + '<ul class="dm-points">'
       + '<li><span class="dm-ico">✓</span><span><b>Cadastro gratuito</b>, em poucos minutos, pelo celular ou pelo computador.</span></li>'
       + '<li><span class="dm-ico">✓</span><span><b>Você escolhe a comissão</b> e pode mudar quando quiser.</span></li>'
-      + '<li><span class="dm-ico">✓</span><span><b>Preço claro:</b> guia junto com o grupo, 10 % da comissão de taxa Kombrio, à parte; cliente sozinho com o QR, só a comissão.</span></li>'
+      + '<li><span class="dm-ico">✓</span><span><b>Preço claro:</b> guia junto com o grupo, 10% da comissão de taxa Kombrio, à parte; cliente sozinho com o QR, só a comissão.</span></li>'
       + '<li><span class="dm-ico">✓</span><span><b>Um único Pix</b> para todas as comissões, com comprovante e relatório para o contador.</span></li>'
       + '<li><span class="dm-ico">✓</span><span>Seu estabelecimento aparece na página dos turistas trazidos pelos guias.</span></li>'
       + '</ul>'

@@ -21,7 +21,7 @@ export function clearPendingStay() {
 
 export async function scanView([token], ctx) {
   const data = token && await store.stayPublic(token);
-  if (!data) return notFound('err.qr');
+  if (!data) return notFound('err.qr', 'err.qr.scan');
   const { stay, guide, city } = data;
   const lang = getLang();
   const valid = stayIsValid(stay, city) && guide.status === 'validated';

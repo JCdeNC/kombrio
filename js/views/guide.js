@@ -351,6 +351,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
 
   // Bandeaux : clé à confirmer avant un virement, Pix à confirmer, Pix suspendu, Cadastur, alertes en cours.
   let banners = '';
+  const waiting = me.verifiedAt === null;   // v254 : compte neuf, en vérification : un seul message calme, rien de « suspendu »
   keyChecks.forEach((p) => {
     banners += pixOk
       ? `<div class="notice warn" id="keycheck-${esc(p.id)}"><b>${t('kc.title', { amount: cur(p.cents) })}</b>
@@ -368,7 +369,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   payouts.filter((p) => p.status === 'paid' && ['not_received', 'wrong_amount'].includes(p.receivedStatus)).forEach((p) => {
     banners += `<div class="notice bad">${t(`po.ans.${p.receivedStatus}.banner`, { num: p.num })} <a href="#/repasse/${esc(p.id)}">${t('po.detail')}</a></div>`; });
   if (me.pixStatus !== undefined && !me.pixKey) banners += `<div class="notice warn">${t('pix.nokey')} <a href="#/conta">${t('g.tab.conta')} →</a></div>`;
-  else if (!pixOk && !openCheck) banners += `<div class="notice bad">${t('pix.suspended')}</div>`;
+  else if (!pixOk && !openCheck && !waiting) banners += `<div class="notice bad">${t('pix.suspended')}</div>`;
   if (me.verifiedAt === null) banners += `<div class="notice">${t('g.verify.pending')}</div>`;   // v103 : actif, virements après validation
   if (!me.cpf) banners += `<div class="notice bad">${t('id.cpf.missing')} <a href="#/conta">${t('g.tab.conta')} →</a></div>`;
   if (cad && cad < today) banners += `<div class="notice bad">${t('g.cad.expired', { date: fmtDay(cad, lang) })}</div>`;
@@ -382,17 +383,19 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   // Taux en vigueur (Admin › INSS) ; la retenue réelle est calculée au virement et figure sur le relevé du virement.
   const inssLine = (v, sh) => {
     const rate = d.inssRate;
-    if (!rate || sh == null || sh <= 0 || v.status === 'cancelled' || (v.guideTaxKind || me.taxKind) !== 'cpf') return '';
+    if (!rate || sh == null || sh <= 0 || v.status === 'cancelled' || (v.guideTaxKind || me.taxKind) !== 'cpf') return null;
     const inss = Math.round(sh * rate); const pct = String(Math.round(rate * 10000) / 100).replace('.', lang === 'en' ? '.' : ',');
-    return `<br><span class="g-inss">${t(CASHED.includes(v.status) ? 'g.inss.line' : 'g.inss.line.est', { rate: pct, inss: cur(inss), net: cur(sh - inss) })}</span>`;
+    const got = CASHED.includes(v.status);
+    return { net: t(got ? 'g.net' : 'g.net.est', { net: cur(sh - inss) }), full: t(got ? 'g.inss.line' : 'g.inss.line.est', { rate: pct, inss: cur(inss), net: cur(sh - inss) }) };   // v254 : net sur la ligne, calcul dans le volet
   };
   // Une commission.
   const txRow = (v) => {
-    const sh = shareOf(v); const a = alertOf(v.id);
+    const sh = shareOf(v); const a = alertOf(v.id); const inss = inssLine(v, sh);
     return `<details class="g-tx" data-p="${esc(v.partnerId)}" data-s="${esc(v.status)}">
       <summary class="spread"><span><b>${esc(pname(v.partnerId))}</b> · ${esc(stayOf(v.stayId)?.client || '')}${v.parentVisitId && stayOf(v.stayId)?.owner ? ` <span class="hint">(${t('g.line.via', { name: esc(stayOf(v.stayId).owner) })})</span>` : ''}<br>
         <span class="hint">${fmtDayShort(v.at.slice(0, 10), lang)} · ${esc(store.visitRef(v))} · ${t('stay.people', { n: v.peopleServed })}${v.direct ? ` · ${t('vd.tag')}` : ''}${v.guidePresent ? ` · ${t('rs.present')}` : ''}${v.guideMeal ? ` · ${t('rs.meal.tag')}` : ''}${v.noCommission ? ` · <b class="bo-tag">${t('bo.tag')}</b>${v.noCommissionNote ? ` (${esc(v.noCommissionNote)})` : ''}` : ''}${v.computedCents != null && v.declaredCents != null && v.declaredCents < v.computedCents ? ` · ${t('g.reduced')}` : ''}${v.computedCents != null && v.declaredCents != null && v.declaredCents > v.computedCents ? ` · ${t('g.raised')}` : ''}</span><span class="g-pill">${statusBadge(v)}</span></span>
-        <span class="g-amt">${sh == null ? `<span class="hint">${t('g.amt.none')}</span>` : CASHED.includes(v.status) ? `<b>${cur(sh)}</b>` : `<b>≈ ${cur(sh)}</b><br><span class="hint">${t('g.amt.est')}</span>`}${inssLine(v, sh)}</span></summary>
+        <span class="g-amt">${sh == null ? `<span class="hint">${t('g.amt.none')}</span>` : CASHED.includes(v.status) ? `<b>${cur(sh)}</b>` : `<b>≈ ${cur(sh)}</b>${inss ? '' : `<br><span class="hint">${t('g.amt.est')}</span>`}`}${inss ? `<br><span class="g-inss">${inss.net}</span>` : ''}</span></summary>
+      ${inss ? `<p class="hint" style="margin:8px 0 0">${inss.full}</p>` : ''}
       ${v.computedCents != null && v.declaredCents != null && v.declaredCents !== v.computedCents && v.status !== 'cancelled' ? `<p class="hint" style="margin:8px 0 0">${t('g.reduced.line', { calc: cur(v.computedCents), dec: cur(v.declaredCents) })}${v.commissionNote ? `<br>${t('g.reduced.why', { text: esc(v.commissionNote) })}` : ''}</p>` : ''}
       ${tracker(v)}
       <div class="g-tx-f">${a ? `<span class="badge">${t('alert.short', { num: a.num, status: alertStatus(a.status) })}</span>` : problemLink(v.id)}</div>
@@ -414,7 +417,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
         ${n ? '' : `<button type="button" class="sw-btn sw-del" data-del="${esc(s.id)}">${t('g.stay.delete')}</button>`}
       </div>
       <div class="sw-content"><a href="#/sejour/${encodeURIComponent(s.id)}"><div class="spread"><b>${esc(s.client)}</b>
-        <span class="badge ${k === 'active' ? 'ok' : k === 'soon' ? '' : 'warn'}">${t(`g.stay.${k}`)}</span></div>
+        <span class="badge ${k === 'active' ? 'ok' : k === 'soon' ? '' : 'mute'}">${t(`g.stay.${k}`)}</span></div>
         <div class="hint">${t('stay.people', { n: s.people })} · ${dayRange(s.start, s.end, lang)} · ${t('stay.visits', { n })}</div></a>
         <button type="button" class="sw-more" data-more aria-label="${esc(tRaw('g.stay.actions'))}">⋯</button></div>
     </li>`;
@@ -424,7 +427,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const staysCard = (all, full) => {
     const list = all.filter((s) => !s.direct);  // v63 : les ventes directes ne sont pas des clients
     const shown = list.filter((s) => !isArchived(s));
-    const head = `<div class="spread"><h2 style="margin:0">${t('guide.stays')}${tip('tip.g.stays')}</h2>${full ? '' : `<a class="btn small" href="#/clientes">${t('g.newqr')}</a>`}</div>`;
+    const head = `<div class="spread"><h2 style="margin:0">${t(company ? 'guide.stays.co' : 'guide.stays')}${tip(full ? 'tip.g.stays.full' : 'tip.g.stays')}</h2>${full ? '' : `<a class="btn small" href="#/clientes">${t('g.newqr')}</a>`}</div>`;
     if (!full) return `<div class="card">${head}${shown.length ? groupList(shown) : `<p class="hint">${t('g.stays.none')}</p>`}</div>`;
     const groups = [['active', shown.filter((s) => stayState(s) === 'active').sort(byStart)],
       ['soon', shown.filter((s) => stayState(s) === 'soon').sort(byStart)],
@@ -434,7 +437,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
       ${shown.length ? groups.filter(([, l]) => l.length).map(([k, l]) => `<h3 class="sw-group">${t(`g.group.${k}`)} <span class="hint">${l.length}</span></h3>${groupList(l)}`).join('')
         : `<p class="hint">${t('g.stays.none')}</p>`}
       ${archived.length ? `<details class="sw-arch"><summary>${t('g.group.archived')} <span class="hint">${archived.length}</span></summary>${groupList(archived)}</details>` : ''}
-      ${infoTip(t('g.stay.swipe'))}</div>`;
+</div>`;
   };
 
   // À faire (cases à cocher gardées sur l'appareil).
@@ -442,7 +445,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const startHtml = tab === 'inicio' ? startCard('guide', me.id, guideSteps({ me, stays, pixOk }), { collapsed: true }) : '';
   const campHtml = tab === 'clientes' && me.status === 'validated' ? await guideCampaignsCard() : '';   // v212 : sur Clientes   // v142 (lot H)   // v113 ; v129 : replié
   const todo = [];
-  if (!pixOk) todo.push([`pix-${me.pixKeyVersion}`, t(openCheck ? 'g.todo.pixconfirm' : 'g.todo.pix')]);
+  if (!pixOk && !(waiting && !openCheck && me.pixKey)) todo.push([`pix-${me.pixKeyVersion}`, t(openCheck ? 'g.todo.pixconfirm' : 'g.todo.pix')]);
   toConfirm.forEach((p) => todo.push([`po-${p.id}`, t('g.todo.payout', { amount: cur(p.cents) })]));
   keyChecks.forEach((p) => todo.push([`kc-${p.id}-${me.pixKeyVersion}`, t('kc.todo', { amount: cur(p.cents) })]));
   // v96 : guide payé en CNPJ : envoyer les NFS-e du virement en préparation.
@@ -459,7 +462,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const j1Names = partners.filter((p) => p.j1Enabled).map((p) => p.name);
   const presentCents = visits.filter((v) => v.mode === 2 && v.status === 'received').reduce((a, v) => a + (v.guideCents || 0), 0);
   const nextCard = `<div class="card"><div class="spread"><h2 style="margin:0">${t('g.next.title')}${tip('tip.g.next')}</h2>
-      <span class="badge ${blocked ? 'bad' : sum.available > 0 ? 'ok' : ''}">${t(blocked ? 'g.next.blocked' : sum.available > 0 ? 'g.next.planned' : 'g.next.nothing')}</span></div>
+      <span class="badge ${waiting ? '' : blocked ? 'bad' : sum.available > 0 ? 'ok' : ''}">${t(waiting ? 'g.next.after' : blocked ? 'g.next.blocked' : sum.available > 0 ? 'g.next.planned' : 'g.next.nothing')}</span></div>
       <div class="spread" style="margin-top:8px"><span>${t('g.next.clients', { pct })}</span><b>${cur(Math.max(0, sum.available - presentCents))}</b></div>
       <p class="hint" style="margin:4px 0 0">${t(me.weeklyPayout ? 'g.next.clients.hint.w' : 'g.next.clients.hint', { pct })}</p>
       <div class="spread" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><span>${t('g.next.present')}</span><b>${cur(presentCents)}</b></div>
@@ -542,14 +545,14 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
         <button class="btn block">${t('guide.stay.create')}</button>
       </form>`;
 
-  const statuses = ['visited', 'declared', 'verifying', 'received', 'paid', 'disputed', 'zero'];
-  const filters = `<div class="row" style="margin:8px 0">
-      <select id="g-fp" style="width:auto"><option value="">${t('g.f.allpartners')}</option>${[...new Set(visits.map((v) => v.partnerId))].map((id) => `<option value="${esc(id)}">${esc(pname(id))}</option>`).join('')}</select>
-      <select id="g-fs" style="width:auto"><option value="">${t('g.f.allstatus')}</option>${statuses.map((k) => `<option value="${k}">${t(`status.${k}`)}</option>`).join('')}</select></div>`;
+  const statuses = ['visited', 'declared', 'verifying', 'received', 'paid', 'disputed', 'zero'].filter((k) => visits.some((v) => v.status === k || (k === 'paid' && v.status === 'payout_pending')));
+  const filters = `<div class="g-filters">
+      <select id="g-fp" aria-label="${esc(tRaw('g.f.partner'))}"><option value="">${t('g.f.allpartners')}</option>${[...new Set(visits.map((v) => v.partnerId))].map((id) => `<option value="${esc(id)}">${esc(pname(id))}</option>`).join('')}</select>
+      <select id="g-fs" aria-label="${esc(tRaw('g.f.status'))}"><option value="">${t('g.f.allstatus')}</option>${statuses.map((k) => `<option value="${k}">${t(`status.${k}`)}</option>`).join('')}</select></div>`;
   const payoutsCard = `<div class="card"><h2>${t('g.payouts')}${tip('tip.g.payouts')}</h2>${payouts.length ? `<ul class="list">${payouts.map((p) => `<li><div class="spread"><b>${t('g.payout.line', { num: p.num, amount: cur(p.cents) })}</b>
       <span class="badge ${p.status === 'paid' ? 'ok' : 'warn'}">${t(p.status === 'paid' ? 'g.payout.paid' : 'status.payout_pending')}</span></div>
       ${p.inssCents ? `<div class="hint">${t('g.payout.inss', { gross: cur(p.grossCents), inss: cur(p.inssCents) })}</div>` : ''}
-      <div class="hint">${fmtDay(String(p.paidAt || p.at).slice(0, 10), lang)}${p.reference ? ` · ${esc(p.reference)}` : ''} · <a href="#/repasse/${esc(p.id)}">${t('po.detail')}</a></div></li>`).join('')}</ul>` : `<p class="hint">${t('g.payouts.none')}</p>`}</div>`;
+      <div class="hint">${fmtDay(String(p.paidAt || p.at).slice(0, 10), lang)}${p.reference ? ` · ${esc(p.reference)}` : ''} · <a class="tap" href="#/repasse/${esc(p.id)}">${t('po.detail')}</a></div></li>`).join('')}</ul>` : `<p class="hint">${t('g.payouts.none')}</p>`}</div>`;
   const adjCard = adjustments.length ? `<div class="card"><h2>${t('guide.adj.title')}</h2><ul class="list">${adjustments.map((a) => `<li><div class="spread"><span>${esc(store.adjNum(a.num))} · ${esc(a.reason)}</span><b>${cur(a.guideDelta)}</b></div>
       <div class="hint">${t(a.payoutId ? 'g.adj.done' : 'g.adj.next')}</div></li>`).join('')}</ul></div>` : '';
 
@@ -575,7 +578,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
       <a class="card" href="#/lugares" style="display:block;text-decoration:none;color:inherit"><div class="spread"><b>${t('pick.card.title')}</b><span>→</span></div>
         <span class="hint" style="display:block">${t('pick.card.hint')}</span></a>
       <div class="card"><h2>${t('g.docs')}</h2><ul class="list">
-        <li><a href="#/releve"><div class="spread"><span>${t('guide.statement.title')}</span><span>→</span></div></a></li></ul>
+        <li><a class="tap" href="#/releve"><div class="spread"><span>${t('guide.statement.title')}</span><span>→</span></div></a></li></ul>
         <p class="hint">${t('g.docs.hint')}</p></div>
       ${me.code ? `<p class="hint">${t('guide.code')} <b>${esc(me.code)}</b></p>` : ''}`;
 
@@ -585,7 +588,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
   const monDay = (() => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7)); return d.toISOString().slice(0, 10); })();
   const whenTxt = sum.available >= 10000 ? t('gh.when.monday', { date: fmtDayShort(monDay, lang) }) : t('gh.when.eom');
   const keyTxt = me.pixKey ? `${String(me.pixKey).slice(0, 3)}•••${String(me.pixKey).slice(-2)}` : '';
-  const heroG = `<a class="pay-hero g-hero${blocked ? ' bad' : ''}" href="#/ganhos"><span class="pay-hero-l">${t('g.next.title')} · ${blocked ? t('g.next.blocked') : sum.available > 0 ? whenTxt : t('g.next.nothing')}</span>
+  const heroG = `<a class="pay-hero g-hero${blocked && !waiting ? ' bad' : ''}" href="#/ganhos"><span class="pay-hero-l">${t('g.next.title')} · ${waiting ? t('g.next.after') : blocked ? t('g.next.blocked') : sum.available > 0 ? whenTxt : t('g.next.nothing')}</span>
       <b class="pay-hero-n">${cur(Math.max(0, sum.available))}</b>
       ${sum.available > 0 && !blocked && keyTxt ? `<span class="gh-key">${t('gh.onkey', { key: esc(keyTxt) })}</span>` : ''}
       ${sum.expected ? `<span class="pay-hero-l">${t('gh.wait', { amount: cur(sum.expected) })}</span>` : ''}
@@ -623,13 +626,15 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
     clientes: focus === 'novo' ? `<div class="ios-sub">${newStayForm}</div>` : `<div class="pd-cols"><div class="pd-side">${staysCard(stays, true)}${linkedCard}</div><div class="pd-side">${campHtml}${rcCard}${lateCard}${blackCard}${incCard}${offersCard}</div></div>`,
     ganhos: `${heroStatic}<div class="pd-cols"><div class="pd-side"><div class="card g-card"><div class="spread"><h2 style="margin:0">${t('g.all')}</h2>
         ${infoTip(t('guide.sum.note', { pct }))}</div>${filters}<div id="g-list">${visits.length ? visits.map(txRow).join('') : `<p class="hint">${t('g.tx.none')}</p>`}</div>
+        <p class="hint" id="g-none" hidden>${t('g.f.none')}</p>
+        <button type="button" class="btn block ghost" id="g-more" hidden></button>
         ${visits.length ? `<p class="hint" style="margin:8px 0 0">${t('gh.tap')}</p>` : ''}</div></div>
       <div class="pd-side">${nextCard}${adjCard}${payoutsCard}<a class="card" href="#/releve" style="display:block;text-decoration:none;color:inherit"><b>${t('guide.statement.title')}</b><span class="hint" style="display:block">${t('g.statement.hint')}</span></a>
         <details class="g-charts"><summary class="card">${t('gh.charts')}</summary>${chartCard}${partnersCard}</details></div></div>`,
     conta: `<div class="pd-cols"><div class="pd-side">${contaBody}${refRow}${mgrRow}</div><div class="pd-side"><ul class="ios-list no-print" style="margin-bottom:12px"><li class="ios-lang"><label class="ios-lbl" for="lang-set">${t('common.language')}</label><select id="lang-set" data-lang-set></select></li><li class="ios-lang"><label class="ios-lbl" for="theme-set">${t('common.theme')}</label><select id="theme-set" data-theme-set></select></li></ul>${pushCard()}<div class="card no-print"><h2>${t('g.session')}</h2>${logoutButton()}</div>${closeCard()}</div></div>`,
   }[tab];
 
-  const counts = { inicio: todo.filter(([k]) => !done.has(k)).length, clientes: soonStays.length, ganhos: toConfirm.length + keyChecks.length, conta: !pixOk ? 1 : 0 };
+  const counts = { inicio: todo.filter(([k]) => !done.has(k)).length, clientes: soonStays.length, ganhos: toConfirm.length + keyChecks.length, conta: !pixOk && !waiting ? 1 : 0 };
   const tabs = G_TABS;
   const nav = guideTabs(me, tab, counts);
 
@@ -639,7 +644,7 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
         : `<div class="spread ios-top"><div class="ios-head"><h1 class="ios-title">${tab === 'inicio' ? t('guide.hello', { name: me.name }) : t(company && tab === 'clientes' ? 'g.tab.grupos' : `g.tab.${tab}`)}</h1>
         ${tab === 'inicio' || tab === 'conta' ? `<p class="hint" style="margin:0">${me.actorKind && me.actorKind !== 'guide' ? `<span class="badge">${t(`role.${me.actorKind}`)}</span> ` : ''}${esc(city.name || '')}${me.code ? ` · ${esc(me.code)}` : ''}</p>` : ''}</div>
         <div class="row">${tab === 'clientes' ? `<a class="ios-plus no-print" href="#/clientes/novo" aria-label="${esc(tRaw(company ? 'stay.group.new' : 'g.qr.new'))}">${ic('plus')}</a>` : ''}${helpButton()}</div></div>`}
-      ${nav}${tab === 'inicio' ? me.bcHtml || '' : ''}${banners}${body}</div>`,
+      ${nav}${tab === 'inicio' ? me.bcHtml || '' : ''}${tab === 'clientes' ? '' : banners}${body}</div>`,
     mount(root, ctx) {
       mountInstallCard(root);
       mountStartCard(root);
@@ -674,10 +679,23 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
         onSent: () => ctx.refresh() });
       root.querySelectorAll('[data-todo]').forEach((b) => { b.onchange = () => { b.checked ? done.add(b.dataset.todo) : done.delete(b.dataset.todo); saveDone(dk, done); b.parentElement.classList.toggle('pd-done', b.checked); }; });
       const fp = root.querySelector('#g-fp'); const fs = root.querySelector('#g-fs');
-      const filter = () => root.querySelectorAll('#g-list .g-tx').forEach((r) => {
-        r.hidden = (fp.value && r.dataset.p !== fp.value) || (fs.value && r.dataset.s !== fs.value && !(fs.value === 'paid' && r.dataset.s === 'payout_pending'));
-      });
-      if (fp) { fp.onchange = filter; fs.onchange = filter; }
+      // v254 : 10 lignes d'abord, « Ver mais » pour la suite (avant : toutes les commissions d'un coup).
+      let showN = 10;
+      const filter = () => {
+        const rows = Array.from(root.querySelectorAll('#g-list .g-tx')).filter((r) => {
+          r.hidden = true;
+          return !((fp.value && r.dataset.p !== fp.value) || (fs.value && r.dataset.s !== fs.value && !(fs.value === 'paid' && r.dataset.s === 'payout_pending')));
+        });
+        rows.slice(0, showN).forEach((r) => { r.hidden = false; });
+        const more = root.querySelector('#g-more'); const rest = rows.length - showN;
+        more.hidden = rest <= 0; more.textContent = rest > 0 ? tRaw('g.f.more', { n: rest }) : '';
+        root.querySelector('#g-none').hidden = rows.length > 0 || !visits.length;
+      };
+      if (fp) {
+        fp.onchange = () => { showN = 10; filter(); }; fs.onchange = fp.onchange;
+        root.querySelector('#g-more').onclick = () => { showN += 20; filter(); };
+        filter();
+      }
       const weekly = root.querySelector('#weekly');
       if (weekly) weekly.onchange = async (e) => { await store.setWeeklyPayout(e.target.checked); ctx.refresh(tRaw('common.saved')); };
       const form = root.querySelector('#new-stay');
@@ -689,7 +707,9 @@ async function dashboardView(me, city, tab = 'inicio', focus = '') {
         if (f.end < f.start) { notify(tRaw('guide.stay.err.dates')); return; }
         const maxDays = await store.stayMaxDays();
         if (addDays(f.start, maxDays) < f.end) { notify(tRaw('guide.stay.err.long', { n: maxDays })); return; }
-        const s = await store.addStay(me.id, { client: f.client.trim(), people: Number(f.people), start: f.start, end: f.end });
+        const go = form.querySelector('button'); if (go.disabled) return; go.disabled = true;   // v254 : un double toucher ne crée plus deux clients
+        const s = await store.addStay(me.id, { client: f.client.trim(), people: Number(f.people), start: f.start, end: f.end }).catch(() => null);
+        if (!s) { go.disabled = false; notify(tRaw('err.generic')); return; }
         ctx.go(`sejour/${s.id}`, tRaw('guide.stay.created'));
       };
     },
@@ -925,7 +945,6 @@ async function stayView(me, city, stayId) {
   return {
     html: `
       ${iosBack('#/clientes', canLink ? 'g.tab.grupos' : 'guide.back')}
-      ${stayBlackoutCard(partners, stay.start, stay.end, true)}
       <div class="ios-head"><h1 class="ios-title">${esc(stay.client)}</h1>${validity(stay, valid, lang)}</div>
       <div class="card">
         <p class="hint">${t('stay.people', { n: stay.people })} · ${dayRange(stay.start, stay.end, lang)}</p>
@@ -949,13 +968,13 @@ async function stayView(me, city, stayId) {
       </div>
       ${recs ? `<a class="card ios-row" href="#/sejour/${esc(stay.id)}/recos" style="text-decoration:none;color:inherit"><span style="flex:1;min-width:0"><b>${t('rec.g.card', { n: recs.recs.length })}</b><br>
         <small class="hint">${t(valid ? 'rec.g.card.hint' : 'rec.g.card.ended')}</small></span><span class="ios-chev" aria-hidden="true">›</span></a>` : ''}
+      ${stayBlackoutCard(partners, stay.start, stay.end, true)}
       <div class="card" id="res-card"><h2>${t('res.title.q')}</h2>
         ${reservationsCard(resList, { asGuide: true })}
         ${questionsCard(qList, { asGuide: true })}
-        ${valid && bookList.length ? `<div class="row" style="gap:8px;align-items:flex-end;margin-top:8px">
-          <div class="field" style="margin:0;flex:1"><label for="res-pick">${t('res.g.pick')}</label><select id="res-pick">${bookList.map((p) => `<option value="${esc(p.id)}" data-kind="${esc(book[p.id])}">${recOn.has(p.id) ? '★ ' : ''}${esc(p.name)}</option>`).join('')}</select></div>
-          <button type="button" class="btn small" id="res-new" data-book="${esc(bookList[0].id)}" data-kind="${esc(book[bookList[0].id])}">${t('res.g.new')}</button></div>
-          <button type="button" class="btn small secondary" id="q-new" data-ask="${esc(bookList[0].id)}" style="margin-top:8px">${t('pq.g.new')}</button>`
+        ${valid && bookList.length ? `<div class="field" style="margin:12px 0 8px"><label for="res-pick">${t('res.g.pick')}</label><select id="res-pick">${bookList.map((p) => `<option value="${esc(p.id)}" data-kind="${esc(book[p.id])}">${recOn.has(p.id) ? '★ ' : ''}${esc(p.name)}</option>`).join('')}</select></div>
+          <div class="row"><button type="button" class="btn small" id="res-new" data-book="${esc(bookList[0].id)}" data-kind="${esc(book[bookList[0].id])}">${t('res.g.new')}</button>
+          <button type="button" class="btn small secondary" id="q-new" data-ask="${esc(bookList[0].id)}">${t('pq.g.new')}</button></div>`
           : `<p class="hint">${t(valid ? 'res.g.none' : 'res.g.ended')}</p>`}</div>
       ${canLink ? splitCard(split, city, lang) : `<div class="card">
         <h2>${t('guide.stay.visits')}</h2>
@@ -969,15 +988,15 @@ async function stayView(me, city, stayId) {
           <div class="field" style="margin:0;flex:1"><label for="lk-code">${t('grp.links.code')}</label><input id="lk-code" name="code" required autocapitalize="characters" placeholder="RIO-KG-12345 / RIO-KT-12345" style="text-transform:uppercase"></div>
           <button class="btn small secondary" style="margin-left:8px">${t('grp.links.add')}</button></form></div>` : ''}
       ${guideTabs(me, 'clientes')}`,
-    mount(root) {
+    mount(root, ctx) {
       const rp = root.querySelector('#res-pick');
       if (rp) rp.onchange = () => { const b = root.querySelector('#res-new'); b.dataset.book = rp.value; b.dataset.kind = rp.selectedOptions[0].dataset.kind; root.querySelector('#q-new').dataset.ask = rp.value; };
-      mountReservations(root, { token: stay.token, by: 'guide', stay, city, partners, list: resList, refresh: () => location.reload() });
-      mountQuestions(root, { token: stay.token, by: 'guide', partners, list: qList, refresh: () => location.reload() });   // v248
+      mountReservations(root, { token: stay.token, by: 'guide', stay, city, partners, list: resList, refresh: (m) => ctx.refresh(m) });
+      mountQuestions(root, { token: stay.token, by: 'guide', partners, list: qList, refresh: (m) => ctx.refresh(m) });   // v248
       const lf = root.querySelector('#link-form');
       const doLink = async (code) => {
         const r = await store.linkActor(stay.id, code).catch(() => null);
-        if (r && r.ok) { notify(tRaw('grp.links.done', { name: r.name })); location.reload(); }
+        if (r && r.ok) ctx.refresh(tRaw('grp.links.done', { name: r.name }));
         else notify(tRaw(`link.err.${r && ['code', 'self', 'kind', 'one_tc', 'role', 'ended', 'stay'].includes(r.reason) ? r.reason : 'generic'}`));
       };
       if (lf) lf.onsubmit = (e) => { e.preventDefault(); doLink(lf.code.value.trim()); };
@@ -995,7 +1014,7 @@ async function stayView(me, city, stayId) {
       root.querySelectorAll('[data-unlink]').forEach((b) => { b.onclick = async () => {
         if (!confirm(tRaw('grp.links.remove.confirm'))) return;
         const ok = await store.unlinkActor(stay.id, b.dataset.unlink).catch(() => false);
-        if (ok) location.reload(); else notify(tRaw('err.generic'));
+        if (ok) ctx.refresh(tRaw('common.saved')); else notify(tRaw('err.generic'));
       }; });
       // v67 : QR « Guia + grupo » — renouvelé chaque minute tant qu'il est affiché (preuve que le guide est là).
       const ggOpen = root.querySelector('#ggopen');
@@ -1289,8 +1308,7 @@ async function stayRecsView(me, city, stayId) {
         k.disabled = true;
         const r = await store.stayRecSet(stay.id, k.dataset.rc, k.checked).catch(() => null);
         if (r && r.ok) { ctx.refresh(tRaw(k.checked ? 'rec.g.added' : 'rec.g.removed')); return; }
-        notify(tRaw(r && r.reason === 'limit' ? 'rec.g.err.limit' : r && r.reason === 'ended' ? 'rec.g.ended' : 'err.generic', { max: r && r.max }));
-        ctx.refresh();
+        ctx.refresh(tRaw(r && r.reason === 'limit' ? 'rec.g.err.limit' : r && r.reason === 'ended' ? 'rec.g.ended' : 'err.generic', { max: r && r.max }), 'bad');
       }; });
       root.querySelectorAll('[data-rn]').forEach((n) => { n.onchange = async () => {
         const r = await store.stayRecSet(stay.id, n.dataset.rn, true, n.value).catch(() => null);

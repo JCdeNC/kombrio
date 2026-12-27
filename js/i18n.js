@@ -75,12 +75,54 @@ function lookup(key) {
   return key;
 }
 
+// Accord selon le nombre : les textes écrits « {n} visita(s) », « comissão(ões) », « Falta(m) {n} » s'affichent
+// « 1 visita » ou « 3 visitas ». Le nombre qui compte est celui collé au mot, sinon le dernier rencontré, sinon le suivant.
+const PLURAL = /(\p{L}[\p{L}-]*)\((s|x|ões|ns|es|is|eis|m|n|en|e|r)\)/gu;
+const IS_YEAR = /^(19|20)\d\d$/;
+const numbers = (txt) => (txt.replace(/<[^>]*>/g, ' ').match(/\d[\d.,\u00a0\u202f]*/g) || []).map((x) => x.replace(/\D+$/, '')).filter((x) => !IS_YEAR.test(x));
+function endings(word, end) {
+  if (current === 'pt') {
+    if (end === 'ões') return word.replace(/ão$/, 'ões');
+    if (end === 'ns') return word.replace(/m$/, 'ns');
+    if (end === 'eis') return word.replace(/il$/, 'eis');
+    if (end === 'is') return word.replace(/l$/, 'is');
+    if (end === 'es') return word.replace(/ês$/, 'es') + 'es';   // mês → meses, vez → vezes
+  }
+  return word + end;
+}
+// « 10 % » en français, espagnol et allemand ; « 10% » en portugais du Brésil et en anglais (les écrans écrivent « 10 % »).
+export function percent(text) {
+  return current === 'pt' || current === 'en' ? text.replace(/(\d)[ \u00a0\u202f]%/g, '$1%') : text.replace(/(\d) %/g, '$1\u00a0%');
+}
+export function agree(text) {
+  if (!text.includes('(')) return text;
+  let used = null;   // le nombre du mot précédent, dans la même phrase
+  return text.replace(PLURAL, (all, word, end, at) => {
+    if ((current === 'fr' || current === 'pt' || current === 'es') && (end === 'e' || end === 'r')) return all;   // « ajouté(e) » : c'est le genre
+    const before = text.slice(0, at).replace(/<[^>]*>/g, '');
+    const near = /(\d[\d.,\u00a0\u202f]*)[\s\u00a0\u202f]+(?:[\p{L}’'()-]+[\s\u00a0\u202f]+){0,2}$/u.exec(before);
+    if (near && !IS_YEAR.test(near[1].replace(/\D+$/, ''))) used = near[1];
+    const n = used ?? numbers(before).pop() ?? numbers(text.slice(at))[0];
+    if (n == null) return all;
+    used = n;
+    const v = Number(String(n).replace(/\D/g, ''));
+    return (current === 'fr' ? v < 2 : v === 1) ? word : endings(word, end);
+  });
+}
+
+// « de octobre », « de Eduardo » : en français, « de » et « que » s'élident devant une valeur qui commence par une voyelle.
+const fill = (key, val) => lookup(key).replace(/(\b(?:[Dd]|[Qq]u))e \{(\w+)\}|\{(\w+)\}/g, (all, el, a, b) => {
+  const v = val(a || b);
+  if (!el) return v;
+  return current === 'fr' && /^[aeiouyàâéèêëîïôûAEIOUYÀÂÉÈÊËÎÏÔÛ]/.test(v.replace(/^(<[^>]*>)+/, '')) ? `${el}’${v}` : `${el}e ${v}`;
+});
+
 // Texte traduit pour du HTML : les valeurs insérées sont échappées.
 export function t(key, vars = {}) {
-  return lookup(key).replace(/\{(\w+)\}/g, (_, k) => esc(vars[k] ?? ''));
+  return percent(agree(fill(key, (k) => String(esc(vars[k] ?? '')))));
 }
 
 // Texte traduit brut (pour un message WhatsApp, une alerte…).
 export function tRaw(key, vars = {}) {
-  return lookup(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+  return percent(agree(fill(key, (k) => String(vars[k] ?? ''))));
 }

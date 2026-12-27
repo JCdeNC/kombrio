@@ -54,7 +54,7 @@ export async function guideRecoView(back) {
 // Établissement : recommander un guide ou un autre établissement (lien ?o=KP-…).
 export async function partnerRecoView(space) {
   const { key, partner } = space;
-  const back = `<a class="ios-back no-print" href="#/p/${encodeURIComponent(key)}"><span aria-hidden="true">‹</span> ${t('pd.tab.painel')}</a>`;
+  const back = `<a class="ios-back no-print" href="#/p/${encodeURIComponent(key)}/config"><span aria-hidden="true">‹</span> ${t('ios.back.settings')}</a>`;
   const r = await store.partnerRecommendations(key);
   const code = partnerOrigin(partner.id);
   const gLink = withOrigin(appLink('guide'), code);

@@ -69,7 +69,7 @@ export async function companyView(space, code, ctx) {
           <fieldset class="co-mode"><legend>${t('co.mode')}</legend>
             <label class="co-opt"><input type="radio" name="mode" value="each"${g.payMode === 'each' ? ' checked' : ''}><span><b>${t('co.mode.each')}</b><br><span class="hint">${t('co.mode.each.hint')}</span></span></label>
             <label class="co-opt"><input type="radio" name="mode" value="single"${g.payMode === 'single' ? ' checked' : ''}><span><b>${t('co.mode.single')}</b><br><span class="hint">${t('co.mode.single.hint')}</span></span></label>
-          </fieldset><button class="btn secondary">${t('common.save')}</button></form></div>
+          </fieldset><button class="btn block">${t('common.save')}</button></form></div>
       <div class="card"><h2>${t('co.shops', { n: cs.members.length })}</h2><ul class="list co-list">${rows}</ul></div>
       ${teamCard}
       <div class="card" id="co-add"><h2>${t('co.add.title')}</h2>

@@ -87,8 +87,8 @@ export async function termsGateView({ kind, version, title, accept, signOut }) {
   };
 }
 
-export function notFound(key = 'err.notfound') {
-  return { html: `<div class="notice bad">${t(key)}</div><a class="btn ghost" href="#/">${t('common.home')}</a>` };
+export function notFound(key = 'err.notfound', help = '') {   // v254 : dire aussi quoi faire
+  return { html: `<div class="card"><h1>${t(key)}</h1>${help ? `<p>${t(help)}</p>` : ''}<a class="btn secondary" href="#/">${t('common.home')}</a></div>` };
 }
 
 // Lien « mot de passe oublié » sous un formulaire de connexion (il réutilise l'e-mail saisi).
