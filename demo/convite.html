@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kombrio</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#102C38">
+  <meta property="og:site_name" content="Kombrio">
+  <meta property="og:title" content="Kombrio · Demonstração para convidados">
+  <meta property="og:description" content="Uma demonstração preparada para você.">
+  <meta property="og:image" content="https://app.kombrio.com.br/icon-512.png?v=2">
+  <link rel="icon" href="../icon.svg?v=2" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icon-180.png?v=2">
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(160deg, #102C38 0%, #0b2029 100%); color: #fff; font: 17px/1.5 -apple-system, system-ui, sans-serif; text-align: center; }
+    p { max-width: 28ch; padding: 0 20px; } img { width: 72px; height: 72px; }
+  </style>
+</head>
+<body>
+  <div id="m" hidden><img src="../icon.svg" alt="Kombrio"><p>Este link está incompleto ou não vale mais. Peça um novo link à Kombrio.</p></div>
+  <script>
+    // Demonstração privada: o conteúdo está cifrado (AES-GCM). A chave fica só no link, depois do #, e nunca é enviada ao servidor.
+    (function () {
+      function fail() { document.getElementById('m').hidden = false; }
+      function bytes(s) { var b = atob(s.replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+      var h = /^#([a-z0-9]{6,20})\.([A-Za-z0-9_-]{22})$/.exec(location.hash);
+      if (!h || !window.crypto || !crypto.subtle) { fail(); return; }
+      Promise.all([
+        fetch('convites/' + h[1] + '.bin').then(function (r) { if (!r.ok) throw new Error('404'); return r.arrayBuffer(); }),
+        crypto.subtle.importKey('raw', bytes(h[2]), 'AES-GCM', false, ['decrypt'])
+      ]).then(function (x) {
+        var d = new Uint8Array(x[0]);
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, x[1], d.slice(12));
+      }).then(function (t) {
+        var page = new TextDecoder('utf-8').decode(t);
+        document.open(); document.write(page); document.close();
+      }).catch(fail);
+      window.addEventListener('hashchange', function () { location.reload(); });
+    })();
+  </script>
+</body>
+</html>
